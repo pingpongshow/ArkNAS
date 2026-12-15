@@ -1,5 +1,7 @@
 # The settings, page by page
 
+![Settings](images/settings.webp)
+
 Everything here is under Settings. Can't find something? Press the magnifying glass at the top and type a word. The search also knows other names for things.
 
 You don't have to change any of this to begin. The usual values are good for most homes.
@@ -10,7 +12,7 @@ You don't have to change any of this to begin. The usual values are good for mos
 |---|---|
 | Server | Its name, what is written below it, and its name in the network |
 | Date and time | Time zone, and the servers that set the clock |
-| Management access | https:// or http://, ports and certificate of these pages, the command line in the browser, SSH with keys, and how long somebody stays signed in |
+| Management access | HTTPS or HTTP, ports and certificate of these pages, the terminal in the browser, SSH, API keys, and when people are signed out |
 | Network | Cards, several cards as one, VLANs, addresses, name servers, wireless. A change is undone by itself if you can't reach the server afterwards |
 | Disk settings | Starting the array, when disks sleep, limits for heat and space, parity checks, the mover, ZFS memory |
 | Share settings | Which disks shares may use, and what a new share begins with |
@@ -43,11 +45,12 @@ You don't have to change any of this to begin. The usual values are good for mos
 | Page | What it's for |
 |---|---|
 | My account | Password, second factor, picture, and where you are signed in |
-| Users | Everybody who may use the server |
 | Display | Colours, light or dark, language, how numbers and dates are written. Each person has their own |
 | Notifications | What is told, when, and where to |
 | Console | Keyboard and screen of the server itself, and the terminal in the browser |
-| Home page | The page for everybody at home |
+| Home page | The page for everybody at home, and its theme |
+
+Users have a tab of their own at the top, with the minimum password length. Installed plugins with settings appear in a fourth group, Installed plugins.
 
 ## Good to know
 

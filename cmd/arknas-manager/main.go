@@ -777,7 +777,9 @@ func open(c *api.Client) bool {
 
 // more has facts about the system itself.
 func more() (out []notify.Fact) {
-	if _, err := os.Stat("/run/arknas/settings-failed"); err == nil {
+	if _, err := os.Stat("/run/arknas/settings-newer"); err == nil {
+		out = append(out, notify.Fact{Key: "server:settings", Level: notify.Urgent, Title: "The saved settings are from a newer version", Text: "This version can't read them, so it started without them. Nothing is written over them.", Do: "Start the newer version again: in the boot menu, or by installing it on the page Update", Page: "/tools/update"})
+	} else if _, err := os.Stat("/run/arknas/settings-failed"); err == nil {
 		out = append(out, notify.Fact{Key: "server:settings", Level: notify.Urgent, Title: "The server started without its saved settings", Text: "They couldn't be read from the boot stick. Nothing is written over them.", Do: "Don't set anything up anew. Restart the server, and if that doesn't help, use a backup of the settings", Page: "/tools/config"})
 	}
 	// The system itself is in memory. If that is full, programs end in all kinds of ways.

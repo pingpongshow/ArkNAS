@@ -1,5 +1,7 @@
 # Apps and templates
 
+![Programs to install](images/apps.webp)
+
 Programs run in containers. Each has its own surroundings, sees only the folders that you give it, and can be removed without leaving anything in the system.
 
 ## Install one from the list
@@ -8,7 +10,7 @@ Programs run in containers. Each has its own surroundings, sees only the folders
 2. Fill in what it asks, usually a folder for your files. The rest has good values.
 3. Read what it may do, and install it. The page shows how far it is.
 
-If one of its ports is already used, by another container or by the server, the page says by whom and proposes a free one. It isn't installed until each port is free: click "Use port …", or change it under All settings. This also holds for containers and Compose groups made by hand. Programs come with their standard ports, such as 32400 for Plex. Only the server's own ports are never used: its pages (80 and 443, and the ports set for them), SSH (22), the shares (111, 137–139, 445, 2049, 20048–20050), being found in the network (3702, 5353, 5355, 5357), the home page (8800), the battery backup (3493), logs of other devices (514), the VPN (51820 UDP), Tailscale (41641 UDP) and the screens of virtual machines (5900–5999). They are kept for the server also while the service is off. Name servers such as Pi-hole and AdGuard Home need port 53 to be reached by your devices, so only one of them can have it.
+If one of its ports is already used, by another container or by the server, the page says by whom and proposes a free one. It isn't installed until each port is free: click "Use port …", or change it under All settings. This also holds for containers and Compose groups made by hand. Programs come with their standard ports, such as 8096 for Emby. Only the server's own ports are never used: its pages (80 and 443, and the ports set for them), SSH (22), the shares (111, 137–139, 445, 2049, 20048–20050), being found in the network (3702, 5353, 5355, 5357), the home page (8800), the battery backup (3493), logs of other devices (514), the VPN (51820 UDP), Tailscale (41641 UDP) and the screens of virtual machines (5900–5999). They are kept for the server also while the service is off. Name servers such as Pi-hole and AdGuard Home need port 53 to be reached by your devices, so only one of them can have it.
 
 The programs' own files go to the share `appdata`, each into a folder of its own. Keep that share on an SSD.
 
@@ -38,6 +40,8 @@ Open Docker and choose "Add". There are several ways, and all lead to the same f
 | A Compose file | The program needs several containers |
 
 ## The settings of a container
+
+![The settings of a container](images/container.webp)
 
 Choose a container on the page Docker, then "Edit" in its menu.
 

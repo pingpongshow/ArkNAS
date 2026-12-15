@@ -7,10 +7,11 @@ ArkNAS starts from a USB stick and runs from memory. Your disks stay as they are
 - A 64-bit PC with at least 4 GB of memory. 8 GB or more is better with containers.
 - A USB stick of 8 GB or more, from a known brand. Everything on it is erased.
 - Another computer to write the stick, and a network cable to your router.
+- Secure Boot turned off in the server's firmware.
 
 ## Write the stick
 
-1. Put the files for your computer in one folder: the image `arknas-stick.img`, the file `arknas-stick.img.sig` and the program `arknas-stick` for Windows, Mac or Linux.
+1. From the release page, download `arknas-stick-VERSION.zip` and the program `arknas-stick` for your computer (Windows, Mac or Linux). Unzip it, and put `arknas-stick.img`, `arknas-stick.img.sig` and the program in one folder.
 2. Start the program. It checks that the image is complete and from us.
 3. It lists the USB sticks it found. Choose yours and confirm. Other drives aren't offered.
 
@@ -20,7 +21,7 @@ ArkNAS starts from a USB stick and runs from memory. Your disks stay as they are
 2. The server's screen shows its address.
 3. Open the address on another computer. It begins with http://: the pages aren't encrypted yet.
 4. Choose a name and a password of at least 8 characters. The minimum can be changed under Users. Do it soon: until there is an administrator, anybody in your network who opens the address could become one.
-5. If other people use your network, switch on https:// under Settings, Management access. Browsers then warn about the certificate once, because the server made it itself, unless you give it one of your own.
+5. If other people use your network, turn on HTTPS under Settings, Management access. The certificate is self-signed, so browsers warn once, unless you add your own.
 
 Do you want https:// from the very first start? Make an empty file named `https.txt` in the folder `setup` on the stick. The screen then shows the certificate's fingerprint too, and the browser warns about the certificate. Go on anyway.
 
@@ -42,6 +43,7 @@ Two things to know first:
 To use the computer as a server later, delete the file and restart.
 
 The guide "Try ArkNAS without risk" has more on this.
+
 
 ## Afterwards
 

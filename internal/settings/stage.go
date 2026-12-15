@@ -3,6 +3,7 @@ package settings
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -73,6 +74,12 @@ func Swap(dir string) (bool, error) {
 	}
 	if err == nil {
 		err = Unpack(data, next)
+	}
+	if err == nil { // from a newer version, unless it left a copy for this one
+		var n int
+		if n, err = FormatOf(next); err == nil && n > Current() {
+			err = fmt.Errorf("%w (format %d; this version reads %d)", ErrNewer, n, Current())
+		}
 	}
 	if err != nil {
 		return false, errors.Join(err, os.RemoveAll(next), Unstage(dir))

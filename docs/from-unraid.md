@@ -1,5 +1,7 @@
 # Move from Unraid
 
+![Coming from Unraid](images/takeover.webp)
+
 ArkNAS uses Unraid's disks where they are. Nothing is formatted or copied. Unraid's stick isn't changed, so you can go back.
 
 ## Before you begin
@@ -33,4 +35,4 @@ ArkNAS uses Unraid's disks where they are. Nothing is formatted or copied. Unrai
 
 - Plugins for Unraid can't be installed.
 - Containers are loaded from the internet again unless you use trial mode. The first start takes longer.
-- The server's pages start with http://, as Unraid's do. Switch on https:// under Settings, Management access, where the ports can be changed too.
+- The server's pages start with http://. Switch on HTTPS under Settings, Management access, where the ports can be changed too.

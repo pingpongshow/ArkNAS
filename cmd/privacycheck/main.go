@@ -121,7 +121,8 @@ func (c *checker) scan(where string, b []byte) {
 			continue
 		}
 		for _, m := range r.re.FindAllIndex(b, -1) {
-			if !c.allow[string(b[m[0]:m[1]])] {
+			// A line that Git's history adds or removes begins with + or -, which an email address may contain too.
+			if f := string(b[m[0]:m[1]]); !c.allow[f] && !c.allow[strings.TrimLeft(f, "+-")] {
 				c.hit(where, lineOf(m[0]), r.name)
 				if bin {
 					break

@@ -61,3 +61,16 @@ func TestAddressesMatchWhole(t *testing.T) {
 		}
 	}
 }
+
+func TestAllowedInHistory(t *testing.T) {
+	c := &checker{allow: map[string]bool{"box" + "@example.org": true}}
+	at := "@example.org" // put together here, so that this file has no address of its own
+	c.scan("(Git history)", []byte("+box"+at+" -box"+at))
+	if c.hits != 0 {
+		t.Errorf("an allowed address in a diff line was found %d times", c.hits)
+	}
+	c.scan("(Git history)", []byte("+other"+at))
+	if c.hits != 1 {
+		t.Errorf("found %d, want 1", c.hits)
+	}
+}

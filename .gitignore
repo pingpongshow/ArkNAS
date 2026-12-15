@@ -17,3 +17,7 @@
 /test/os/backup.test
 __pycache__/
 *.pyc
+# Files of AI coding tools stay local
+/.claude/
+CLAUDE.md
+CLAUDE.local.md

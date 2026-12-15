@@ -19,6 +19,7 @@ import (
 
 	"arrayinspect/internal/bundle"
 	"arrayinspect/internal/extra"
+	"arrayinspect/internal/settings"
 )
 
 func fail(err error) {
@@ -92,7 +93,7 @@ func main() {
 		fail(json.NewEncoder(os.Stdout).Encode(bundle.Trust{Root: r.Public().(ed25519.PublicKey), MinSerial: k.Serial}))
 	case "sign":
 		dir := flag.Arg(1)
-		m := bundle.Manifest{Product: "ArkNAS", Version: *version, Build: *build, Kernel: *kernel, Files: map[string]bundle.File{}}
+		m := bundle.Manifest{Product: "ArkNAS", Version: *version, Build: *build, Kernel: *kernel, Settings: settings.Current(), Files: map[string]bundle.File{}}
 		if *notes != "" {
 			b, err := os.ReadFile(*notes)
 			fail(err)

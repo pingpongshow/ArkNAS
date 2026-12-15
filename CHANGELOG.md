@@ -1,5 +1,12 @@
 # Changes
 
+## Next version
+
+Not built yet.
+
+- Settings carry a format number. While the other copy on the stick is older, settings are saved in a form it reads, so going back always works, and changes made there are kept when updating again.
+- A guide on going back between versions.
+
 ## 0.2.0
 
 Not for daily use yet. It's tested in emulated PCs, and on a first real computer: an Intel PC with an Nvidia RTX 3080 and a USB SSD.
@@ -17,7 +24,7 @@ Not for daily use yet. It's tested in emulated PCs, and on a first real computer
 - Programs from the list bring their own icon, and any container can get one.
 - German, Spanish and French for all pages, and for nearly everything that the server says there or sends by email. The translations were made by a computer: corrections are welcome.
 - A button to browse the plugins that can be installed.
-- Guides for first steps, trying without risk, every settings page, apps and templates, and plugins.
+- Guides for first steps, trying without risk, storage, virtual machines, accounts and security, updates, every settings page, apps and templates, and plugins. On GitHub they come with pictures.
 
 **Changed**
 
@@ -40,6 +47,7 @@ Not for daily use yet. It's tested in emulated PCs, and on a first real computer
 - USB cases with an NVMe drive inside report its health, and SSDs in USB cases are no longer taken for hard disks.
 - Samba's log file had no folder, and forwarding windows over SSH is off.
 - An emptied array can be left empty: "config new" with no disks keeps the old layout to bring back.
+- At the start, containers that use the Nvidia card could start before its driver was loaded, and failed. They now wait for it.
 
 ## 0.1.0
 

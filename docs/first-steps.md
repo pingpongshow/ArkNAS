@@ -1,10 +1,12 @@
 # First steps
 
+![The dashboard](images/dashboard.webp)
+
 You have started the server and made the first user, as in the guide "Install ArkNAS". This is what most people do next. It takes about half an hour, and the Setup assistant under Tools goes through the same things.
 
 ## 1. Storage
 
-Open Main. There are two kinds, and you can have both:
+Open Main. The guide "Storage" has every detail. There are two kinds, and you can have both:
 
 | | Array | Pool |
 |---|---|---|
@@ -29,7 +31,7 @@ On Windows, type `\\` and the server's name into the address line of the Explore
 
 ## 3. People
 
-Open Settings, Users. Everybody gets a name and a password of their own.
+Open Users. Everybody gets a name and a password of their own. The minimum password length is set there too, under Passwords.
 
 At "These pages", say what each may do here:
 
@@ -54,7 +56,9 @@ Open Apps, and choose one. Most need nothing more than a folder for your files. 
 
 ## 7. The home page
 
-It has the programs of your house on one page, for everybody at home, without the server's own pages. Switch it on under Settings, Home page. There you also choose its picture, its colours and what is on it.
+It has the programs of your house on one page, for everybody at home, without the server's own pages. Switch it on under Settings, Home page. There you also choose its theme, picture and what is on it.
+
+![The home page](images/home.webp)
 
 ## How saving works
 

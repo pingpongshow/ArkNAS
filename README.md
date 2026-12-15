@@ -1,84 +1,92 @@
 # ArkNAS
 
-A free, open-source operating system for home servers. It starts from a USB stick, runs from memory, and has an array of disks of different sizes with parity, pools, shares, containers and virtual machines. Do you come from Unraid? It uses your drives **in place, without reformatting them**, and you can shut down, swap sticks and be back.
+A free, open-source operating system for home servers. It boots from a USB stick, runs from memory, and gives you an array of mixed-size disks with parity, fast pools, shares, containers and virtual machines, all managed from a browser.
 
-**It isn't ready for use.** Everything below is built and tested in emulated PCs. It has never run on a real computer, and nobody outside the project has reviewed it. Don't trust it with files that you can't lose.
+Coming from Unraid? ArkNAS uses your drives **in place, without reformatting**. Try it in trial mode, and if you change your mind, swap the stick back.
 
-No paid version, licence key, trial or limit on drives.
+No paid tiers, licence keys or drive limits.
+
+> **Not ready for production.** ArkNAS is tested in emulated PCs and on a first real computer, but nobody outside the project has reviewed it yet. Don't trust it with files you can't lose.
 
 ![The dashboard](docs/images/dashboard.webp)
 
+## Highlights
+
+- **Array with parity:** data disks of any size with XFS, Btrfs or ZFS, one or two parity disks, encryption, rebuilds, and disks that sleep when idle. Each disk keeps whole files, so even past what parity covers, the other disks stay readable.
+- **Pools:** Btrfs and ZFS mirrors and RAIDZ for SSDs, with snapshots, scrubs and replication to other servers.
+- **Shares and mover:** one folder across the array and pools, with Windows/Mac (SMB, Time Machine), NFS and domain accounts. The mover sends files from fast pools to the array overnight.
+- **Apps:** install programs from curated lists, or any Docker image, template or Compose file. Ports, folders and GPUs are set in one form.
+- **Virtual machines:** KVM with a screen in the browser, snapshots, templates, TPM and Secure Boot for Windows 11, and passthrough of GPUs and USB devices.
+- **Backups:** versioned, encrypted backups to USB drives, other servers and clouds, with ransomware protection.
+- **Safe updates:** two system copies on the stick. A new version runs on trial and rolls back by itself if it fails, and settings move between versions in both directions.
+- **A home page for the household:** your apps on one page, with themes, for everyone at home.
+- **Security:** roles, second factor, HTTPS, SSH keys, API keys, firewall, WireGuard and Tailscale. Updates, plugins and kernel modules are signed.
+- **Moving from Unraid:** reads the Unraid stick and takes over array, pools, shares, users, containers, VMs, VPN and backup jobs, without copying or formatting.
+
 | | |
 |---|---|
-| ![Disks and pools](docs/images/main.webp) | ![Containers](docs/images/docker.webp) |
-| ![The settings of a container](docs/images/container.webp) | ![Programs to install](docs/images/apps.webp) |
-| ![The home page for everybody in the house](docs/images/home.webp) | ![The look of the home page](docs/images/home-settings.webp) |
-| ![Plugins](docs/images/plugins.webp) | ![Virtual machines](docs/images/vms.webp) |
+| ![Disks and pools](docs/images/main.webp) | ![Shares](docs/images/shares.webp) |
+| ![Containers](docs/images/docker.webp) | ![The settings of a container](docs/images/container.webp) |
+| ![Apps to install](docs/images/apps.webp) | ![Virtual machines](docs/images/vms.webp) |
+| ![Backups](docs/images/backup.webp) | ![ZFS datasets and snapshots](docs/images/zfs.webp) |
+| ![The home page](docs/images/home.webp) | ![Coming from Unraid](docs/images/takeover.webp) |
 
-More pictures are in [docs/images](docs/images). They show an emulated PC with invented names and files.
+<p align="center"><img src="docs/images/phone-dashboard.webp" width="260" alt="The dashboard on a phone"> &nbsp; <img src="docs/images/phone-home.webp" width="260" alt="The home page on a phone"></p>
 
-## What it does
+The pictures show a demo server with invented names and files. More are in the [documentation](docs/README.md).
 
-| Area | Contents |
-|---|---|
-| Array | Data disks with XFS, Btrfs or ZFS, up to two parity disks, encryption, checks, rebuilding. The array driver is [NonRAID](https://github.com/qvr/nonraid) |
-| Pools | Btrfs, ZFS and XFS, with snapshots, copies to other servers, replacing and adding drives |
-| Shares | Spread over array and pools, mover, Windows and Mac shares, Time Machine, NFS, domain accounts |
-| Containers | A list of programs to install, templates, Compose, updates, networks of their own, graphics cards |
-| Virtual machines | Templates, snapshots, hibernating, passing devices on, a screen in the browser |
-| Backups | Files, containers, machines and the stick, to drives, other servers and clouds |
-| Care | Health of drives, temperatures, fans, power, UPS, notices, logs, updates that undo themselves if they fail |
-| Plugins | Drivers for Nvidia, tools for Intel and AMD graphics, Tailscale. Only what you install is there |
-| Home page | The programs of your house on one page, with a look of your own |
-| Access | Accounts with roles, second factor, WireGuard, Tailscale, firewall |
-| Moving | Reads the settings of an Unraid stick and takes over array, pools, shares, accounts, containers and machines |
+## Documentation
 
-## Guides
-
-| Begin | Use | When something is up |
+| Get started | Use it | When something is up |
 |---|---|---|
-| [Install](docs/install.md) | [Apps and templates](docs/apps.md) | [When something goes wrong](docs/trouble.md) |
-| [Try it without risk](docs/trial.md) | [Every settings page](docs/all-settings.md) | [Keep and move the settings](docs/settings.md) |
-| [First steps](docs/first-steps.md) | [Plugins](docs/plugins.md) | [Back up your files](docs/backups.md) |
-| [Move from Unraid](docs/from-unraid.md) | [Reach it from away](docs/away.md) | [Go back to Unraid](docs/back-to-unraid.md) |
+| [Install](docs/install.md) | [Storage](docs/storage.md) | [When something goes wrong](docs/trouble.md) |
+| [Try it without risk](docs/trial.md) | [Apps and templates](docs/apps.md) | [Keep and move the settings](docs/settings.md) |
+| [First steps](docs/first-steps.md) | [Virtual machines](docs/vms.md) | [Updates](docs/updates.md) |
+| [Move from Unraid](docs/from-unraid.md) | [Back up your files](docs/backups.md) | [Accounts and security](docs/security.md) |
+| [Go back to Unraid](docs/back-to-unraid.md) | [Reach it from away](docs/away.md) | [Every settings page](docs/all-settings.md) |
+| | [Plugins](docs/plugins.md) | |
 
-They're in the system too, under Tools, Guides. For developers: [write a plugin](docs/write-a-plugin.md), [add a program to the list](docs/add-an-app.md).
+The guides are also built into the system, under Tools, Guides. For developers: [write a plugin](docs/write-a-plugin.md), [add a program to the list](docs/add-an-app.md).
 
-**What it can't take over:** disks with ReiserFS, because Linux no longer has it. Convert them in Unraid first.
+## What you need
 
-Not affiliated with or endorsed by Lime Technology, the makers of Unraid.
+- A 64-bit x86 PC with 4 GB of memory (8 GB or more with containers and VMs).
+- A USB stick of 8 GB or more.
+- Secure Boot turned off in the firmware, as with Unraid.
 
-## What's here
-
-| Folder | Contents |
-|---|---|
-| `cmd`, `internal` | The programs of the system, in Go. [os/README.md](os/README.md) says which does what |
-| `web` | The pages, in TypeScript with Preact, and what builds them |
-| `os` | Builds the system image, its kernel and the optional packages |
-| `docs` | Guides |
-| `test` | Tests with generated arrays and with emulated PCs |
-| `stick` | The inspector's own USB stick |
-| `cmd/privacycheck` | Stops a push or release that contains private details |
+**What can't be taken over from Unraid:** disks with ReiserFS, because Linux no longer supports it. Convert them in Unraid first.
 
 ## The array inspector
 
-A small program of its own that checks whether an Unraid server could move. **It only reads.** It finds each drive, tests that the parity disks agree with the data disks, and lists what it doesn't know.
+A small, read-only program that checks whether an Unraid server can move. It finds each drive, tests that parity agrees with the data disks, and lists anything it doesn't recognise. It writes two reports: `report-to-share`, with names and serial numbers removed, and `report-private` for you.
 
-Each run writes two reports. `report-to-share` has names and serial numbers removed. `report-private` keeps them, so you can recognise your own drives. Share only the first.
+## What's in this repository
+
+| Folder | Contents |
+|---|---|
+| `cmd`, `internal` | The system's programs, in Go. [os/README.md](os/README.md) says which does what |
+| `web` | The web interface, in TypeScript with Preact, and its build |
+| `os` | Builds the system image, its kernel and the optional packages |
+| `docs` | Guides and pictures |
+| `test` | Tests with generated arrays and emulated PCs |
+| `stick` | The inspector's own USB stick |
+| `cmd/privacycheck` | Stops a push or release that contains private details |
 
 ## Build and test
 
-You need Go 1.25 or later and Docker. No spare disks are needed.
+You need Go 1.25 or later and Docker. No spare disks needed.
 
 ```
-go test ./...      # quick tests
-go run ./web/build # the pages
+go test ./...      # unit tests
+go run ./web/build # the web interface
 test/run.sh        # builds test arrays and tests the inspector against them
 test/stick.sh      # starts the inspector's stick in an emulated PC
 ```
 
-How to build the whole system and test it in an emulated PC is in [os/README.md](os/README.md).
+Building the whole system image and testing it in an emulated PC is described in [os/README.md](os/README.md).
 
 ## Licence
 
-AGPL-3.0-or-later. See [LICENSE](LICENSE) and [CONTRIBUTING.md](CONTRIBUTING.md). The kernel, ZFS, Debian's packages and other programs in the image keep their own licences. The page "About and credits" lists them.
+AGPL-3.0-or-later. See [LICENSE](LICENSE) and [CONTRIBUTING.md](CONTRIBUTING.md). The kernel, ZFS, Debian packages and other programs in the image keep their own licences; the page "About and credits" lists them. The array driver is [NonRAID](https://github.com/qvr/nonraid), and shares use [mergerfs](https://github.com/trapexit/mergerfs).
+
+Not affiliated with or endorsed by Lime Technology, the makers of Unraid.

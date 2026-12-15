@@ -413,11 +413,49 @@ func restore(disk, to string) error {
 	if err != nil { // the present ones are still there
 		fmt.Println("The settings of the backup can't be used: ", err)
 	}
+	said, err := settings.Open(to, runDir)
+	if err != nil { // nothing of them is used, and nothing is written over them
+		if errors.Is(err, settings.ErrNewer) {
+			os.WriteFile(runDir+"/settings-newer", []byte(err.Error()+"\n"), 0o644)
+		}
+		es, _ := os.ReadDir(to)
+		for _, e := range es {
+			os.RemoveAll(filepath.Join(to, e.Name()))
+		}
+		return err
+	}
 	fmt.Printf("Settings restored (save %d)\n", seq)
 	if did {
 		fmt.Println("They were replaced with those of a backup")
 	}
+	if said != "" {
+		fmt.Println(said)
+	}
 	return nil
+}
+
+// otherFormat is the format of settings that the other copy on the stick reads. It is kept in
+// runDir, and install writes it there. A copy that can't be read counts as the oldest.
+func otherFormat(disk string) int {
+	if settings.Current() == 1 {
+		return 1
+	}
+	f := runDir + "/other-format"
+	if b, err := os.ReadFile(f); err == nil {
+		if n, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil {
+			return n
+		}
+	}
+	n := 1
+	withSlot(disk, stick.Other(option("slot")), false, func(dir string) error {
+		m, err := readMeta(dir)
+		if err == nil {
+			n = max(m.Settings, 1)
+			os.WriteFile(f, []byte(strconv.Itoa(n)), 0o644)
+		}
+		return err
+	})
+	return n
 }
 
 func save() (uint64, error) {
@@ -431,11 +469,12 @@ func save() (uint64, error) {
 	if err := syscall.Flock(int(l.Fd()), syscall.LOCK_EX); err != nil {
 		return 0, err
 	}
-	b, err := settings.Pack(configDir)
+	disk, err := stick.Find(option("id"))
 	if err != nil {
 		return 0, err
 	}
-	disk, err := stick.Find(option("id"))
+	// In the format of the other copy on the stick, if that is older, so that it can start with them.
+	b, err := settings.ForStick(configDir, otherFormat(disk), runDir)
 	if err != nil {
 		return 0, err
 	}
@@ -451,7 +490,7 @@ func save() (uint64, error) {
 				err = os.Remove(fresh)
 			}
 			if err == nil {
-				b, err = settings.Pack(configDir)
+				b, err = settings.ForStick(configDir, otherFormat(disk), runDir)
 			}
 			if err == nil {
 				n, err = settings.Save(d, b)
@@ -850,6 +889,9 @@ func install(file string, older bool) error {
 	if err := stick.WriteBoot(disk, stick.Boot{Good: b.Good}); err != nil {
 		return err
 	}
+	if err := os.WriteFile(runDir+"/other-format", []byte(strconv.Itoa(max(r.Manifest.Settings, 1))), 0o644); err != nil {
+		return err
+	}
 	if err := format(disk, slot); err != nil {
 		return err
 	}
@@ -871,6 +913,11 @@ func install(file string, older bool) error {
 	}
 	if _, err := checkSlot(disk, slot); err != nil {
 		return fmt.Errorf("the update didn't read back correctly, so it won't be used: %w", err)
+	}
+	if max(r.Manifest.Settings, 1) < settings.Current() { // an older version: the stick gets settings that it reads
+		if _, err := save(); err != nil {
+			return fmt.Errorf("the settings couldn't be saved for the older version, so it isn't used: %w", err)
+		}
 	}
 	n, err := stick.Boot{Good: b.Good}.Trial(slot)
 	if err != nil {

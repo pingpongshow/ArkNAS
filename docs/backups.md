@@ -1,5 +1,7 @@
 # Back up your files
 
+![Backup](images/backup.webp)
+
 Parity keeps you going when a disk breaks. It doesn't help when a file is deleted, when a virus encrypts everything, or after a fire. For that you need a copy somewhere else.
 
 A good rule: three copies of what you can't replace, on two kinds of drives, one of them in another building.

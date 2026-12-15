@@ -36,12 +36,15 @@ type File struct {
 
 // Manifest lists an image's files. Build only ever goes up.
 type Manifest struct {
-	Product string          `json:"product"`
-	Version string          `json:"version"`
-	Build   int64           `json:"build"`
-	Kernel  string          `json:"kernel"`
-	Files   map[string]File `json:"files"`
-	Notes   string          `json:"notes,omitempty"` // what is new, for people
+	Product string `json:"product"`
+	Version string `json:"version"`
+	Build   int64  `json:"build"`
+	Kernel  string `json:"kernel"`
+	// Settings is the format of the settings that this version reads. Versions from before it was
+	// counted say nothing, and read format 1.
+	Settings int             `json:"settings,omitempty"`
+	Files    map[string]File `json:"files"`
+	Notes    string          `json:"notes,omitempty"` // what is new, for people
 }
 
 // Signature carries the release key together with the root key's approval of it.

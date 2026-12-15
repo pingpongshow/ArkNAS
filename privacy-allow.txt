@@ -134,7 +134,9 @@ ebd0a0a2-b9e5-4433-87c0-68b6b72699c7
 10.0.4.0
 # Logos of well-known programs in the app list, looked at one by one on 14 December 2026. They come from public sources, see the README there:
 # Pictures of the demo, an emulated PC with invented names and files. Looked through one by one on 14 December 2026:
+docs/images/access.webp
 docs/images/apps.webp
+docs/images/backup.webp
 docs/images/container.webp
 docs/images/dashboard.webp
 docs/images/docker.webp
@@ -149,5 +151,10 @@ docs/images/phone-home.webp
 docs/images/plugins.webp
 docs/images/settings.webp
 docs/images/shares.webp
+docs/images/takeover.webp
 docs/images/tools.webp
+docs/images/users.webp
 docs/images/vms.webp
+docs/images/zfs.webp
+# The address GitHub gives the owner's account for commits, instead of a real one:
+238887038+pingpongshow@users.noreply

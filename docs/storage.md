@@ -1,0 +1,92 @@
+# Storage: array, pools and shares
+
+![Disks and pools on the page Main](images/main.webp)
+
+All drives are on the page Main. Every change first shows what it will do and what it would erase. Nothing happens until you confirm.
+
+## Array or pool?
+
+| | Array | Pool |
+|---|---|---|
+| Good for | Media, photos, backups on large hard disks | Containers, VMs and work files on SSDs |
+| Disks | Mixed sizes; add one at any time | Best of the same size |
+| Protection | One or two parity disks | Mirror (Btrfs), or ZFS mirror/RAIDZ |
+| Filesystems | XFS, Btrfs or ZFS per disk | Btrfs, ZFS or XFS (single drive) |
+| Speed | That of one disk; idle disks spin down | Several drives work together |
+
+Each array disk keeps whole files of its own. If more disks fail than parity covers, the files on the remaining disks are still readable.
+
+## Set up the array
+
+1. Main, "Set up an array …".
+2. Choose the parity disks first. Each must be at least as large as the largest data disk.
+3. Choose the data disks and their filesystem. Disks that already have files are kept as they are; empty ones are prepared.
+4. Start the array. With new parity, the first parity sync runs in the background, and the array can be used meanwhile.
+
+You can start without parity and add it later.
+
+## Change the array
+
+Stop the array first. Then, in the disk's menu or under "More":
+
+| Task | Menu entry |
+|---|---|
+| Add a disk | "Add a disk to the array …". It's cleared first, so parity stays valid |
+| Replace a disk | "Replace it with another drive …". Its contents are rebuilt from parity |
+| A new disk larger than parity | "Replace it with a larger one than parity …" (parity swap) |
+| Remove a disk | "Empty it and take it out …" moves its files to other disks first |
+| Encrypt a disk | "Encrypt it with everything on it …". Files stay; it works disk by disk |
+| Start over with another layout | "Set up the array anew …". Files on the disks stay; parity is rebuilt |
+| Undo that | "Back to the array's earlier layout …", until the array was started with the new one |
+
+What to do when a disk fails is in the guide "When something goes wrong".
+
+## Pools
+
+1. Main, Pools, "Make a pool".
+2. Name it, choose the drives and the kind: single drive, mirror, or ZFS with parity (RAIDZ).
+3. Optional: encryption. All encrypted storage uses the same passphrase, set under Settings, Encryption keys.
+
+Later, in the pool's menu: "Add drives …", "Replace a drive …", "Remove a drive …", "Change its protection …", and a scrub, which finds silent corruption and repairs it from the second copy.
+
+## Shares
+
+![Shares](images/shares.webp)
+
+A share is a folder that spans the array and pools. Shares, "Make a share":
+
+| Setting | Meaning |
+|---|---|
+| New files go to | The array, a pool, or a pool first and later to the array (by the mover) |
+| Disks | Which array disks it may use |
+| Method | High-water, most-free or fill-up: which disk gets the next file |
+| Split level | Which folders stay together on one disk |
+| Windows and Mac | Off, everybody reads, or chosen users; Time Machine |
+| NFS | Off, or which computers may read or write |
+
+**Mover:** moves files from a pool to the array (or back), every night by default. Settings, Disk settings sets the time and conditions.
+
+Under "Disks and pools" on the same page you can also share a single disk or pool directly. Never copy a file from there into the share it belongs to: it can overwrite itself.
+
+## ZFS datasets and snapshots
+
+![ZFS datasets and snapshots](images/zfs.webp)
+
+Every share on a ZFS pool is a dataset. Tools, ZFS:
+
+- **Snapshots** on a schedule ("the last 24 hours, 14 days, 8 weeks"), or by hand. Snapshots you make yourself are never removed by a schedule.
+- **Restore** a whole dataset, or copy single files out of a snapshot.
+- **A folder becomes a dataset**: it's copied and verified first, so it needs its size free for a while.
+- **Encrypted datasets** with a password of their own.
+
+Snapshots aren't a backup: they are lost with the pool.
+
+## Spin-down, temperatures and health
+
+- Settings, Disk settings: when idle disks spin down, warning temperatures, parity-check schedule.
+- Each disk's menu: "Test its health" (SMART short or long test) and "All readings".
+- Disks in a group spin up together, so files spread over several disks don't wait several times.
+
+## Other drives
+
+USB drives and disks outside the array and pools are under Main, Unassigned drives. You can open, share or format them there. Nothing changes on them unless you confirm.

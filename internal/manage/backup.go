@@ -280,6 +280,9 @@ func (s *Server) restore(_ http.ResponseWriter, q *http.Request, who access.Who)
 	if err := settings.Unpack(data, tmp); err != nil {
 		return nil, rest.Invalid("the backup can't be used: %v", err)
 	}
+	if _, err := settings.Open(tmp, ""); err != nil { // in the format of this version, also for taking parts
+		return nil, rest.Invalid("the backup can't be used: %v", err)
+	}
 	for _, n := range []string{"users.toml", "machine-id"} {
 		if _, err := os.Stat(filepath.Join(tmp, n)); err != nil {
 			return nil, rest.Invalid("the backup isn't complete: %s is missing", n)

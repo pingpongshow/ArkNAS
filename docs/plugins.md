@@ -1,6 +1,8 @@
 # Plugins
 
-A plugin adds something that ArkNAS doesn't have by itself, such as a driver. Most of what people look for is built in already, and the page Plugins lists it. Programs such as Jellyfin aren't plugins: see the guide "Apps and templates".
+![Plugins](images/plugins.webp)
+
+A plugin adds something that ArkNAS doesn't have by itself, such as a driver. Most of what people look for is built in already, and the page Plugins lists it. Programs such as Emby aren't plugins: see the guide "Apps and templates".
 
 Only what you install is there. A plugin gets its own page, and once it's removed, the page goes too.
 
@@ -24,7 +26,7 @@ Has the server no internet? Load the package on another computer, choose "From a
 
 1. Open the container, "Edit", and the part Hardware.
 2. Switch on the graphics card, or "It may use the graphics chip".
-3. Switch on hardware conversion in the program itself, such as in Jellyfin under Playback.
+3. Switch on hardware conversion in the program itself, such as in Emby under Transcoding.
 4. Play a film that has to be converted, and look at Tools, Graphics. It should show the program and its load.
 
 A card that a virtual machine has for itself can't be used by containers.
