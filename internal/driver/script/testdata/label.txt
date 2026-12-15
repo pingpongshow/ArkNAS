@@ -1,0 +1,24 @@
+> load empty
+    sbVersion=2.9.40
+    sbState=1
+    sbNumDisks=2
+    mdVersion=2.9.40
+    mdState=STOPPED
+> cmd label TEST-ONLY
+    ok
+    sbEvents=1
+    sbLabel=TEST-ONLY
+> file
+    events 1, width 2, label "TEST-ONLY", clean true, sync errors 0, exit 0
+> cmd label 1234567890123456789012345678901
+    ok
+    sbEvents=2
+    sbLabel=1234567890123456789012345678901
+> cmd label 12345678901234567890123456789012
+    EINVAL
+> cmd label
+    ok
+    sbEvents=3
+    sbLabel=
+> file
+    events 3, width 2, label "", clean true, sync errors 0, exit 0

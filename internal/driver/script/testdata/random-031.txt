@@ -1,0 +1,1083 @@
+> disk a 4096
+> disk b 4096
+> disk c 2048
+> disk d 6144
+> disk e 8192
+> disk f 8192
+> disk g 8192
+> load empty
+    sbVersion=2.9.40
+    sbState=1
+    sbNumDisks=2
+    mdVersion=2.9.40
+    mdState=STOPPED
+> put 0 e
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    mdNumNew=1
+    rdevStatus.0=DISK_NEW
+    rdevName.0=ark-e
+    rdevOffset.0=64
+    rdevSize.0=8192
+    rdevId.0=Maker_e
+> put 1 b
+    ok
+    sbNumDisks=3
+    mdState=NEW_ARRAY
+    mdNumDisks=2
+    mdNumNew=2
+    mdResyncAction=recon P
+    rdevStatus.1=DISK_NEW
+    rdevName.1=ark-b
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_b
+> put 2 c
+    ok
+    sbNumDisks=4
+    mdNumDisks=3
+    mdNumNew=3
+    rdevStatus.2=DISK_NEW
+    rdevName.2=ark-c
+    rdevOffset.2=64
+    rdevSize.2=2048
+    rdevId.2=Maker_c
+> none 3
+    ok
+> put 29 g
+    ok
+    mdNumDisks=4
+    mdNumNew=4
+    mdResyncAction=recon P Q
+    rdevStatus.29=DISK_NEW
+    rdevName.29=ark-g
+    rdevOffset.29=64
+    rdevSize.29=8192
+    rdevId.29=Maker_g
+> load keep
+    sbVersion=2.9.40
+    sbState=1
+    sbNumDisks=2
+    mdVersion=2.9.40
+    mdState=STOPPED
+> put 0 e
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    mdNumNew=1
+    rdevStatus.0=DISK_NEW
+    rdevName.0=ark-e
+    rdevOffset.0=64
+    rdevSize.0=8192
+    rdevId.0=Maker_e
+> put 1 b
+    ok
+    sbNumDisks=3
+    mdState=NEW_ARRAY
+    mdNumDisks=2
+    mdNumNew=2
+    mdResyncAction=recon P
+    rdevStatus.1=DISK_NEW
+    rdevName.1=ark-b
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_b
+> put 2 c
+    ok
+    sbNumDisks=4
+    mdNumDisks=3
+    mdNumNew=3
+    rdevStatus.2=DISK_NEW
+    rdevName.2=ark-c
+    rdevOffset.2=64
+    rdevSize.2=2048
+    rdevId.2=Maker_c
+> none 3
+    ok
+> put 29 g
+    ok
+    mdNumDisks=4
+    mdNumNew=4
+    mdResyncAction=recon P Q
+    rdevStatus.29=DISK_NEW
+    rdevName.29=ark-g
+    rdevOffset.29=64
+    rdevSize.29=8192
+    rdevId.29=Maker_g
+> put 0 e
+    ok
+    mdNumDisks=5
+    mdNumNew=5
+> cmd start NEW_ARRAY
+    ok
+    sbEvents=1
+    mdState=STARTED
+    mdNumInvalid=2
+    mdNumNew=0
+    mdResyncSize=8192
+    diskSize.0=8192
+    diskState.0=6
+    diskId.0=Maker_e
+    rdevStatus.0=DISK_INVALID
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_b
+    rdevStatus.1=DISK_OK
+    diskName.2=nmd2p1
+    diskSize.2=2048
+    diskState.2=7
+    diskId.2=Maker_c
+    rdevStatus.2=DISK_OK
+    diskSize.29=8192
+    diskState.29=6
+    diskId.29=Maker_g
+    rdevStatus.29=DISK_INVALID
+> fresh
+> cmd check CORRECT
+    ok
+> wait
+    sbEvents=3
+    mdNumInvalid=0
+    mdResyncAction=check P Q
+    mdResyncCorr=1
+    diskState.0=7
+    rdevStatus.0=DISK_OK
+    diskState.29=7
+    rdevStatus.29=DISK_OK
+> fresh
+> cmd check NOCORRECT
+    ok
+> wait
+    sbEvents=5
+    mdResyncCorr=0
+> file
+    events 5, width 4, label "", clean true, sync errors 0, exit 0
+    parity: state 7, 8192 KB, "Maker_e"
+    disk1: state 7, 4096 KB, "Maker_b"
+    disk2: state 7, 2048 KB, "Maker_c"
+    parity2: state 7, 8192 KB, "Maker_g"
+> cmd stop
+    ok
+    mdState=STOPPED
+> load keep
+    sbVersion=2.9.40
+    sbEvents=5
+    sbState=1
+    sbNumDisks=2
+    mdVersion=2.9.40
+    mdState=STOPPED
+    diskSize.0=8192
+    diskState.0=7
+    diskId.0=Maker_e
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_b
+    diskName.2=nmd2p1
+    diskSize.2=2048
+    diskState.2=7
+    diskId.2=Maker_c
+    diskSize.29=8192
+    diskState.29=7
+    diskId.29=Maker_g
+> put 0 e
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    rdevStatus.0=DISK_OK
+    rdevName.0=ark-e
+    rdevOffset.0=64
+    rdevSize.0=8192
+    rdevId.0=Maker_e
+> put 1 b
+    ok
+    sbNumDisks=3
+    mdState=STOPPED
+    mdNumDisks=2
+    mdResyncAction=check P Q
+    mdResyncSize=8192
+    rdevStatus.1=DISK_OK
+    rdevName.1=ark-b
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_b
+> put 2 c
+    ok
+    sbNumDisks=4
+    mdNumDisks=3
+    rdevStatus.2=DISK_OK
+    rdevName.2=ark-c
+    rdevOffset.2=64
+    rdevSize.2=2048
+    rdevId.2=Maker_c
+> none 3
+    ok
+> put 29 g
+    ok
+    mdNumDisks=4
+    rdevStatus.29=DISK_OK
+    rdevName.29=ark-g
+    rdevOffset.29=64
+    rdevSize.29=8192
+    rdevId.29=Maker_g
+> cmd start STOPPED
+    ok
+    mdState=STARTED
+> write 2 92 1 45212
+    ok
+> fresh
+> cmd set rderror 29
+    ok
+> cmd check NOCORRECT
+    ok
+> wait
+    sbEvents=7
+    rdevNumErrors.29=1
+> fresh
+> fresh
+> cmd check CORRECT
+    ok
+> wait
+    sbEvents=9
+    mdResyncCorr=1
+> read 1 48 1
+    c71c0011
+> fresh
+> cmd check CORRECT
+    ok
+> wait
+    sbEvents=11
+> cmd check RESUME
+    ok
+> write 2 265 1 468344
+    ok
+> write 1 892 1 536846
+    ok
+> write 1 887 1 412612
+    ok
+> write 1 530 1 324820
+    ok
+> write 2 16 1 202148
+    ok
+> write 2 387 1 515292
+    ok
+> write 2 318 1 96045
+    ok
+> read 1 498 1
+    c71c0011
+> write 2 483 1 337668
+    ok
+> cmd stop
+    ok
+    mdState=STOPPED
+> cmd start STOPPED
+    ok
+    mdState=STARTED
+> read 2 403 1
+    c71c0011
+> write 2 239 1 22877
+    ok
+> write 1 599 1 454423
+    ok
+> read 2 252 1
+    c71c0011
+> cmd set md_write_method 1
+    ok
+> read 1 418 1
+    c71c0011
+> cmd stop
+    ok
+    mdState=STOPPED
+> load keep
+    sbVersion=2.9.40
+    sbEvents=11
+    sbState=1
+    sbNumDisks=2
+    mdVersion=2.9.40
+    mdState=STOPPED
+    diskSize.0=8192
+    diskState.0=7
+    diskId.0=Maker_e
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_b
+    diskName.2=nmd2p1
+    diskSize.2=2048
+    diskState.2=7
+    diskId.2=Maker_c
+    diskSize.29=8192
+    diskState.29=7
+    diskId.29=Maker_g
+> put 0 e
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    rdevStatus.0=DISK_OK
+    rdevName.0=ark-e
+    rdevOffset.0=64
+    rdevSize.0=8192
+    rdevId.0=Maker_e
+> put 1 b
+    ok
+    sbNumDisks=3
+    mdState=STOPPED
+    mdNumDisks=2
+    mdResyncAction=check P Q
+    mdResyncSize=8192
+    rdevStatus.1=DISK_OK
+    rdevName.1=ark-b
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_b
+> put 2 c
+    ok
+    sbNumDisks=4
+    mdNumDisks=3
+    rdevStatus.2=DISK_OK
+    rdevName.2=ark-c
+    rdevOffset.2=64
+    rdevSize.2=2048
+    rdevId.2=Maker_c
+> none 3
+    ok
+> put 29 g
+    ok
+    mdNumDisks=4
+    rdevStatus.29=DISK_OK
+    rdevName.29=ark-g
+    rdevOffset.29=64
+    rdevSize.29=8192
+    rdevId.29=Maker_g
+> cmd start STOPPED
+    ok
+    mdState=STARTED
+> cmd stop
+    ok
+    mdState=STOPPED
+> load keep
+    sbVersion=2.9.40
+    sbEvents=11
+    sbState=1
+    sbNumDisks=2
+    mdVersion=2.9.40
+    mdState=STOPPED
+    diskSize.0=8192
+    diskState.0=7
+    diskId.0=Maker_e
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_b
+    diskName.2=nmd2p1
+    diskSize.2=2048
+    diskState.2=7
+    diskId.2=Maker_c
+    diskSize.29=8192
+    diskState.29=7
+    diskId.29=Maker_g
+> put 0 e
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    rdevStatus.0=DISK_OK
+    rdevName.0=ark-e
+    rdevOffset.0=64
+    rdevSize.0=8192
+    rdevId.0=Maker_e
+> put 1 b
+    ok
+    sbNumDisks=3
+    mdState=STOPPED
+    mdNumDisks=2
+    mdResyncAction=check P Q
+    mdResyncSize=8192
+    rdevStatus.1=DISK_OK
+    rdevName.1=ark-b
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_b
+> put 2 c
+    ok
+    sbNumDisks=4
+    mdNumDisks=3
+    rdevStatus.2=DISK_OK
+    rdevName.2=ark-c
+    rdevOffset.2=64
+    rdevSize.2=2048
+    rdevId.2=Maker_c
+> none 3
+    ok
+> put 29 g
+    ok
+    mdNumDisks=4
+    rdevStatus.29=DISK_OK
+    rdevName.29=ark-g
+    rdevOffset.29=64
+    rdevSize.29=8192
+    rdevId.29=Maker_g
+> cmd label L2
+    ok
+    sbEvents=12
+    sbLabel=L2
+> load keep
+    sbVersion=2.9.40
+    sbEvents=12
+    sbState=1
+    sbNumDisks=2
+    sbLabel=L2
+    mdVersion=2.9.40
+    mdState=STOPPED
+    diskSize.0=8192
+    diskState.0=7
+    diskId.0=Maker_e
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_b
+    diskName.2=nmd2p1
+    diskSize.2=2048
+    diskState.2=7
+    diskId.2=Maker_c
+    diskSize.29=8192
+    diskState.29=7
+    diskId.29=Maker_g
+> put 0 e
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    rdevStatus.0=DISK_OK
+    rdevName.0=ark-e
+    rdevOffset.0=64
+    rdevSize.0=8192
+    rdevId.0=Maker_e
+> put 1 b
+    ok
+    sbNumDisks=3
+    mdState=STOPPED
+    mdNumDisks=2
+    mdResyncAction=check P Q
+    mdResyncSize=8192
+    rdevStatus.1=DISK_OK
+    rdevName.1=ark-b
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_b
+> put 2 c
+    ok
+    sbNumDisks=4
+    mdNumDisks=3
+    rdevStatus.2=DISK_OK
+    rdevName.2=ark-c
+    rdevOffset.2=64
+    rdevSize.2=2048
+    rdevId.2=Maker_c
+> put 3 a
+    ok
+    sbNumDisks=5
+    mdNumDisks=4
+    mdNumNew=1
+    mdResyncAction=clear
+    mdResyncSize=4096
+    rdevStatus.3=DISK_NEW
+    rdevName.3=ark-a
+    rdevOffset.3=64
+    rdevSize.3=4096
+    rdevId.3=Maker_a
+> put 29 g
+    ok
+    mdNumDisks=5
+    rdevStatus.29=DISK_OK
+    rdevName.29=ark-g
+    rdevOffset.29=64
+    rdevSize.29=8192
+    rdevId.29=Maker_g
+> cmd stop
+    ok
+> load keep
+    sbVersion=2.9.40
+    sbEvents=12
+    sbState=1
+    sbNumDisks=2
+    sbLabel=L2
+    mdVersion=2.9.40
+    mdState=STOPPED
+    diskSize.0=8192
+    diskState.0=7
+    diskId.0=Maker_e
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_b
+    diskName.2=nmd2p1
+    diskSize.2=2048
+    diskState.2=7
+    diskId.2=Maker_c
+    diskSize.29=8192
+    diskState.29=7
+    diskId.29=Maker_g
+> put 0 e
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    rdevStatus.0=DISK_OK
+    rdevName.0=ark-e
+    rdevOffset.0=64
+    rdevSize.0=8192
+    rdevId.0=Maker_e
+> put 1 b
+    ok
+    sbNumDisks=3
+    mdState=STOPPED
+    mdNumDisks=2
+    mdResyncAction=check P Q
+    mdResyncSize=8192
+    rdevStatus.1=DISK_OK
+    rdevName.1=ark-b
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_b
+> put 2 c
+    ok
+    sbNumDisks=4
+    mdNumDisks=3
+    rdevStatus.2=DISK_OK
+    rdevName.2=ark-c
+    rdevOffset.2=64
+    rdevSize.2=2048
+    rdevId.2=Maker_c
+> put 3 d
+    ok
+    sbNumDisks=5
+    mdNumDisks=4
+    mdNumNew=1
+    mdResyncAction=clear
+    mdResyncSize=6144
+    rdevStatus.3=DISK_NEW
+    rdevName.3=ark-d
+    rdevOffset.3=64
+    rdevSize.3=6144
+    rdevId.3=Maker_d
+> put 29 g
+    ok
+    mdNumDisks=5
+    rdevStatus.29=DISK_OK
+    rdevName.29=ark-g
+    rdevOffset.29=64
+    rdevSize.29=8192
+    rdevId.29=Maker_g
+> cmd start NEW_ARRAY
+    EINVAL
+> load keep
+    sbVersion=2.9.40
+    sbEvents=12
+    sbState=1
+    sbNumDisks=2
+    sbLabel=L2
+    mdVersion=2.9.40
+    mdState=STOPPED
+    diskSize.0=8192
+    diskState.0=7
+    diskId.0=Maker_e
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_b
+    diskName.2=nmd2p1
+    diskSize.2=2048
+    diskState.2=7
+    diskId.2=Maker_c
+    diskSize.29=8192
+    diskState.29=7
+    diskId.29=Maker_g
+> put 0 e
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    rdevStatus.0=DISK_OK
+    rdevName.0=ark-e
+    rdevOffset.0=64
+    rdevSize.0=8192
+    rdevId.0=Maker_e
+> put 1 b
+    ok
+    sbNumDisks=3
+    mdState=STOPPED
+    mdNumDisks=2
+    mdResyncAction=check P Q
+    mdResyncSize=8192
+    rdevStatus.1=DISK_OK
+    rdevName.1=ark-b
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_b
+> none 2
+    ok
+    sbNumDisks=4
+    mdState=DISABLE_DISK
+    mdNumMissing=1
+    rdevStatus.2=DISK_NP_MISSING
+> put 3 d
+    ok
+    sbNumDisks=5
+    mdState=ERROR:INVALID_EXPANSION
+    mdNumDisks=3
+    mdNumNew=1
+    mdResyncAction=clear
+    mdResyncSize=6144
+    rdevStatus.3=DISK_NEW
+    rdevName.3=ark-d
+    rdevOffset.3=64
+    rdevSize.3=6144
+    rdevId.3=Maker_d
+> put 29 g
+    ok
+    mdNumDisks=4
+    rdevStatus.29=DISK_OK
+    rdevName.29=ark-g
+    rdevOffset.29=64
+    rdevSize.29=8192
+    rdevId.29=Maker_g
+> load keep
+    sbVersion=2.9.40
+    sbEvents=12
+    sbState=1
+    sbNumDisks=2
+    sbLabel=L2
+    mdVersion=2.9.40
+    mdState=STOPPED
+    diskSize.0=8192
+    diskState.0=7
+    diskId.0=Maker_e
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_b
+    diskName.2=nmd2p1
+    diskSize.2=2048
+    diskState.2=7
+    diskId.2=Maker_c
+    diskSize.29=8192
+    diskState.29=7
+    diskId.29=Maker_g
+> put 0 f
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    mdNumWrong=1
+    rdevStatus.0=DISK_WRONG
+    rdevName.0=ark-f
+    rdevOffset.0=64
+    rdevSize.0=8192
+    rdevId.0=Maker_f
+> put 1 b
+    ok
+    sbNumDisks=3
+    mdState=RECON_DISK
+    mdNumDisks=2
+    mdResyncAction=check P Q
+    mdResyncSize=8192
+    rdevStatus.1=DISK_OK
+    rdevName.1=ark-b
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_b
+> none 2
+    ok
+    sbNumDisks=4
+    mdState=ERROR:TOO_MANY_MISSING_DISKS
+    mdNumMissing=1
+    rdevStatus.2=DISK_NP_MISSING
+> put 3 d
+    ok
+    sbNumDisks=5
+    mdState=ERROR:INVALID_EXPANSION
+    mdNumDisks=3
+    mdNumNew=1
+    mdResyncAction=clear
+    mdResyncSize=6144
+    rdevStatus.3=DISK_NEW
+    rdevName.3=ark-d
+    rdevOffset.3=64
+    rdevSize.3=6144
+    rdevId.3=Maker_d
+> put 29 g
+    ok
+    mdNumDisks=4
+    rdevStatus.29=DISK_OK
+    rdevName.29=ark-g
+    rdevOffset.29=64
+    rdevSize.29=8192
+    rdevId.29=Maker_g
+> load keep
+    sbVersion=2.9.40
+    sbEvents=12
+    sbState=1
+    sbNumDisks=2
+    sbLabel=L2
+    mdVersion=2.9.40
+    mdState=STOPPED
+    diskSize.0=8192
+    diskState.0=7
+    diskId.0=Maker_e
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_b
+    diskName.2=nmd2p1
+    diskSize.2=2048
+    diskState.2=7
+    diskId.2=Maker_c
+    diskSize.29=8192
+    diskState.29=7
+    diskId.29=Maker_g
+> put 0 f
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    mdNumWrong=1
+    rdevStatus.0=DISK_WRONG
+    rdevName.0=ark-f
+    rdevOffset.0=64
+    rdevSize.0=8192
+    rdevId.0=Maker_f
+> put 1 b
+    ok
+    sbNumDisks=3
+    mdState=RECON_DISK
+    mdNumDisks=2
+    mdResyncAction=check P Q
+    mdResyncSize=8192
+    rdevStatus.1=DISK_OK
+    rdevName.1=ark-b
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_b
+> none 2
+    ok
+    sbNumDisks=4
+    mdState=ERROR:TOO_MANY_MISSING_DISKS
+    mdNumMissing=1
+    rdevStatus.2=DISK_NP_MISSING
+> put 3 d
+    ok
+    sbNumDisks=5
+    mdState=ERROR:INVALID_EXPANSION
+    mdNumDisks=3
+    mdNumNew=1
+    mdResyncAction=clear
+    mdResyncSize=6144
+    rdevStatus.3=DISK_NEW
+    rdevName.3=ark-d
+    rdevOffset.3=64
+    rdevSize.3=6144
+    rdevId.3=Maker_d
+> none 29
+    ok
+    mdNumMissing=2
+    rdevStatus.29=DISK_NP_MISSING
+> poke g 349 1 952558
+> cmd start ERROR:INVALID_EXPANSION
+    EINVAL
+> cmd start ERROR:INVALID_EXPANSION
+    EINVAL
+> load keep
+    sbVersion=2.9.40
+    sbEvents=12
+    sbState=1
+    sbNumDisks=2
+    sbLabel=L2
+    mdVersion=2.9.40
+    mdState=STOPPED
+    diskSize.0=8192
+    diskState.0=7
+    diskId.0=Maker_e
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_b
+    diskName.2=nmd2p1
+    diskSize.2=2048
+    diskState.2=7
+    diskId.2=Maker_c
+    diskSize.29=8192
+    diskState.29=7
+    diskId.29=Maker_g
+> put 0 f
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    mdNumWrong=1
+    rdevStatus.0=DISK_WRONG
+    rdevName.0=ark-f
+    rdevOffset.0=64
+    rdevSize.0=8192
+    rdevId.0=Maker_f
+> put 1 b
+    ok
+    sbNumDisks=3
+    mdState=RECON_DISK
+    mdNumDisks=2
+    mdResyncAction=check P Q
+    mdResyncSize=8192
+    rdevStatus.1=DISK_OK
+    rdevName.1=ark-b
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_b
+> none 2
+    ok
+    sbNumDisks=4
+    mdState=ERROR:TOO_MANY_MISSING_DISKS
+    mdNumMissing=1
+    rdevStatus.2=DISK_NP_MISSING
+> put 3 d
+    ok
+    sbNumDisks=5
+    mdState=ERROR:INVALID_EXPANSION
+    mdNumDisks=3
+    mdNumNew=1
+    mdResyncAction=clear
+    mdResyncSize=6144
+    rdevStatus.3=DISK_NEW
+    rdevName.3=ark-d
+    rdevOffset.3=64
+    rdevSize.3=6144
+    rdevId.3=Maker_d
+> none 29
+    ok
+    mdNumMissing=2
+    rdevStatus.29=DISK_NP_MISSING
+> cmd start ERROR:INVALID_EXPANSION
+    EINVAL
+> cmd label L2
+    ok
+    sbEvents=13
+> put 1 b
+    ok
+    mdNumDisks=4
+> load keep
+    sbVersion=2.9.40
+    sbEvents=13
+    sbState=1
+    sbNumDisks=2
+    sbLabel=L2
+    mdVersion=2.9.40
+    mdState=STOPPED
+    diskSize.0=8192
+    diskState.0=7
+    diskId.0=Maker_e
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_b
+    diskName.2=nmd2p1
+    diskSize.2=2048
+    diskState.2=7
+    diskId.2=Maker_c
+    diskSize.29=8192
+    diskState.29=7
+    diskId.29=Maker_g
+> put 0 f
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    mdNumWrong=1
+    rdevStatus.0=DISK_WRONG
+    rdevName.0=ark-f
+    rdevOffset.0=64
+    rdevSize.0=8192
+    rdevId.0=Maker_f
+> put 1 b
+    ok
+    sbNumDisks=3
+    mdState=RECON_DISK
+    mdNumDisks=2
+    mdResyncAction=check P Q
+    mdResyncSize=8192
+    rdevStatus.1=DISK_OK
+    rdevName.1=ark-b
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_b
+> none 2
+    ok
+    sbNumDisks=4
+    mdState=ERROR:TOO_MANY_MISSING_DISKS
+    mdNumMissing=1
+    rdevStatus.2=DISK_NP_MISSING
+> put 3 d
+    ok
+    sbNumDisks=5
+    mdState=ERROR:INVALID_EXPANSION
+    mdNumDisks=3
+    mdNumNew=1
+    mdResyncAction=clear
+    mdResyncSize=6144
+    rdevStatus.3=DISK_NEW
+    rdevName.3=ark-d
+    rdevOffset.3=64
+    rdevSize.3=6144
+    rdevId.3=Maker_d
+> none 29
+    ok
+    mdNumMissing=2
+    rdevStatus.29=DISK_NP_MISSING
+> none 0
+    ok
+    mdNumMissing=3
+    rdevStatus.0=DISK_NP_MISSING
+    rdevName.0=
+    rdevOffset.0=0
+    rdevSize.0=0
+    rdevId.0=
+> cmd start ERROR:INVALID_EXPANSION
+    EINVAL
+> cmd start ERROR:INVALID_EXPANSION
+    EINVAL
+> cmd start ERROR:INVALID_EXPANSION
+    EINVAL
+> load keep
+    sbVersion=2.9.40
+    sbEvents=13
+    sbState=1
+    sbNumDisks=2
+    sbLabel=L2
+    mdVersion=2.9.40
+    mdState=STOPPED
+    diskSize.0=8192
+    diskState.0=7
+    diskId.0=Maker_e
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_b
+    diskName.2=nmd2p1
+    diskSize.2=2048
+    diskState.2=7
+    diskId.2=Maker_c
+    diskSize.29=8192
+    diskState.29=7
+    diskId.29=Maker_g
+> put 0 f
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    mdNumWrong=1
+    rdevStatus.0=DISK_WRONG
+    rdevName.0=ark-f
+    rdevOffset.0=64
+    rdevSize.0=8192
+    rdevId.0=Maker_f
+> put 1 b
+    ok
+    sbNumDisks=3
+    mdState=RECON_DISK
+    mdNumDisks=2
+    mdResyncAction=check P Q
+    mdResyncSize=8192
+    rdevStatus.1=DISK_OK
+    rdevName.1=ark-b
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_b
+> none 2
+    ok
+    sbNumDisks=4
+    mdState=ERROR:TOO_MANY_MISSING_DISKS
+    mdNumMissing=1
+    rdevStatus.2=DISK_NP_MISSING
+> put 3 a
+    ok
+    sbNumDisks=5
+    mdState=ERROR:INVALID_EXPANSION
+    mdNumDisks=3
+    mdNumNew=1
+    mdResyncAction=clear
+    mdResyncSize=4096
+    rdevStatus.3=DISK_NEW
+    rdevName.3=ark-a
+    rdevOffset.3=64
+    rdevSize.3=4096
+    rdevId.3=Maker_a
+> none 29
+    ok
+    mdNumMissing=2
+    rdevStatus.29=DISK_NP_MISSING
+> none 2
+    ok
+    mdNumMissing=3
+> cmd start ERROR:INVALID_EXPANSION
+    EINVAL
+> load keep
+    sbVersion=2.9.40
+    sbEvents=13
+    sbState=1
+    sbNumDisks=2
+    sbLabel=L2
+    mdVersion=2.9.40
+    mdState=STOPPED
+    diskSize.0=8192
+    diskState.0=7
+    diskId.0=Maker_e
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_b
+    diskName.2=nmd2p1
+    diskSize.2=2048
+    diskState.2=7
+    diskId.2=Maker_c
+    diskSize.29=8192
+    diskState.29=7
+    diskId.29=Maker_g
+> put 0 f
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    mdNumWrong=1
+    rdevStatus.0=DISK_WRONG
+    rdevName.0=ark-f
+    rdevOffset.0=64
+    rdevSize.0=8192
+    rdevId.0=Maker_f
+> put 1 b
+    ok
+    sbNumDisks=3
+    mdState=RECON_DISK
+    mdNumDisks=2
+    mdResyncAction=check P Q
+    mdResyncSize=8192
+    rdevStatus.1=DISK_OK
+    rdevName.1=ark-b
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_b
+> none 2
+    ok
+    sbNumDisks=4
+    mdState=ERROR:TOO_MANY_MISSING_DISKS
+    mdNumMissing=1
+    rdevStatus.2=DISK_NP_MISSING
+> put 3 a
+    ok
+    sbNumDisks=5
+    mdState=ERROR:INVALID_EXPANSION
+    mdNumDisks=3
+    mdNumNew=1
+    mdResyncAction=clear
+    mdResyncSize=4096
+    rdevStatus.3=DISK_NEW
+    rdevName.3=ark-a
+    rdevOffset.3=64
+    rdevSize.3=4096
+    rdevId.3=Maker_a
+> none 29
+    ok
+    mdNumMissing=2
+    rdevStatus.29=DISK_NP_MISSING
+> cmd start ERROR:INVALID_EXPANSION
+    EINVAL
+> poke g 485 1 752819

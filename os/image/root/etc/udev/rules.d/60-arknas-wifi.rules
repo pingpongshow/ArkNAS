@@ -1,0 +1,2 @@
+# Connects wireless cards whenever they appear.
+ACTION=="add", SUBSYSTEM=="net", ENV{DEVTYPE}=="wlan", TAG+="systemd", ENV{SYSTEMD_WANTS}+="arknas-wifi@$name.service"

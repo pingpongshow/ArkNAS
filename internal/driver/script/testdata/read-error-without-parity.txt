@@ -1,0 +1,44 @@
+> disk a 4096
+> load empty
+    sbVersion=2.9.40
+    sbState=1
+    sbNumDisks=2
+    mdVersion=2.9.40
+    mdState=STOPPED
+> put 1 a
+    ok
+    sbNumDisks=3
+    mdState=NEW_ARRAY
+    mdNumDisks=1
+    mdNumNew=1
+    mdResyncAction=check
+    rdevStatus.1=DISK_NEW
+    rdevName.1=ark-a
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_a
+> cmd start NEW_ARRAY
+    ok
+    sbEvents=1
+    mdState=STARTED
+    mdNumDisabled=2
+    mdNumInvalid=2
+    mdNumNew=0
+    mdResyncSize=4096
+    diskState.0=4
+    rdevStatus.0=DISK_NP_DSBL
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_a
+    rdevStatus.1=DISK_OK
+    diskState.29=4
+    rdevStatus.29=DISK_NP_DSBL
+> fresh
+> cmd set rderror 1
+    ok
+> read 1 300 1
+    EIO
+    rdevNumErrors.1=1
+> read 1 310 1
+    c71c0011

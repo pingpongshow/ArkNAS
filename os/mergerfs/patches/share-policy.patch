@@ -1,0 +1,635 @@
+A create policy "share", and the option "shares" for its rules
+
+Unraid's placement rules for user shares: high-water, most-free and fill-up, split levels,
+a minimum of free space and the disks to use, different for each top level directory, with
+a pool in front of the array. The format of the rules is described in policy_share.hpp.
+
+One mount with rules per directory, instead of one mount per share, keeps renames and hard
+links between shares possible, and needs no change outside the policy.
+
+diff --git a/src/config.cpp b/src/config.cpp
+index 2194c1d..819dc31 100644
+--- a/src/config.cpp
++++ b/src/config.cpp
+@@ -284,6 +284,7 @@ Config::Config()
+   _map["rename-exdev"]                = &rename_exdev;
+   _map["scheduling-priority"]         = &scheduling_priority;
+   _map["security-capability"]         = &security_capability;
++  _map["shares"]                      = &shares;
+   _map["splice-move"]                 = &_dummy;
+   _map["splice-read"]                 = &_dummy;
+   _map["splice-write"]                = &_dummy;
+diff --git a/src/config.hpp b/src/config.hpp
+index 0005a2e..ebdc3f7 100644
+--- a/src/config.hpp
++++ b/src/config.hpp
+@@ -47,6 +47,7 @@
+ #include "fuse_cfg.hpp"
+ #include "fuse_readdir.hpp"
+ #include "policy.hpp"
++#include "policy_share.hpp"
+ #include "tofrom_ref.hpp"
+ #include "tofrom_wrapper.hpp"
+ #include "syslog.hpp"
+@@ -160,6 +161,7 @@ public:
+   RenameEXDEV    rename_exdev;
+   ConfigINT      scheduling_priority;
+   ConfigBOOL     security_capability;
++  ShareRules     shares;
+   StatFS         statfs;
+   StatFSIgnore   statfs_ignore;
+   ConfigBOOL     symlinkify;
+diff --git a/src/policies.cpp b/src/policies.cpp
+index 9e7e22f..a5adee5 100644
+--- a/src/policies.cpp
++++ b/src/policies.cpp
+@@ -57,6 +57,7 @@ Policy::CreateImpl*
+ Policies::Create::find(const std::string_view name_)
+ {
+   IFERT(IFERTC);
++  IFERTC(share);
+ 
+   return NULL;
+ }
+@@ -112,6 +113,7 @@ Policy::MSPPFRD::Create Policies::Create::msppfrd;
+ Policy::Newest::Create  Policies::Create::newest;
+ Policy::PFRD::Create    Policies::Create::pfrd;
+ Policy::Rand::Create    Policies::Create::rand;
++Policy::Share::Create   Policies::Create::share;
+ 
+ Policy::All::Search     Policies::Search::all;
+ Policy::EPAll::Search   Policies::Search::epall;
+diff --git a/src/policies.hpp b/src/policies.hpp
+index b7077f6..64dafb3 100644
+--- a/src/policies.hpp
++++ b/src/policies.hpp
+@@ -39,6 +39,7 @@
+ #include "policy_newest.hpp"
+ #include "policy_pfrd.hpp"
+ #include "policy_rand.hpp"
++#include "policy_share.hpp"
+ 
+ struct Policies
+ {
+@@ -94,6 +95,7 @@ struct Policies
+     static Policy::Newest::Create  newest;
+     static Policy::PFRD::Create    pfrd;
+     static Policy::Rand::Create    rand;
++    static Policy::Share::Create   share;
+   };
+ 
+   struct Search
+diff --git a/src/policy_share.cpp b/src/policy_share.cpp
+new file mode 100644
+index 0000000..030adc1
+--- /dev/null
++++ b/src/policy_share.cpp
+@@ -0,0 +1,449 @@
++/*
++  ISC License
++
++  Copyright (c) 2026, Antonio SJ Musumeci <trapexit@spawn.link>
++
++  Permission to use, copy, modify, and/or distribute this software for any
++  purpose with or without fee is hereby granted, provided that the above
++  copyright notice and this permission notice appear in all copies.
++
++  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
++  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
++  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
++  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
++  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
++  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
++  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
++*/
++
++#include "policy_share.hpp"
++
++#include "config.hpp"
++#include "errno.hpp"
++#include "fs_exists.hpp"
++#include "fs_path.hpp"
++#include "fs_statvfs_cache.hpp"
++#include "statvfs_util.hpp"
++#include "syslog.hpp"
++
++#include <algorithm>
++#include <charconv>
++#include <fstream>
++#include <unordered_map>
++#include <vector>
++
++
++enum class Method
++  {
++    HIGHWATER,
++    MOSTFREE,
++    FILLUP
++  };
++
++struct Rule
++{
++  Method method;
++  s64 split;
++  u64 minfree;
++  std::string first;
++  std::string second;
++  std::vector<std::string> names;
++};
++
++struct ShareRules::Impl
++{
++  std::vector<std::string> array;
++  std::unordered_map<std::string,u64> pools;
++  std::unordered_map<std::string,Rule> shares;
++};
++
++// A branch of the array which could take the new file
++struct Candidate
++{
++  Branch *branch;
++  u64 avail;
++  bool allowed;
++  bool has_parent;
++};
++
++static const std::string ARRAY   = "array";
++static const std::string NOWHERE = "-";
++
++static
++std::vector<std::string>
++_fields(const std::string &line_)
++{
++  size_t begin = 0;
++  std::vector<std::string> rv;
++
++  while(true)
++    {
++      size_t end = line_.find('\t',begin);
++
++      rv.emplace_back(line_.substr(begin,end - begin));
++      if(end == std::string::npos)
++        return rv;
++      begin = end + 1;
++    }
++}
++
++template<typename T>
++static
++bool
++_number(const std::string &str_,
++        T                 *n_)
++{
++  const char *end = str_.data() + str_.size();
++  auto [ptr,ec] = std::from_chars(str_.data(),end,*n_);
++
++  return ((ec == std::errc()) && (ptr == end));
++}
++
++static
++bool
++_unescape(const std::string &str_,
++          std::string       *out_)
++{
++  out_->clear();
++  for(size_t i = 0; i < str_.size(); i++)
++    {
++      u32 c;
++
++      if(str_[i] != '%')
++        {
++          out_->push_back(str_[i]);
++          continue;
++        }
++
++      if((i + 2) >= str_.size())
++        return false;
++      auto [ptr,ec] = std::from_chars(&str_[i+1],&str_[i+3],c,16);
++      if((ec != std::errc()) || (ptr != &str_[i+3]))
++        return false;
++      out_->push_back((char)c);
++      i += 2;
++    }
++
++  return !out_->empty();
++}
++
++static
++bool
++_parse_share(const std::vector<std::string> &fields_,
++             ShareRules::Impl               *impl_)
++{
++  Rule rule;
++  std::string name;
++
++  if((fields_.size() < 7) || !::_unescape(fields_[1],&name))
++    return false;
++
++  if(fields_[2] == "highwater")
++    rule.method = Method::HIGHWATER;
++  else if(fields_[2] == "mostfree")
++    rule.method = Method::MOSTFREE;
++  else if(fields_[2] == "fillup")
++    rule.method = Method::FILLUP;
++  else
++    return false;
++
++  if(!::_number(fields_[3],&rule.split) || (rule.split < -1))
++    return false;
++  if(!::_number(fields_[4],&rule.minfree))
++    return false;
++
++  rule.first  = fields_[5];
++  rule.second = fields_[6];
++  for(const auto &tier : {rule.first,rule.second})
++    if((tier != ARRAY) && (tier != NOWHERE) && !impl_->pools.count(tier))
++      return false;
++
++  rule.names.assign(fields_.begin() + 7,fields_.end());
++
++  // "%2A" is a share which is really called "*"
++  return impl_->shares.emplace((fields_[1] == "*") ? std::string() : name,rule).second;
++}
++
++static
++bool
++_parse_line(const std::string &line_,
++            ShareRules::Impl  *impl_)
++{
++  const std::vector<std::string> fields = ::_fields(line_);
++
++  if(fields[0] == "array")
++    {
++      impl_->array.assign(fields.begin() + 1,fields.end());
++      return true;
++    }
++
++  if(fields[0] == "pool")
++    {
++      u64 minfree;
++
++      if((fields.size() != 3) || !::_number(fields[2],&minfree))
++        return false;
++      return impl_->pools.emplace(fields[1],minfree).second;
++    }
++
++  if(fields[0] == "share")
++    return ::_parse_share(fields,impl_);
++
++  return false;
++}
++
++// On any error the rules from before stay in use
++int
++ShareRules::from_string(const std::string_view filepath_)
++{
++  std::string line;
++  std::ifstream file;
++  auto impl = std::make_shared<Impl>();
++  const std::string filepath{filepath_};
++
++  file.open(filepath);
++  if(!file.is_open())
++    return -ENOENT;
++
++  while(std::getline(file,line))
++    {
++      if(line.empty() || (line[0] == '#'))
++        continue;
++      if(!::_parse_line(line,impl.get()))
++        {
++          SysLog::error("shares: not understood: {}",line);
++          return -EINVAL;
++        }
++    }
++
++  if(file.bad())
++    return -EIO;
++  if(!impl->shares.count(""))
++    {
++      SysLog::error("shares: the rule for \"*\" is missing");
++      return -EINVAL;
++    }
++
++  std::lock_guard<std::mutex> lock(_mutex);
++  _filepath = filepath;
++  _impl     = impl;
++
++  return 0;
++}
++
++std::string
++ShareRules::to_string(void) const
++{
++  std::lock_guard<std::mutex> lock(_mutex);
++
++  return _filepath;
++}
++
++ShareRules::Ptr
++ShareRules::get(void) const
++{
++  std::lock_guard<std::mutex> lock(_mutex);
++
++  return _impl;
++}
++
++static
++Branch*
++_find(const Branches::Ptr &branches_,
++      const std::string   &name_)
++{
++  for(auto &branch : *branches_)
++    if(branch.path.filename() == name_)
++      return &branch;
++
++  return nullptr;
++}
++
++static
++int
++_create_on_pool(const ShareRules::Impl &rules_,
++                const Rule             &rule_,
++                const std::string      &name_,
++                const Branches::Ptr    &branches_,
++                std::vector<Branch*>   &paths_)
++{
++  int rv;
++  u64 avail;
++  struct statvfs st;
++  Branch *branch;
++
++  branch = ::_find(branches_,name_);
++  if(branch == nullptr)
++    return -ENOSPC;
++  if(branch->ro_or_nc())
++    return -EROFS;
++
++  rv = fs::statvfs_cache(branch->path.c_str(),&st);
++  if(rv < 0)
++    return rv;
++  if(StatVFS::readonly(st))
++    return -EROFS;
++
++  avail = StatVFS::spaceavail(st);
++  if((avail == 0) || (avail < std::max(rule_.minfree,rules_.pools.at(name_))))
++    return -ENOSPC;
++
++  paths_.emplace_back(branch);
++
++  return 0;
++}
++
++static
++s64
++_level(const fs::path &dirpath_)
++{
++  return std::distance(dirpath_.begin(),dirpath_.end());
++}
++
++static
++Branch*
++_choose(const std::vector<Candidate> &candidates_,
++        const Method                  method_,
++        const u64                     largest_)
++{
++  const Candidate *c;
++
++  c = &candidates_[0];
++  switch(method_)
++    {
++    case Method::FILLUP:
++      break;
++    case Method::MOSTFREE:
++      for(const auto &candidate : candidates_)
++        if(candidate.avail > c->avail)
++          c = &candidate;
++      break;
++    case Method::HIGHWATER:
++      // Ends because every candidate has some space
++      for(u64 mark = (largest_ / 2); ; mark /= 2)
++        for(const auto &candidate : candidates_)
++          if(candidate.avail > mark)
++            return candidate.branch;
++    }
++
++  return c->branch;
++}
++
++static
++int
++_create_on_array(const ShareRules::Impl &rules_,
++                 const Rule             &rule_,
++                 const Branches::Ptr    &branches_,
++                 const fs::path         &dirpath_,
++                 std::vector<Branch*>   &paths_)
++{
++  u64 largest;
++  bool readonly;
++  bool tied;
++  fs::path dirpath;
++  std::vector<Candidate> usable;
++  std::vector<Candidate> roomy;
++
++  largest  = 0;
++  readonly = false;
++  std::vector<Candidate> all;
++  for(const auto &name : rules_.array)
++    {
++      int rv;
++      Branch *branch;
++      struct statvfs st;
++
++      branch = ::_find(branches_,name);
++      if(branch == nullptr)
++        continue;
++      rv = fs::statvfs_cache(branch->path.c_str(),&st);
++      if(rv < 0)
++        continue;
++
++      const bool allowed = std::find(rule_.names.begin(),
++                                     rule_.names.end(),
++                                     name) != rule_.names.end();
++      const bool ro = (branch->ro_or_nc() || StatVFS::readonly(st));
++
++      largest   = std::max(largest,(u64)(st.f_blocks * st.f_frsize));
++      readonly |= (allowed && ro);
++      all.push_back({branch,(u64)StatVFS::spaceavail(st),(allowed && !ro),false});
++    }
++
++  // A directory which isn't on the array yet, because it's only on a
++  // pool, will be made there. What matters is the lowest one it has.
++  tied = false;
++  if(rule_.split >= 0)
++    for(dirpath = dirpath_; !dirpath.empty(); dirpath = dirpath.parent_path())
++      {
++        bool found = false;
++
++        if(::_level(dirpath) <= rule_.split)
++          break;
++        for(auto &c : all)
++          found |= c.has_parent = fs::exists(c.branch->path,dirpath);
++        if(!found)
++          continue;
++        tied = true;
++        break;
++      }
++
++  for(const auto &c : all)
++    {
++      if(!c.allowed || (tied && !c.has_parent) || (c.avail == 0))
++        continue;
++      usable.push_back(c);
++      if(c.avail >= rule_.minfree)
++        roomy.push_back(c);
++    }
++
++  if(roomy.empty() && !(tied && !usable.empty()))
++    return ((usable.empty() && readonly) ? -EROFS : -ENOSPC);
++
++  paths_.emplace_back(::_choose((roomy.empty() ? usable : roomy),rule_.method,largest));
++
++  return 0;
++}
++
++static
++int
++_create_on(const ShareRules::Impl &rules_,
++           const Rule             &rule_,
++           const std::string      &tier_,
++           const Branches::Ptr    &branches_,
++           const fs::path         &dirpath_,
++           std::vector<Branch*>   &paths_)
++{
++  if(tier_ == NOWHERE)
++    return -ENOSPC;
++  if(tier_ == ARRAY)
++    return ::_create_on_array(rules_,rule_,branches_,dirpath_,paths_);
++
++  return ::_create_on_pool(rules_,rule_,tier_,branches_,paths_);
++}
++
++int
++Policy::Share::Create::operator()(const Branches::Ptr  &branches_,
++                                  const fs::path       &dirpath_,
++                                  std::vector<Branch*> &paths_) const
++{
++  int rv;
++  const ShareRules::Ptr rules = cfg.shares.get();
++
++  if(!rules)
++    return -EROFS;
++
++  auto i = rules->shares.end();
++  if(!dirpath_.empty())
++    i = rules->shares.find(*dirpath_.begin());
++  if(i == rules->shares.end())
++    i = rules->shares.find("");
++
++  const Rule &rule = i->second;
++
++  rv = ::_create_on(*rules,rule,rule.first,branches_,dirpath_,paths_);
++  if((rv < 0) && (rule.second != NOWHERE))
++    rv = ::_create_on(*rules,rule,rule.second,branches_,dirpath_,paths_);
++
++  return rv;
++}
+diff --git a/src/policy_share.hpp b/src/policy_share.hpp
+new file mode 100644
+index 0000000..3c2b07b
+--- /dev/null
++++ b/src/policy_share.hpp
+@@ -0,0 +1,93 @@
++/*
++  ISC License
++
++  Copyright (c) 2026, Antonio SJ Musumeci <trapexit@spawn.link>
++
++  Permission to use, copy, modify, and/or distribute this software for any
++  purpose with or without fee is hereby granted, provided that the above
++  copyright notice and this permission notice appear in all copies.
++
++  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
++  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
++  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
++  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
++  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
++  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
++  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
++*/
++
++#pragma once
++
++#include "policy.hpp"
++#include "tofrom_string.hpp"
++
++#include <memory>
++#include <mutex>
++#include <string>
++#include <string_view>
++
++/*
++  Placement rules per top level directory ("share"). The rules are in
++  a file named by the option "shares". Setting the option again, also
++  at runtime, reads the file again.
++
++  One rule per line, fields separated by tabs. '#' starts a comment.
++
++    array NAME...
++    pool  NAME MINFREE
++    share SHARE METHOD SPLIT MINFREE FIRST SECOND NAME...
++
++  NAME is the last part of a branch's path. The order on the "array"
++  line is the order in which its branches are used.
++
++  SHARE is the directory's name, with %XX for any byte that could be
++  mistaken. "*" is the rule for everything without one of its own.
++
++  METHOD is "highwater", "mostfree" or "fillup". SPLIT is -1 for any
++  level, 0 for none, or how many levels may be spread over branches.
++  MINFREE is in bytes. FIRST is where new files go, and SECOND where
++  they go once FIRST is below its MINFREE: "array", a pool's name, or
++  "-" for nowhere. The last names are the array's branches which the
++  share may use.
++*/
++
++class ShareRules final : public ToFromString
++{
++public:
++  struct Impl;
++  using Ptr = std::shared_ptr<const Impl>;
++
++public:
++  int from_string(const std::string_view) final;
++  std::string to_string(void) const final;
++
++public:
++  Ptr get(void) const;
++
++private:
++  mutable std::mutex _mutex;
++  std::string _filepath;
++  Ptr _impl;
++};
++
++namespace Policy
++{
++  namespace Share
++  {
++    class Create final : public Policy::CreateImpl
++    {
++    public:
++      Create()
++        : Policy::CreateImpl("share")
++      {
++      }
++
++    public:
++      int operator()(const Branches::Ptr&,
++                     const fs::path&,
++                     std::vector<Branch*>&) const final;
++      // A renamed or linked file stays on its branch
++      bool path_preserving(void) const final { return false; }
++    };
++  }
++}

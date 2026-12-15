@@ -1,0 +1,68 @@
+#!/bin/busybox sh
+# First program of ArkNAS. It finds the stick, locks every other drive, loads a
+# checked copy of the system into memory, and starts it. The stick is only read.
+/bin/busybox --install -s /bin; ln -s /bin/busybox /sbin/modprobe
+export PATH=/bin:/sbin
+mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev
+mkdir -p /run /slot /boot /root
+mount -t tmpfs -o mode=755,size=75% run /run; mkdir -p /run/arknas
+echo 4 > /proc/sys/kernel/printk
+say() { echo "<3>ArkNAS: $*" > /dev/kmsg; }
+opt() { tr ' ' '\n' < /proc/cmdline | sed -n "s/^arknas\.$1=//p" | tail -1; }
+give_up() {
+	say "CAN'T START: $*"
+	say "Your drives haven't been changed. Restarting in 15 seconds."
+	sleep 15; sync; reboot -f
+}
+trap '' INT TSTP
+ID=$(opt id); SLOT=$(opt slot)
+case "$SLOT" in a) N=2;; b) N=3;; *) give_up "the boot menu didn't say which copy to start";; esac
+
+# Devices that are kept for virtual machines. No other driver gets them. If another device is
+# at that place now, it isn't the one that was meant.
+LEAVE=$(opt leave)
+for h in $([ -n "$LEAVE" ] || opt hold | tr ',' ' '); do
+	d=/sys/bus/pci/devices/${h%@*}; i=${h#*@}
+	if [ "$(cat $d/vendor 2>/dev/null):$(cat $d/device 2>/dev/null)" = "0x${i%:*}:0x${i#*:}" ]; then echo vfio-pci > $d/driver_override; else say "$h isn't there any more, so it isn't kept for a machine"; fi
+done
+
+# Only drivers that can reach a boot stick. Other controllers wait until the rule
+# that locks drives is active.
+for m in xhci_pci ehci_pci uhci_hcd ohci_pci usb_storage uas sd_mod loop; do modprobe -q $m; done
+# An internal drive to start from. The boot menu on it names the drivers that lead to it.
+for m in $(opt from | tr ',' ' '); do modprobe -q $m; done
+DISK=; t=0
+while [ $t -lt 60 ]; do
+	DISK=$(arknas-system boot find "$ID" 2>/run/arknas/find) && break
+	DISK=; t=$((t+1)); sleep 1
+done
+[ -n "$DISK" ] || give_up "$(cat /run/arknas/find)"
+arknas-system boot lock "$DISK" || give_up "a drive could not be locked"
+
+part() { for p in /sys/block/$DISK/$DISK*; do [ "$(cat $p/partition 2>/dev/null)" = "$1" ] && basename $p; done; }
+mount -t vfat -o ro "/dev/$(part $N)" /slot || give_up "copy $SLOT can't be read"
+say "Loading copy $SLOT from $DISK"
+arknas-system boot load /slot /run/arknas/system.squashfs || give_up "copy $SLOT is damaged or not signed by ArkNAS"
+umount /slot
+# Optional files the owner put in the stick's setup folder.
+if mount -t vfat -o ro "/dev/$(part 1)" /boot; then
+	for f in authorized_keys https.txt apps.tar.gz; do
+		[ -f "/boot/setup/$f" ] && mkdir -p /run/arknas/setup && cp "/boot/setup/$f" /run/arknas/setup/
+	done
+	# The drives of this computer are only read. The file may name some that can be used.
+	[ -n "$LEAVE" ] && cp /boot/setup/leave-drives.txt /run/arknas/leave-drives
+	umount /boot
+fi
+[ -z "$LEAVE" ] || say "The drives of this computer are left alone, as the stick says"
+
+mkdir -p /run/arknas/lower /run/arknas/rw
+mount -t squashfs -o loop,ro,nodev /run/arknas/system.squashfs /run/arknas/lower || give_up "the system can't be opened"
+mount -t tmpfs -o mode=755,size=50% rw /run/arknas/rw; mkdir /run/arknas/rw/up /run/arknas/rw/work
+# NFS 4 shows clients the way to the shares, beginning at /. For that it must be able to name / itself.
+mount -t overlay -o index=on,nfs_export=on,lowerdir=/run/arknas/lower,upperdir=/run/arknas/rw/up,workdir=/run/arknas/rw/work arknas /root || give_up "the system can't be opened"
+mkdir -p /root/etc/arknas
+arknas-system boot settings "$DISK" /root/etc/arknas > /run/arknas/restore 2>&1 || {
+	say "WARNING: the settings could not be read: $(cat /run/arknas/restore)"; touch /run/arknas/settings-failed; }
+say "$(cat /run/arknas/restore)"
+mount --move /run /root/run; mount --move /dev /root/dev; mount --move /sys /root/sys; mount --move /proc /root/proc
+exec switch_root /root /sbin/init

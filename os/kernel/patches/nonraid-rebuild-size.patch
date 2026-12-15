@@ -1,0 +1,134 @@
+diff --git a/md_nonraid/6.18/md_unraid.c b/md_nonraid/6.18/md_unraid.c
+index 173f6ed..2f89a0c 100644
+--- a/md_nonraid/6.18/md_unraid.c
++++ b/md_nonraid/6.18/md_unraid.c
+@@ -1210,6 +1210,7 @@ static int md_do_sync(mddev_t *mddev)
+ static void md_do_recovery(mddev_t *mddev, unsigned long unused)
+ {
+ 	mdp_super_t *sb = &mddev->sb;
++	typeof(mddev->recovery_size) size;
+ 
+ 	/* if nothing to resync, get out now */
+ 	if (!mddev->recovery_size) {
+@@ -1225,8 +1226,15 @@ static void md_do_recovery(mddev_t *mddev, unsigned long unused)
+ 		flush_signals(current);
+ 		return;
+ 	}
++	/* ArkNAS: never report success for a rebuild that covers nothing */
++	size = READ_ONCE(mddev->recovery_size);
++	if (!size) {
++		printk("nmd: recovery thread: nothing to resync\n");
++		mutex_unlock(&mddev->recovery_sem);
++		return;
++	}
+         printk("nmd: recovery thread: %s ...\n", mddev->recovery_action);
+-	mddev->recovery_running = mddev->recovery_size*2; /* count of sectors */
++	mddev->recovery_running = size*2; /* count of sectors */
+ 
+         /* record start of resync */
+         sb->stime = get_seconds();
+@@ -1736,30 +1744,34 @@ static void status_sb(struct seq_file *seq, mdp_super_t *sb)
+ static void status_resync(mddev_t *mddev)
+ {
+ 	mdp_super_t *sb = &mddev->sb;
++	/* ArkNAS, December 2026: work these out aside and store them once. This runs
++	 * on every status read, and a rebuild that starts meanwhile must never see
++	 * a size of zero: it would do nothing and report success.
++	 */
++	char action[sizeof(mddev->recovery_action)] = "";
++	typeof(mddev->recovery_size) size = 0;
+         int i;
+ 
+-        *mddev->recovery_action = '\0';
+-        mddev->recovery_size = 0;
+ 
+         if (mddev->state == NEW_ARRAY) {
+                 /* sync P and/or Q if present
+                  */
+                 if (mddev->rdev[MD_SB_P_IDX].size || mddev->rdev[MD_SB_Q_IDX].size) {
+-                        strcpy(mddev->recovery_action, "recon");
++                        strcpy(action, "recon");
+ 
+                         if (mddev->rdev[MD_SB_P_IDX].size)
+-                                strcat(mddev->recovery_action, " P");
++                                strcat(action, " P");
+                         if (mddev->rdev[MD_SB_Q_IDX].size)
+-                                strcat(mddev->recovery_action, " Q");
++                                strcat(action, " Q");
+                 }
+                 else
+-                        strcpy(mddev->recovery_action, "check");
++                        strcpy(action, "check");
+         }
+         else
+         if (mddev->num_invalid != mddev->num_disabled) {
+                 /* reconstruct
+                  */
+-                strcpy(mddev->recovery_action, "recon");
++                strcpy(action, "recon");
+ 
+                 /* find the target disk(s) */
+                 for (i = 0; i < MD_SB_DISKS; i++) {
+@@ -1767,13 +1779,13 @@ static void status_resync(mddev_t *mddev)
+                                 
+                         if (disk_enabled(disk) && !disk_valid(disk)) {
+                                 if (i == MD_SB_P_IDX)
+-                                        strcat(mddev->recovery_action, " P");
++                                        strcat(action, " P");
+                                 else if (i == MD_SB_Q_IDX)
+-                                        strcat(mddev->recovery_action, " Q");
++                                        strcat(action, " Q");
+                                 else
+-                                        sprintf(mddev->recovery_action+strlen(mddev->recovery_action), " D%i", i);
++                                        sprintf(action+strlen(action), " D%i", i);
+ 
+-                                mddev->recovery_size = max(mddev->recovery_size, disk->size);
++                                size = max(size, disk->size);
+                         }
+                 }
+         }
+@@ -1781,13 +1793,13 @@ static void status_resync(mddev_t *mddev)
+         if (mddev->num_new && (disk_valid(&sb->disks[MD_SB_P_IDX]) || disk_valid(&sb->disks[MD_SB_Q_IDX]))) {
+                 /* clear new data disks if array parity is valid
+                  */
+-                strcpy(mddev->recovery_action, "clear");
++                strcpy(action, "clear");
+ 
+                 for (i = 0; i < MD_SB_DISKS; i++) {
+                         mdk_rdev_t *rdev = &mddev->rdev[i];
+                 
+                         if (rdev->status == DISK_NEW) {
+-                                mddev->recovery_size = max(mddev->recovery_size, rdev->size);
++                                size = max(size, rdev->size);
+                         }
+                 }
+         }
+@@ -1797,21 +1809,24 @@ static void status_resync(mddev_t *mddev)
+                 /* note: if it's a single disabled data disk we are really just checking Q
+                  * because check_parity() will generate D from P and then check Q.
+                  */
+-                strcpy(mddev->recovery_action, "check");
++                strcpy(action, "check");
+ 
+                 if (mddev->num_disabled <= 1) {
+                         if (disk_valid(&sb->disks[MD_SB_P_IDX]))
+-                                strcat(mddev->recovery_action, " P");
++                                strcat(action, " P");
+                         if (disk_valid(&sb->disks[MD_SB_Q_IDX]))
+-                                strcat(mddev->recovery_action, " Q");
++                                strcat(action, " Q");
+                 }
+ 
+                 for (i = 0; i < MD_SB_DISKS; i++) {
+                         mdk_rdev_t *rdev = &mddev->rdev[i];
+                 
+-                        mddev->recovery_size = max(mddev->recovery_size, rdev->size);
++                        size = max(size, rdev->size);
+                 }
+         }
++
++	strscpy(mddev->recovery_action, action, sizeof(mddev->recovery_action));
++	WRITE_ONCE(mddev->recovery_size, size);
+ }
+ 
+ static void status_md(struct seq_file *seq, mddev_t *mddev)

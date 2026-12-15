@@ -1,0 +1,19 @@
+[Unit]
+Description=ArkNAS: storage
+After=arknas-apply.service arknas-settings.service local-fs.target systemd-udevd.service
+# If the saved settings could not be read, the array file isn't there either.
+ConditionPathExists=!/run/arknas/settings-failed
+[Service]
+Type=notify
+ExecStart=/usr/bin/arknas-storage
+Restart=on-failure
+RestartSec=5
+# Starting includes waiting for slow disks and mounting them.
+TimeoutStartSec=15min
+# When the server is switched off, the array is stopped first. A change that is being
+# carried out is never left in the middle, and its helper programs aren't killed.
+TimeoutStopSec=15min
+KillMode=mixed
+OOMScoreAdjust=-900
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,51 @@
+# Back up your files
+
+Parity keeps you going when a disk breaks. It doesn't help when a file is deleted, when a virus encrypts everything, or after a fire. For that you need a copy somewhere else.
+
+A good rule: three copies of what you can't replace, on two kinds of drives, one of them in another building.
+
+## Set up a backup
+
+1. Open Backup and choose "New backup job".
+2. Say **what** is copied: shares, folders, the settings of this server, or what containers have stored. This is a set, and several jobs can use the same one.
+3. Say **where to**. The next part helps you choose.
+4. Say **when**, and how many versions are kept.
+
+The first run copies everything and takes longest. Later ones only copy what is new.
+
+## Where to
+
+| Destination | Good for | Good to know |
+|---|---|---|
+| A USB drive | Most homes | Plug it in now and then. The job can begin as soon as the drive is there |
+| Several USB drives | More files than fit on one | Each drive can be read on its own. If one breaks, the others are still good |
+| A folder on this server | Deleted files | Take another pool or disk than the originals. It doesn't help after a fire |
+| A pool with ZFS | Many changes to large files | Only the blocks that changed are sent |
+| Another server | A copy in another building | With ArkNAS or any other Linux. A VPN between the two is the safe way |
+| A cloud | A copy in another building | It's encrypted on this server first. Check what the company charges |
+
+## Keep the key
+
+Encrypted backups have a key. **Without it nobody can read the backup, not even you.** The server shows it when you make the destination, and a job for a cloud only begins when you say that you saved it. Put it into your password manager or write it down. Don't keep it only on this server.
+
+## Get files back
+
+1. Open Backup, Restore, and choose the job and a version. You can also look for a file in all versions.
+2. Mark folders or files.
+3. Choose "Save to this computer", or "Bring back …" to put them on the server again. Files that have changed since then stay as they are, unless you say otherwise.
+
+**Try it once.** Bring back one file now, so that you know how it goes before you need it.
+
+## When a job asks you something
+
+If many more files than usual are gone or have changed, the job stops deleting old versions and asks you whether that's right. If you know why, say yes. If you don't, look for the cause first: a virus that encrypts files looks like this, and so does a disk that wasn't opened.
+
+## If this server is gone
+
+- **USB drives, folders and other servers:** the copies are ordinary files in ordinary folders. Any computer that can read the drive can open them. Encrypted drives need their key.
+- **A cloud:** each backup there has a file `README.txt` and a small program, `get-back.py`. With them and the key, any computer with Python can get your files back, without ArkNAS.
+- **A new ArkNAS server:** bring back its settings first; see the guide "Keep and move the settings". Then the jobs are there again and find their old versions.
+
+## Does the backup still work?
+
+The server compares a part of each backup with its checksums now and then, and tells you if something is damaged. It also tells you when a job had no success for a long time. Look at the page Backup from time to time anyway.

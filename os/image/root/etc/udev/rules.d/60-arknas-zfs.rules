@@ -1,0 +1,3 @@
+# ZFS checks permissions itself, so users may ask for pool status. This is the one
+# useful part of 90-zfs.rules, which is switched off because it reacts to drives.
+KERNEL=="zfs", SUBSYSTEM=="misc", MODE="0666", OPTIONS+="static_node=zfs"

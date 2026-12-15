@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Server check: {{.Headline}}</title>
+<style>
+:root{--bg:#f6f7f8;--card:#fff;--ink:#1b2126;--soft:#56616b;--line:#dde2e6;--ok:#1d7a46;--note:#2b63a8;--warning:#8f5800;--stop:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#14181b;--card:#1c2226;--ink:#e8ecef;--soft:#a3afb9;--line:#313a41;--ok:#63c98c;--note:#82b3f0;--warning:#e6ac4c;--stop:#f28b82}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:30px;line-height:1.2;margin:4px 0 8px}
+h2{font-size:19px;margin:36px 0 10px}
+.soft{color:var(--soft)} .small{font-size:14px}
+.verdict{background:var(--card);border:1px solid var(--line);border-top:6px solid var(--c);border-radius:8px;padding:20px 24px}
+.verdict h1{color:var(--c)} .verdict p{margin:0;max-width:62ch}
+.ready{--c:var(--ok)} .warnings{--c:var(--warning)} .not-ready{--c:var(--stop)}
+ul{list-style:none;margin:0;padding:0}
+li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin-bottom:8px;display:grid;grid-template-columns:84px 1fr;gap:4px 12px}
+li p{margin:2px 0 0;overflow-wrap:anywhere}
+.tag{font-weight:600}
+.l-ok .tag{color:var(--ok)} .l-note .tag{color:var(--note)} .l-warning .tag{color:var(--warning)} .l-stop .tag{color:var(--stop)}
+.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0} th{color:var(--soft);font-weight:600}
+</style>
+</head>
+<body><main>
+<p class="soft">Unraid server check{{if .Server}} for {{.Server}}{{end}}, {{.Created.Format "2 January 2006"}}</p>
+<section class="verdict {{.Verdict}}"><h1>{{.Headline}}</h1><p>{{.NextSteps}}</p></section>
+<p class="soft small">This check only reads. It didn't change your disks or settings.{{if .Redacted}} Names and serial numbers have been removed from this copy so you can share it.{{else}} This copy contains names and serial numbers. To ask for help in public, share the other copy.{{end}}</p>
+
+<h2>What was checked</h2>
+<ul>{{range .Findings}}<li class="l-{{.Level}}"><span class="tag">{{label .Level}}</span><div><strong>{{.Title}}</strong>{{if .Detail}}<p>{{.Detail}}</p>{{end}}{{if .Action}}<p><strong>What to do:</strong> {{.Action}}</p>{{end}}</div></li>{{end}}</ul>
+
+{{if .Disks}}<h2>Disks</h2><div class="wrap"><table><tr><th>Used as</th><th>Drive</th><th>Size</th><th>Filesystem</th><th>Result</th></tr>
+{{range .Disks}}<tr class="l-{{.Level}}"><td>{{.Role}}</td><td>{{.Model}}<br><span class="soft small">{{.Serial}}</span></td><td>{{.Size}}</td><td>{{.Filesystem}}</td><td class="tag">{{.State}}</td></tr>{{end}}</table></div>{{end}}
+
+{{if .Shares}}<h2>Shares</h2><div class="wrap"><table><tr><th>Share</th><th>Where its files go</th></tr>
+{{range .Shares}}<tr><td>{{.Name}}</td><td>{{.Placement}}</td></tr>{{end}}</table></div>{{end}}
+
+{{if .Plugins}}<h2>Plugins and their replacements</h2><div class="wrap"><table><tr><th>Plugin</th><th>Planned replacement</th></tr>
+{{range .Plugins}}<tr><td>{{.Name}}</td><td>{{.Replacement}}</td></tr>{{end}}</table></div>{{end}}
+
+{{if .Facts}}<h2>Other settings</h2><div class="wrap"><table>{{range .Facts}}<tr><td>{{index . 0}}</td><td>{{index . 1}}</td></tr>{{end}}</table></div>{{end}}
+<p class="soft small">{{.Tool}}. Not affiliated with or endorsed by Lime Technology, the makers of Unraid.</p>
+</main></body></html>

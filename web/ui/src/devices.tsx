@@ -1,0 +1,56 @@
+// "System devices": everything in the server and plugged into it, and what is kept for machines.
+import type { Page } from "./main";
+import { useState } from "preact/hooks";
+import { bytes, call, capital, sentence, useGet } from "./api";
+import { bayOf, Kind, kinds, known, pcie, slowLink, slowNet, speed } from "./gear";
+import { Icon } from "./icons";
+import { Power } from "./power";
+import type * as T from "./types";
+import { Card, Check, Link, Note, Sure, Tag, Text, useDo, Wrong } from "./ui";
+import { word } from "./words";
+
+/** What became of a change that counts from the next start on. The page about drivers has it too. */
+export function Waiting({ state, why, change }: { state?: string; why?: string; change: boolean }) {
+  const [ask, set] = useState(false);
+  return <>{state === "waiting" && <Note kind="warn"><div class="row"><span>Changes are waiting. They count from the next start on.</span>{change && <button type="button" class="end" onClick={() => set(true)}>Restart …</button>}</div></Note>}
+    {state === "trial" && <Note>The server was started with the changes. In a few minutes it's known whether it runs well with them.</Note>}
+    {state === "failed" && <Note kind="bad">The last change didn't work, or the server was switched off too early. It started without it.</Note>}
+    {state === "other" && why && <Note kind="warn">{sentence(why)}</Note>}
+    {ask && <Power what="restart" close={() => set(false)} />}</>;
+}
+
+const loses: Record<string, string> = { graphics: word("The server can't use it any more: containers can't use it for video, and if it's the only one, the server's own screen stays dark."), network: word("The server can't use this network card any more."), drives: word("Drives on it can't be used by the server."), usb: word("What is plugged into its sockets is only there for the machine, also a keyboard."), board: "" };
+
+export function Devices({ me }: Page) {
+  const admin = me.role === "admin", change = admin && me.can.includes("system:change"), g = useGet<T.DevicesView>(admin ? "/system/devices" : null, 4), drives = useGet<T.Drive[]>(admin ? "/drives" : null, 30), bays = useGet<T.BayView>(admin ? "/system/bays" : null), d = useDo();
+  const [find, look] = useState(""), [grouped, group] = useState(false), [open, show] = useState(""), [keep, ask] = useState<T.GearDevice>(), [free, give] = useState<T.GearDevice>(), [reset, again] = useState<T.GearDevice>(), v = g.data;
+  if (!admin) return <Note>Only administrators can see this.</Note>;
+  if (!v) return <><Wrong error={g.error} />{!g.error && <p class="soft">Looking …</p>}</>;
+  const text = find.trim().toLowerCase(), hit = (...x: (string | undefined)[]) => !text || x.some(y => y?.toLowerCase().includes(text)), kept = (x: T.GearDevice) => v.kept.some(k => k.at === x.id), same = (x: T.GearDevice) => x.group ? v.devices.filter(y => y.group === x.group && y.sort !== "board" && y.id !== x.id) : [];
+  const put = (ids: string[]) => call<T.DevicesView>("PUT", "/system/devices/kept", { devices: ids }).then(x => g.set(x));
+  const disk = (n: string) => { const k = v.disks.find(y => y.name === n), r = drives.data?.find(y => y.device.replace("/dev/", "") === n), bay = bayOf(bays.data, r?.id); return <li key={n}><Icon name="disk" size={15} /> <span class="mono">{n}</span> {r?.name && <><Link to="/main">{capital(r.name)}</Link>, </>}{k?.model}{!!k?.bytes && `, ${bytes(k.bytes)}`}{bay && `, ${bay}`}{k?.boot && <> <Tag>boot drive</Tag></>}</li>; };
+  const state = (x: T.GearDevice): [string, string] => x.by ? [x.held ? "" : "good", word(`In use by ${x.by}`)] : x.held ? ["", word("Reserved for machines")] : kept(x) ? ["warn", word("Reserved from the next start on")] : x.busy && !x.busy.includes("can't give devices away") ? ["good", word("The server uses it")] : x.driver ? ["good", word("The server has it")] : ["", word("Free")];
+  const reserve = (x: T.GearDevice) => change && x.sort !== "board" && (kept(x) || x.held && v.kept.length > 0 ? kept(x) && <button type="button" disabled={d.busy} onClick={() => give(x)}>Give it back …</button> : !x.busy && !!x.group && <button type="button" onClick={() => ask(x)}>Reserve …</button>);
+  const one = (x: T.GearDevice) => { const [kind, says] = state(x), is = open === x.id, n = x.nets?.map(y => v.nets.find(z => z.name === y)).find(Boolean), slow = slowLink(x.link) || (n ? slowNet(n) : "");
+    return <section key={x.id} class="gearRow"><div class="top"><button type="button" class="quiet" aria-expanded={is} onClick={() => show(is ? "" : x.id)}><Kind of={x.sort} /><span class="name"><strong>{known(x.name) || word("Unknown")}</strong><span class="small soft">{x.class && known(x.name) !== x.name ? `${x.class}. ` : ""}{x.name}</span></span><span class={"small " + (kind || "soft")}>{says}{slow && <><br /><span class="warn">Slower than it could be</span></>}</span></button><span class="do">{reserve(x)}</span></div>
+      {is && <div class="in"><dl class="facts"><dt>Kind</dt><dd>{x.class}</dd><dt>Address</dt><dd class="mono">{x.id}</dd><dt>Number</dt><dd class="mono">{x.number}</dd><dt>Driver</dt><dd>{x.driver ? <Link to={"/tools/drivers?find=" + encodeURIComponent(x.driver)}><span class="mono">{x.driver}</span></Link> : "none"}</dd>{x.link && <><dt>Connection</dt><dd>{pcie(x.link.speed, x.link.width)} now, at most {pcie(x.link.most_speed, x.link.most_width)}</dd></>}{n && <><dt>Network</dt><dd><span class="mono">{n.name}</span>, {n.plugged ? n.mbit ? speed(n.mbit) : word("connected") : "no cable"}</dd></>}{x.group && <><dt>Group</dt><dd>{x.group}{same(x).length > 0 ? <>, together with {same(x).map(y => known(y.name)).join(", ")}</> : ", alone"}</dd></>}</dl>
+        {slow && <p class="warn small">{slow}</p>}{x.busy && x.sort !== "board" && <p class="small soft">It can't be given to a machine, because {x.busy}.</p>}
+        {x.disks.length > 0 && <ul class="plainList small">{x.disks.map(disk)}</ul>}{!!x.ports && <p class="small soft">{x.ports === 1 ? "1 port" : `${x.ports} ports`}, {x.ports - (x.ports_used ?? 0)} free</p>}
+        {change && x.can_reset && (!x.driver || x.held) && <p><button type="button" onClick={() => again(x)}>Reset it …</button></p>}</div>}
+      {!is && x.sort === "drives" && x.disks.length > 0 && <ul class="plainList small under">{x.disks.map(disk)}</ul>}</section>; };
+  const list = v.devices.filter(x => hit(x.name, x.class, x.id, x.driver, x.number, x.by, ...x.disks)), groups = [...new Set(list.map(x => x.group ?? ""))].sort((a, b) => +a - +b);
+  const usb = v.usb.filter(u => hit(u.name, u.id, u.driver, u.by) || v.usb.some(y => y.in === u.at && hit(y.name, y.id))), depth = (u: T.GearUSB) => u.root ? 0 : u.at.split(".").length;
+  const line = (u: T.GearUSB) => <li key={u.at} style={{ paddingLeft: `${depth(u) * 1.4}rem` }} class={u.root ? "root" : ""}><Icon name={u.root ? "board" : u.hub ? "tree" : u.disks.length ? "disk" : "link"} size={17} /><span class="name"><strong>{u.root ? word(`Sockets ${u.at.slice(3)}`) : known(u.name) || word("Unknown")}</strong>{!u.root && <span class="small soft"> {u.hub ? word("hub") : u.id}</span>}</span>
+    <span class="small">{u.disks.some(n => v.disks.find(y => y.name === n)?.boot) ? <Tag>boot stick</Tag> : v.ups && u.driver === "usbfs" ? <Tag>UPS of this server</Tag> : u.by ? <Tag kind="good">{u.by}</Tag> : u.disks.length && u.busy ? <Tag>The server uses it</Tag> : null} <span class="soft num">{!!u.mbit && (u.root ? word(`up to ${speed(u.mbit)}`) : speed(u.mbit))}</span>{u.slow && <span class="warn"> Could be faster in a USB 3 socket</span>}</span></li>;
+  const moved = v.changes, says = (c: T.GearChange) => c.what === "new" ? word(`New: ${known(c.name)}`) : c.what === "gone" ? word(`Not there any more: ${known(c.name)}`) : word(`In another place: ${known(c.name)}`);
+  return <><Wrong error={g.error ?? d.error} /><Waiting state={v.state} why={v.why} change={change} />
+    {(v.board || moved.length > 0) && <div class="quietLine"><Icon name="info" size={18} /><span>{v.board ? `This is another board than before (${v.board}), so all devices are new or in another place. ${word("Look at the machines that had some of them.")}` : moved.map(says).join(". ") + "."}{!v.board && moved.some(c => c.what !== "new") && " A machine that had it needs it chosen again."}</span>{change && <button type="button" disabled={d.busy} onClick={() => d.go(async () => g.set(await call<T.DevicesView>("POST", "/system/devices/seen")))}>Seen</button>}</div>}
+    <div class="row tools"><Text class="short" value={find} set={look} placeholder="Look for …" aria-label="Look for a device" /><span class="end"><Check on={grouped} set={group}>By IOMMU group</Check></span></div>
+    {grouped ? <><p class="soft">Devices of one group can only be given to a machine together. The board decides which belong together.</p>{groups.map(n => <Card key={n} flat title={n ? word(`Group ${n}`) : word("Without a group")} icon="tree">{list.filter(x => (x.group ?? "") === n).map(one)}</Card>)}</> :
+      kinds.map(([k, icon, title]) => { const part = list.filter(x => x.sort === k); return k === "usb" ? <Card key={k} flat title="USB" icon={icon}>{usb.length > 0 && <ul class="usbTree">{usb.map(line)}</ul>}{part.length > 0 && <details open={!!text}><summary>{part.length === 1 ? "1 controller" : `${part.length} controllers`}</summary>{part.map(one)}</details>}{!usb.length && !part.length && <p class="in soft">There is nothing.</p>}</Card> : part.length > 0 && (k === "board" ? <Card key={k} flat><details open={!!text}><summary><strong>{title}</strong> <span class="soft">({part.length})</span></summary>{part.map(one)}</details></Card> : <Card key={k} flat title={title} icon={icon}>{part.map(one)}</Card>); })}
+    {text && !list.length && !usb.length && <p class="soft">There is nothing like this.</p>}
+    <p class="small soft">A new device at USB shows by itself. Which cores belong together is on the page <Link to="/settings/cores">Processor cores</Link>.</p>
+    {keep && <Sure title={`Reserve ${known(keep.name)} for machines?`} yes="Reserve it" close={() => ask(undefined)} go={() => put([...v.kept.map(k => k.at), keep.id])}><p>{loses[keep.sort]}{keep.screen && ` ${word("The server's own screen is on it now.")}`}</p>{same(keep).length > 0 && <><p>These belong to the same group, and are reserved with it:</p><ul>{same(keep).map(y => <li key={y.id}>{known(y.name)}</li>)}</ul></>}<p>It counts from the next start on. If the server doesn't start well with it, it goes back by itself.</p>{keep.sort === "graphics" && <p class="small soft">Most other devices can be given to a machine without this.</p>}</Sure>}
+    {free && <Sure title={`Give ${known(free.name)} back to the server?`} yes="Give it back" close={() => give(undefined)} go={() => put(v.kept.map(k => k.at).filter(at => at !== free.id && !same(free).some(y => y.id === at)))}><p>The server's own driver gets it again from the next start on.{free.by && ` ${word(`${free.by} has it. The machine can still ask for it when it starts.`)}`}</p></Sure>}
+    {reset && <Sure title={`Reset ${known(reset.name)}?`} yes="Reset it" close={() => again(undefined)} go={() => call("POST", `/system/devices/${reset.id}/reset`)}><p>It's as if it had been switched off and on. This helps when a machine left it in a bad state. Nothing uses it now.</p></Sure>}</>;
+}

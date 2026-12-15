@@ -1,0 +1,674 @@
+package appstore
+
+import (
+	"archive/tar"
+	"bytes"
+	"cmp"
+	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"image/png"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/BurntSushi/toml"
+
+	"arrayinspect/internal/docker"
+	"arrayinspect/internal/plugin"
+)
+
+// A source is a list of programs and plugins somewhere on the internet: a repository on
+// GitHub, or any https:// address of a .tar.gz file. In it, apps/ has a description of each
+// program, apps/icons/ their pictures, plugins/ descriptions of plugins and plugins/icons/
+// theirs. The server keeps the last version of each, so that nothing is lost while the
+// internet is away, and looks for a newer one once a day.
+type Source struct {
+	ID      string `toml:"id" json:"id"` // short, such as "arknas"
+	Title   string `toml:"title" json:"title"`
+	Address string `toml:"address" json:"address"`
+	Off     bool   `toml:"off,omitempty" json:"off"`
+}
+
+// SourceSeen is a source with what is known about it.
+type SourceSeen struct {
+	Source
+	Usual   bool      `json:"usual"` // the one that comes with the system
+	Here    bool      `json:"here"`  // a version of it is kept
+	Apps    int       `json:"apps"`
+	Plugins int       `json:"plugins"`
+	When    time.Time `json:"when,omitzero"`   // the version here came then
+	Looked  time.Time `json:"looked,omitzero"` // the last time it was asked
+	Wrong   string    `json:"wrong,omitempty"` // why the last time failed
+	Skipped []string  `json:"skipped"`         // what of it can't be read
+}
+
+// UsualAddress is where the list of the project is.
+const UsualAddress = "https://github.com/pingpongshow/arknas-apps"
+
+// Usual is the source that a new server has.
+var Usual = Source{ID: Ours, Title: "ArkNAS", Address: UsualAddress}
+
+// Listed is a plugin in a source.
+type Listed struct {
+	ID       string          `json:"id"`   // unique among all sources
+	List     string          `json:"list"` // the source
+	Plugin   plugin.Manifest `json:"plugin"`
+	Icon     bool            `json:"icon"`
+	text     string
+	iconData []byte
+}
+
+// Limits of a source's file.
+const (
+	sourceSize = 32 << 20 // as it's downloaded
+	openedSize = 96 << 20 // all of it opened
+	fileSize   = 1 << 20  // one description
+	iconSize   = 512 << 10
+	maxSources = 20
+	maxFiles   = 5000
+)
+
+var (
+	sourceID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,30}$`)
+	itemID   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
+	ghName   = regexp.MustCompile(`^[A-Za-z0-9._-]{1,100}$`)
+)
+
+// catalog is what all sources that are on have together.
+type catalog struct {
+	apps    []entry
+	plugins []Listed
+	icons   map[string][]byte // "source/name"
+	titles  map[string]string
+}
+
+var current atomic.Pointer[catalog]
+
+// all are the programs of all sources that are on.
+func all() ([]entry, error) {
+	if c := current.Load(); c != nil {
+		return c.apps, nil
+	}
+	return nil, nil
+}
+
+// Plugins are the plugins of all sources that are on.
+func Plugins() []Listed {
+	if c := current.Load(); c != nil {
+		return c.plugins
+	}
+	return nil
+}
+
+// Plugin gives the description of one of them, as text, by its ID or by "list:source/name".
+func Plugin(id string) (Listed, string, bool) {
+	if s, ok := strings.CutPrefix(id, "list:"); ok {
+		src, name, _ := strings.Cut(s, "/")
+		id = unique(src, name)
+	}
+	for _, p := range Plugins() {
+		if p.ID == id {
+			return p, p.text, true
+		}
+	}
+	return Listed{}, "", false
+}
+
+// PluginIcon is the picture of one of them.
+func PluginIcon(id string) []byte {
+	p, _, _ := Plugin(id)
+	return p.iconData
+}
+
+// unique is how a program or plugin is called in all lists together. Those of the project's
+// list keep their names.
+func unique(source, name string) string {
+	if source == Ours {
+		return name
+	}
+	return source + "." + name
+}
+
+// Download is where the file of a source is.
+func Download(address string) (string, error) {
+	u, err := url.Parse(address)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Fragment != "" {
+		return "", errors.New("the address of a list begins with https://")
+	}
+	if h := strings.ToLower(u.Host); h == "github.com" || h == "www.github.com" {
+		p := strings.Split(strings.Trim(u.Path, "/"), "/")
+		ref := "HEAD"
+		if len(p) == 4 && p[2] == "tree" && ghName.MatchString(p[3]) {
+			ref, p = p[3], p[:2]
+		}
+		if len(p) != 2 || u.RawQuery != "" || !ghName.MatchString(p[0]) || !ghName.MatchString(p[1]) || strings.HasPrefix(p[1], ".") {
+			return "", errors.New("give the address of a repository on GitHub, such as https://github.com/someone/apps")
+		}
+		return "https://codeload.github.com/" + p[0] + "/" + strings.TrimSuffix(p[1], ".git") + "/tar.gz/" + ref, nil
+	}
+	if !strings.HasSuffix(u.Path, ".tar.gz") && !strings.HasSuffix(u.Path, ".tgz") {
+		return "", errors.New("the address leads to a repository on GitHub, or to a file that ends in .tar.gz")
+	}
+	return address, nil
+}
+
+// content is what was read from a source's file.
+type content struct {
+	apps    []entry
+	plugins []Listed
+	icons   map[string][]byte // name
+	skipped []string
+}
+
+// read opens a source's file. Single descriptions that are wrong are skipped and named; only
+// a file that can't be opened at all is an error.
+func read(source string, b []byte) (content, error) {
+	c := content{icons: map[string][]byte{}, skipped: []string{}}
+	z, err := gzip.NewReader(bytes.NewReader(b))
+	if err != nil {
+		return c, errors.New("it isn't a .tar.gz file")
+	}
+	r := tar.NewReader(io.LimitReader(z, openedSize))
+	pluginIcons := map[string][]byte{}
+	for n := 0; ; n++ {
+		h, err := r.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return c, errors.New("the .tar.gz file is broken")
+		}
+		if n > maxFiles {
+			return c, fmt.Errorf("it has more than %d files", maxFiles)
+		}
+		if h.Typeflag != tar.TypeReg {
+			continue
+		}
+		parts := strings.Split(path.Clean(strings.TrimPrefix(h.Name, "./")), "/")
+		if len(parts) > 1 && parts[0] != "apps" && parts[0] != "plugins" {
+			parts = parts[1:] // the folder of the repository
+		}
+		name := strings.Join(parts, "/")
+		var kind, id string
+		switch {
+		case len(parts) == 2 && parts[0] == "apps" && strings.HasSuffix(parts[1], ".toml"):
+			kind, id = "app", strings.TrimSuffix(parts[1], ".toml")
+		case len(parts) == 2 && parts[0] == "plugins" && strings.HasSuffix(parts[1], ".toml"):
+			kind, id = "plugin", strings.TrimSuffix(parts[1], ".toml")
+		case len(parts) == 3 && parts[1] == "icons" && (parts[0] == "apps" || parts[0] == "plugins") && strings.HasSuffix(parts[2], ".png"):
+			kind, id = parts[0]+" icon", strings.TrimSuffix(parts[2], ".png")
+		default:
+			continue
+		}
+		if !itemID.MatchString(id) {
+			c.skipped = append(c.skipped, name+": names are small letters, digits and -")
+			continue
+		}
+		limit := int64(fileSize)
+		if strings.HasSuffix(kind, "icon") {
+			limit = iconSize
+		}
+		if h.Size > limit {
+			c.skipped = append(c.skipped, fmt.Sprintf("%s: it's larger than %d kB", name, limit>>10))
+			continue
+		}
+		data, err := io.ReadAll(io.LimitReader(r, limit))
+		if err != nil {
+			return c, errors.New("the .tar.gz file is broken")
+		}
+		switch kind {
+		case "app":
+			e, err := readApp(id, data)
+			if err != nil {
+				c.skipped = append(c.skipped, name+": "+err.Error())
+				continue
+			}
+			e.List = source
+			c.apps = append(c.apps, e)
+		case "plugin":
+			m, err := plugin.Parse(string(data))
+			if err == nil && m.ID != id {
+				err = fmt.Errorf("its id is %q, not that of the file", m.ID)
+			}
+			if err != nil {
+				c.skipped = append(c.skipped, name+": "+err.Error())
+				continue
+			}
+			if !link(m.Home) {
+				m.Home = ""
+			}
+			c.plugins = append(c.plugins, Listed{ID: unique(source, id), List: source, Plugin: m, text: string(data)})
+		default:
+			if g, err := png.DecodeConfig(bytes.NewReader(data)); err != nil || g.Width > 1024 || g.Height > 1024 {
+				c.skipped = append(c.skipped, name+": it isn't a PNG picture of at most 1024 × 1024 points")
+				continue
+			}
+			if kind == "apps icon" {
+				c.icons[id] = data
+			} else {
+				pluginIcons[id] = data
+			}
+		}
+	}
+	for i, p := range c.plugins {
+		if b := pluginIcons[p.Plugin.ID]; b != nil {
+			c.plugins[i].iconData, c.plugins[i].Icon = b, true
+		}
+	}
+	return c, nil
+}
+
+// link says whether an address can be shown as one.
+func link(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" && u.User == nil
+}
+
+// readApp reads the description of a program.
+func readApp(id string, b []byte) (entry, error) {
+	e := entry{App: docker.New("")}
+	m, err := toml.Decode(string(b), &e)
+	if err == nil && len(m.Undecoded()) > 0 {
+		err = fmt.Errorf("%v isn't known", m.Undecoded())
+	}
+	if err != nil {
+		return e, err
+	}
+	e.ID, e.Name = id, id
+	e.Image, e.Page, e.Many = e.App.Image, e.App.Pages.Project, e.Group.Compose != ""
+	if e.Many {
+		e.Page = e.Group.Project
+	}
+	switch {
+	case e.Title == "" || e.About == "":
+		return e, errors.New("it needs a title and what it is about")
+	case !slices.Contains(Kinds, e.Kind):
+		return e, fmt.Errorf("its kind is one of %s", strings.Join(Kinds, ", "))
+	case !e.Many && e.Image == "":
+		return e, errors.New("it needs an image, or a Compose file")
+	}
+	// Only addresses on the web become links.
+	for _, s := range []*string{&e.Page, &e.Source, &e.Docs, &e.Help, &e.App.Pages.Project, &e.App.Pages.Support, &e.App.Pages.More, &e.App.Pages.Donate} {
+		if *s != "" && !link(*s) {
+			*s = ""
+		}
+	}
+	e.Recipe = e.version()
+	if e.Packer == "" && strings.HasPrefix(e.Image, "lscr.io/linuxserver/") {
+		e.Packer = "LinuxServer.io"
+	} else if e.Packer == "" && !e.Many && !strings.Contains(e.Image, "/") {
+		e.Packer = "Docker"
+	}
+	return e, nil
+}
+
+// Store keeps the sources and their files.
+type Store struct {
+	File string // "/etc/arknas/sources.toml"
+	Dir  string // "/etc/arknas/sources", with a file <id>.tar.gz of each
+	// Seed is a file of the project's list that a new server begins with, if it's there:
+	// "/run/arknas/setup/apps.tar.gz", from the stick's setup folder.
+	Seed    string
+	Persist func() error
+	HTTP    func() *http.Client
+	Log     func(string)
+
+	mu       sync.Mutex
+	sources  []Source
+	state    map[string]*state
+	fetching sync.Mutex
+}
+
+type state struct {
+	when, looked time.Time
+	wrong, etag  string
+	got          content
+	here         bool
+}
+
+type sourcesFile struct {
+	Sources []Source `toml:"source"`
+}
+
+// Load reads the sources and what is kept of them.
+func (s *Store) Load() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sources, s.state = []Source{Usual}, map[string]*state{}
+	var f sourcesFile
+	if _, err := toml.DecodeFile(s.File, &f); err == nil && valid(f.Sources) == nil {
+		s.sources = f.Sources
+	} else if !errors.Is(err, os.ErrNotExist) {
+		s.say(fmt.Sprintf("the list of sources can't be read, so only the usual one is used: %v", cmp.Or(err, valid(f.Sources))))
+	}
+	for _, x := range s.sources {
+		st := &state{}
+		s.state[x.ID] = st
+		f := filepath.Join(s.Dir, x.ID+".tar.gz")
+		b, err := os.ReadFile(f)
+		if err != nil && x.ID == Ours && s.Seed != "" {
+			if b, err = os.ReadFile(s.Seed); err == nil && len(b) <= sourceSize && os.MkdirAll(s.Dir, 0o755) == nil {
+				err = put(f, b)
+			}
+		}
+		if err != nil {
+			continue
+		}
+		if st.got, err = read(x.ID, b); err != nil {
+			st.wrong = err.Error()
+			continue
+		}
+		st.here = true
+		if i, err := os.Stat(f); err == nil {
+			st.when = i.ModTime()
+		}
+	}
+	s.build()
+	return nil
+}
+
+func (s *Store) say(t string) {
+	if s.Log != nil {
+		s.Log(t)
+	}
+}
+
+// valid checks a list of sources.
+func valid(l []Source) error {
+	if len(l) > maxSources {
+		return fmt.Errorf("there can be up to %d lists", maxSources)
+	}
+	seen := map[string]bool{}
+	usual := false
+	for _, x := range l {
+		switch {
+		case !sourceID.MatchString(x.ID):
+			return fmt.Errorf("the short name %q has small letters, digits and -, up to 31", x.ID)
+		case seen[x.ID]:
+			return fmt.Errorf("the short name %s is there twice", x.ID)
+		case strings.TrimSpace(x.Title) == "" || len(x.Title) > 60:
+			return fmt.Errorf("the list %s needs a title of up to 60 letters", x.ID)
+		}
+		if _, err := Download(x.Address); err != nil {
+			return fmt.Errorf("%s: %w", x.Title, err)
+		}
+		seen[x.ID], usual = true, usual || x.ID == Ours
+	}
+	if !usual {
+		return errors.New("the list of the project stays. It can be switched off")
+	}
+	return nil
+}
+
+// build puts together what all sources that are on have. The caller holds mu.
+func (s *Store) build() {
+	c := &catalog{icons: map[string][]byte{}, titles: map[string]string{}}
+	for _, x := range s.sources {
+		st := s.state[x.ID]
+		if x.Off || st == nil || !st.here {
+			continue
+		}
+		c.titles[x.ID] = x.Title
+		for _, e := range st.got.apps {
+			e.ID = unique(x.ID, e.Name)
+			c.apps = append(c.apps, e)
+		}
+		c.plugins = append(c.plugins, st.got.plugins...)
+		for n, b := range st.got.icons {
+			c.icons[x.ID+"/"+n] = b
+		}
+	}
+	slices.SortStableFunc(c.apps, func(a, b entry) int {
+		return strings.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title))
+	})
+	slices.SortStableFunc(c.plugins, func(a, b Listed) int {
+		return strings.Compare(strings.ToLower(a.Plugin.Name), strings.ToLower(b.Plugin.Name))
+	})
+	current.Store(c)
+}
+
+// Sources says what there is.
+func (s *Store) Sources() []SourceSeen {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []SourceSeen{}
+	for _, x := range s.sources {
+		v := SourceSeen{Source: x, Usual: x.ID == Ours, Skipped: []string{}}
+		if st := s.state[x.ID]; st != nil {
+			v.Here, v.When, v.Looked, v.Wrong = st.here, st.when, st.looked, st.wrong
+			v.Apps, v.Plugins = len(st.got.apps), len(st.got.plugins)
+			v.Skipped = append(v.Skipped, st.got.skipped...)
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
+// Set changes the sources. Those that are new are fetched by the caller with Refresh.
+func (s *Store) Set(l []Source) error {
+	for i := range l {
+		l[i].Title, l[i].Address = strings.TrimSpace(l[i].Title), strings.TrimSpace(l[i].Address)
+	}
+	if err := valid(l); err != nil {
+		return err
+	}
+	var b bytes.Buffer
+	if err := toml.NewEncoder(&b).Encode(sourcesFile{l}); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(s.File), 0o755); err != nil {
+		return err
+	}
+	if err := put(s.File, b.Bytes()); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	old := s.sources
+	s.sources = l
+	for _, x := range l {
+		was := slices.IndexFunc(old, func(o Source) bool { return o.ID == x.ID })
+		if s.state[x.ID] == nil || was >= 0 && old[was].Address != x.Address {
+			s.state[x.ID] = &state{}
+			os.Remove(filepath.Join(s.Dir, x.ID+".tar.gz"))
+		}
+	}
+	for _, o := range old {
+		if !slices.ContainsFunc(l, func(x Source) bool { return x.ID == o.ID }) {
+			delete(s.state, o.ID)
+			os.Remove(filepath.Join(s.Dir, o.ID+".tar.gz"))
+		}
+	}
+	s.build()
+	s.mu.Unlock()
+	return s.persist()
+}
+
+func (s *Store) persist() error {
+	if s.Persist == nil {
+		return nil
+	}
+	return s.Persist()
+}
+
+func put(f string, b []byte) error {
+	t := f + ".new"
+	if err := os.WriteFile(t, b, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(t, f)
+}
+
+// keep saves a source's file if it's another one. It says whether it was.
+func (s *Store) keep(id string, b []byte, c content, etag string) (bool, error) {
+	f := filepath.Join(s.Dir, id+".tar.gz")
+	old, _ := os.ReadFile(f)
+	same := old != nil && sha256.Sum256(old) == sha256.Sum256(b)
+	if !same {
+		if err := os.MkdirAll(s.Dir, 0o755); err != nil {
+			return false, err
+		}
+		if err := put(f, b); err != nil {
+			return false, err
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := s.state[id]
+	if st == nil { // it was taken away meanwhile
+		os.Remove(f)
+		return false, nil
+	}
+	st.got, st.here, st.wrong, st.etag = c, true, "", etag
+	if !same {
+		st.when = time.Now()
+	}
+	s.build()
+	return !same, nil
+}
+
+// Upload puts a file in place of what a source has, for a server without the internet.
+func (s *Store) Upload(id string, r io.Reader) error {
+	s.mu.Lock()
+	known := slices.ContainsFunc(s.sources, func(x Source) bool { return x.ID == id })
+	s.mu.Unlock()
+	if !known {
+		return fmt.Errorf("there is no list %s", id)
+	}
+	b, err := io.ReadAll(io.LimitReader(r, sourceSize+1))
+	if err != nil {
+		return err
+	}
+	if len(b) > sourceSize {
+		return fmt.Errorf("the file is larger than %d MB", sourceSize>>20)
+	}
+	c, err := read(id, b)
+	if err == nil && len(c.apps)+len(c.plugins) == 0 {
+		err = errors.New("there is nothing in it: programs are in the folder apps, plugins in plugins")
+	}
+	if err != nil {
+		return err
+	}
+	changed, err := s.keep(id, b, c, "")
+	if err == nil && changed {
+		err = s.persist()
+	}
+	return err
+}
+
+// Refresh asks the sources that are on for newer versions: all of them, or only one.
+func (s *Store) Refresh(ctx context.Context, only string) {
+	s.fetching.Lock()
+	defer s.fetching.Unlock()
+	s.mu.Lock()
+	l := slices.Clone(s.sources)
+	s.mu.Unlock()
+	changed := false
+	for _, x := range l {
+		if x.Off || only != "" && x.ID != only {
+			continue
+		}
+		c, err := s.fetch(ctx, x)
+		changed = changed || c
+		s.mu.Lock()
+		if st := s.state[x.ID]; st != nil {
+			st.looked = time.Now()
+			if err != nil {
+				st.wrong = err.Error()
+			}
+		}
+		s.mu.Unlock()
+		if err != nil {
+			s.say(fmt.Sprintf("the list %s can't be fetched: %v", x.Title, err))
+		}
+	}
+	if changed {
+		if err := s.persist(); err != nil {
+			s.say(err.Error())
+		}
+	}
+}
+
+// fetch gets one source. It says whether its file changed.
+func (s *Store) fetch(ctx context.Context, x Source) (bool, error) {
+	at, err := Download(x.Address)
+	if err != nil {
+		return false, err
+	}
+	ctx, end := context.WithTimeout(ctx, 2*time.Minute)
+	defer end()
+	q, err := http.NewRequestWithContext(ctx, "GET", at, nil)
+	if err != nil {
+		return false, err
+	}
+	s.mu.Lock()
+	if st := s.state[x.ID]; st != nil && st.here && st.etag != "" {
+		q.Header.Set("If-None-Match", st.etag)
+	}
+	s.mu.Unlock()
+	c := &http.Client{}
+	if s.HTTP != nil {
+		c = s.HTTP()
+	}
+	cc := *c
+	cc.CheckRedirect = func(q *http.Request, via []*http.Request) error {
+		if q.URL.Scheme != "https" || len(via) > 5 {
+			return errors.New("it leads to an address without https://")
+		}
+		return nil
+	}
+	r, err := cc.Do(q)
+	if err != nil {
+		return false, fmt.Errorf("it can't be reached: %w", err)
+	}
+	defer r.Body.Close()
+	if r.StatusCode == http.StatusNotModified {
+		return false, nil
+	}
+	if r.StatusCode != http.StatusOK {
+		return false, fmt.Errorf("the server answers %s", r.Status)
+	}
+	b, err := io.ReadAll(io.LimitReader(r.Body, sourceSize+1))
+	if err != nil {
+		return false, fmt.Errorf("it can't be read: %w", err)
+	}
+	if len(b) > sourceSize {
+		return false, fmt.Errorf("it's larger than %d MB", sourceSize>>20)
+	}
+	got, err := read(x.ID, b)
+	if err != nil {
+		return false, err
+	}
+	return s.keep(x.ID, b, got, r.Header.Get("ETag"))
+}
+
+// Keep fetches the sources soon after the start, and then once a day. While a source has
+// never been fetched, it's tried again every half hour.
+func (s *Store) Keep(ctx context.Context) {
+	wait := 2 * time.Minute
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		s.Refresh(ctx, "")
+		wait = 24 * time.Hour
+		for _, x := range s.Sources() {
+			if !x.Off && !x.Here {
+				wait = 30 * time.Minute
+			}
+		}
+	}
+}

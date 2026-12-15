@@ -1,0 +1,39 @@
+Backup "{{name}}", made by ArkNAS
+=================================
+
+ArkNAS can bring files back on its page Backup. You don't need ArkNAS for it, though. This
+works on any computer with Linux, macOS or Windows.
+
+1. Install the free programs rclone (rclone.org) and Python 3 (python.org).
+
+2. Run "rclone config" and add the storage in which this folder is. Give it any name, such as
+   "mycloud". It asks for your name and password or key, and for this:
+
+{{place}}
+3. Save the file get-back.py, which is next to this one. Show the versions with
+
+       python3 get-back.py "mycloud:{{path}}"
+
+   and bring one back into an empty folder with
+
+       python3 get-back.py "mycloud:{{path}}" FOLDER
+
+   More can be said after it:
+
+       --version 2030-01-31_020000     not the newest one
+       --only "Photos/2029"            only this folder or file
+
+{{key}}
+
+As the administrator (root) on Linux, files also get their owners, groups and all attributes.
+
+How it's kept
+-------------
+
+Everything is in the folder "data". The file index.txt in it lists the versions. The folder
+"files" has the contents of all files, in pieces of at most 64 MiB. The name of a piece is the
+checksum (SHA-256) of what is in it. For each version, the folder "about/lists" has a list,
+compressed with gzip. Each line is one file or folder in JSON: its path, size, time, rights,
+owner, and its pieces in their order. Put together, the pieces are the file.
+
+If it's encrypted, that is done by rclone ("crypt", with names, and the key as the password).

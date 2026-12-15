@@ -1,0 +1,81 @@
+> disk p 8192
+> disk q 4096
+> disk a 4096
+> load empty
+    sbVersion=2.9.40
+    sbState=1
+    sbNumDisks=2
+    mdVersion=2.9.40
+    mdState=STOPPED
+> put 0 p
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    mdNumNew=1
+    rdevStatus.0=DISK_NEW
+    rdevName.0=ark-p
+    rdevOffset.0=64
+    rdevSize.0=8192
+    rdevId.0=Maker_p
+> put 29 q
+    ok
+    mdNumDisks=2
+    mdNumNew=2
+    rdevStatus.29=DISK_NEW
+    rdevName.29=ark-q
+    rdevOffset.29=64
+    rdevSize.29=4096
+    rdevId.29=Maker_q
+> put 1 a
+    ok
+    sbNumDisks=3
+    mdState=NEW_ARRAY
+    mdNumDisks=3
+    mdNumNew=3
+    mdResyncAction=recon P Q
+    rdevStatus.1=DISK_NEW
+    rdevName.1=ark-a
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_a
+> cmd start NEW_ARRAY
+    ok
+    sbEvents=1
+    mdState=STARTED
+    mdNumInvalid=2
+    mdNumNew=0
+    mdResyncSize=8192
+    diskSize.0=8192
+    diskState.0=6
+    diskId.0=Maker_p
+    rdevStatus.0=DISK_INVALID
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_a
+    rdevStatus.1=DISK_OK
+    diskSize.29=4096
+    diskState.29=6
+    diskId.29=Maker_q
+    rdevStatus.29=DISK_INVALID
+> cmd check
+    ok
+> wait
+    sbEvents=3
+    mdNumInvalid=0
+    mdResyncAction=check P Q
+    mdResyncCorr=1
+    diskState.0=7
+    rdevStatus.0=DISK_OK
+    diskState.29=7
+    rdevStatus.29=DISK_OK
+> cmd check NOCORRECT
+    ok
+> wait
+    sbEvents=5
+    mdResyncCorr=0
+> file
+    events 5, width 3, label "", clean true, sync errors 0, exit 0
+    parity: state 7, 8192 KB, "Maker_p"
+    disk1: state 7, 4096 KB, "Maker_a"
+    parity2: state 7, 4096 KB, "Maker_q"

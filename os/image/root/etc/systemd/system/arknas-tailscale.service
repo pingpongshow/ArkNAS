@@ -1,0 +1,26 @@
+[Unit]
+Description=ArkNAS: Tailscale
+After=network.target arknas-manager.service
+
+[Service]
+Type=notify
+EnvironmentFile=-/run/arknas/proxy.env
+# Nothing is reported to its makers.
+Environment=TS_NO_LOGS_NO_SUPPORT=true PORT=41641
+# The program is in the package that is installed on the page Plugins.
+ExecStart=/run/arknas/extra/tailscale/usr/sbin/tailscaled --state=/etc/arknas/tailscale/state --statedir=/run/arknas/tailscale --socket=/run/arknas/tailscale/tailscaled.sock --port=${PORT} --tun=tailscale0
+ExecStopPost=/run/arknas/extra/tailscale/usr/sbin/tailscaled --cleanup --tun=tailscale0
+Restart=on-failure
+RestartSec=5
+RuntimeDirectory=arknas/tailscale
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+UMask=0077
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE CAP_DAC_READ_SEARCH
+ProtectSystem=strict
+ReadWritePaths=/etc/arknas/tailscale /run/arknas/tailscale /run/xtables.lock
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+MemoryDenyWriteExecute=yes

@@ -1,0 +1,10 @@
+[Unit]
+Description=ArkNAS: wireless card %I
+BindsTo=sys-subsystem-net-devices-%i.device
+After=sys-subsystem-net-devices-%i.device arknas-apply.service
+Before=network.target
+[Service]
+# It ends at once if the card has no network to join.
+ExecStart=/usr/bin/arknas-manager wifi %I
+Restart=on-failure
+RestartSec=5

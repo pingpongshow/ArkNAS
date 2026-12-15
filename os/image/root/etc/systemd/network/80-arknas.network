@@ -1,0 +1,9 @@
+# Until the owner sets up the network: ask the router for an address.
+[Match]
+Type=ether
+# Real cards only. Those of containers and virtual machines belong to Docker and libvirt.
+Kind=!*
+[Network]
+DHCP=yes
+[DHCPv4]
+ClientIdentifier=mac

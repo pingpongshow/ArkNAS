@@ -1,0 +1,19 @@
+> disk p 4096
+> load empty
+    sbVersion=2.9.40
+    sbState=1
+    sbNumDisks=2
+    mdVersion=2.9.40
+    mdState=STOPPED
+> put 0 p
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    mdNumNew=1
+    rdevStatus.0=DISK_NEW
+    rdevName.0=ark-p
+    rdevOffset.0=64
+    rdevSize.0=4096
+    rdevId.0=Maker_p
+> cmd start NEW_ARRAY
+    EINVAL

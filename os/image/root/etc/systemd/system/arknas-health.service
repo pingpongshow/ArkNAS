@@ -1,0 +1,9 @@
+[Unit]
+Description=ArkNAS: check this version and confirm it
+After=multi-user.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/arknas-system health
+StandardOutput=journal+console
+[Install]
+WantedBy=graphical.target multi-user.target

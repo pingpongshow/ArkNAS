@@ -1,0 +1,14 @@
+[Unit]
+Description=ArkNAS: shares for Windows, Macs and Linux
+# When the server is switched off, this ends first, so that nobody has files open.
+After=network.target arknas-storage.service arknas-shares.service arknas-winbind.service
+[Service]
+Type=notify
+ExecStart=/usr/sbin/smbd --foreground --no-process-group --configfile=/run/arknas/lan/smb.conf
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=mixed
+TimeoutStopSec=30
+LimitNOFILE=131072
+LimitCORE=0
+Restart=on-failure
+RestartSec=3

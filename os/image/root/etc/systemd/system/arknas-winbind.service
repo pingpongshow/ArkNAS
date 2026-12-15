@@ -1,0 +1,14 @@
+[Unit]
+Description=ArkNAS: people of an Active Directory domain
+After=network.target
+Before=arknas-smb.service
+[Service]
+Type=notify
+RuntimeDirectory=samba
+RuntimeDirectoryMode=0755
+ExecStart=/usr/sbin/winbindd --foreground --no-process-group --configfile=/run/arknas/lan/smb.conf
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=mixed
+LimitCORE=0
+Restart=on-failure
+RestartSec=3

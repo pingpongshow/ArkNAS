@@ -1,0 +1,14 @@
+[Unit]
+Description=ArkNAS: keep the log of this run when the server is shut down
+After=arknas-apply.service
+# It begins before all others, so when the server is shut down, it ends after them and their
+# last lines are kept too. This is the same if the power has failed or one of them hangs.
+Before=arknas-settings.service arknas-storage.service arknas-manager.service arknas-web.service arknas-docker.service arknas-vms.service arknas-smb.service nfs-server.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/bin/arknas-system log save
+TimeoutStopSec=90
+[Install]
+WantedBy=multi-user.target

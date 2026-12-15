@@ -1,0 +1,35 @@
+/* plug: what only plugins, scripts, Python and Tailscale need */
+.plugtwo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: 0 1.1rem; align-items: start; } .plugtwo > * { min-width: 0; }
+.plugname { display: inline-flex; align-items: center; gap: .55rem; } .plugname .icon { color: var(--ink); flex: none; } .plugname:hover .icon { color: var(--accent); }
+.plugbuilt { list-style: none; margin: .7rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: .3rem .6rem; }
+.plugbuilt a { display: flex; align-items: center; gap: .7rem; padding: .45rem .5rem; border-radius: var(--round); text-decoration: none; } .plugbuilt a:hover { background: var(--sunk); } .plugbuilt .icon { color: var(--ink); flex: none; } .plugbuilt a:hover .icon { color: var(--accent); } .plugbuilt strong { font-weight: 550; } .plugbuilt small { display: block; color: var(--soft); }
+.plugcard + .plugcard { border-top: 1px solid var(--line); padding-top: .8rem; } .plugcard h3 { margin: 0 0 .4rem; font-size: 1rem; } .plain { list-style: none; margin: 0; padding: 0; }
+.plugnets { list-style: none; margin: 0 0 .5rem; padding: 0; } .plugnets li { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .2rem .2rem .2rem .6rem; border: 1px solid var(--line); border-radius: var(--round); margin-bottom: .3rem; }
+.plugscripts select { max-width: 17rem; } .plugscripts button.link { text-align: left; }
+.plugsets > section { padding: .8rem; } .plugsets > section + section { border-top: 1px solid var(--line); } .plugsets header { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .4rem; } .plugsets h3 { margin: 0; font-size: 1rem; } .plugsets header .right { margin-left: auto; display: flex; gap: .5rem; align-items: center; } .plugsets details { margin-top: .5rem; }
+.pluglibs { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: .2rem 1rem; font-size: .9rem; } .pluglibs li { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+/* The text of a script. The field lies over the coloured text, and both scroll together. */
+.source { overflow: auto; max-height: min(65vh, 44rem); background: var(--card); border-bottom: 1px solid var(--line); } .source:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; } dialog .source { border: 1px solid var(--line); }
+.codein { display: flex; min-width: max-content; min-height: 18rem; font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.source ol { list-style: none; margin: 0; padding: .6rem .6rem .6rem .5rem; min-width: 2.2rem; text-align: right; color: var(--soft); background: var(--sunk); position: sticky; left: 0; z-index: 1; user-select: none; } .source ol .fault { color: var(--bad); font-weight: 700; box-shadow: inset -3px 0 var(--bad); margin-right: -.6rem; padding-right: .6rem; }
+.codetext { position: relative; flex: 1; } .codetext pre, .codetext textarea { margin: 0; padding: .6rem .8rem; font: inherit; white-space: pre; tab-size: 4; border: 0; letter-spacing: normal; } .codetext pre { background: none; overflow: visible; max-height: none; min-height: 100%; color: var(--ink); }
+.codetext textarea { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; min-height: 0; resize: none; overflow: hidden; background: none; color: transparent; caret-color: var(--ink); outline: none; box-shadow: none; border-radius: 0; }
+.c-com { color: var(--soft); font-style: italic; } .c-str { color: var(--good); } .c-val { color: var(--link); } .c-key { color: var(--accent); font-weight: 600; } .c-num { color: var(--warn); }
+.plugfacts { display: grid; grid-template-columns: minmax(6.5rem, max-content) minmax(0, 1fr); gap: .3rem 1.1rem; margin: 0; } .plugfacts dt { color: var(--soft); } .plugfacts dd { margin: 0; overflow-wrap: anywhere; }
+/* On a phone, each line of these tables is a block of its own. */
+@media (max-width: 700px) {
+  .plugstack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .plugstack, .plugstack tbody { display: block; } .plugstack tr { display: grid; gap: .35rem; padding: .7rem .6rem; border-bottom: 1px solid var(--line); }
+  .plugstack td { display: block; padding: 0; border: 0; } .over .plugstack td.act { position: static; text-align: left; } .plugstack td.act .row { justify-content: flex-start; } .plugstack td:empty { display: none; } .plugscripts select { max-width: 100%; }
+}
+.tailcan { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem 1.5rem; } .tailcan li { display: flex; gap: .7rem; } .tailcan svg { flex: none; margin-top: .15rem; color: var(--accent); }
+.tailset td:first-child { min-width: 13rem; } .tailset .tag { overflow-wrap: anywhere; } .tailsift { margin-bottom: .9rem; align-items: center; }
+.tailsift > * { width: auto; flex: 0 1 15rem; } .tailsift > span { flex: none; }
+.plugicons { display: inline-flex; gap: .1rem; } .plugicons .quiet { padding: .3rem; min-height: 0; } .gpuparts { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .5rem 1.2rem; } .plugvers td { vertical-align: baseline; }
+a.button.quiet { border-color: transparent; background: none; }
+.homeview { padding: .3rem 0; } .homeview .doors { margin: 0; }
+.card .gpuparts label.check { margin-left: 0 !important; } a.button.quiet { color: var(--ink); } .plugscripts td.act .row { flex-wrap: wrap; }
+@media (max-width: 700px) {
+  .taildev td.none { display: none; } .taildev td.n { text-align: left; } .taildev td[data-is]::before { content: attr(data-is) ": "; color: var(--soft); } .taildev td[data-is] > div { display: inline; margin-left: .4rem; } .plugvers td.n { text-align: left; } .plugstack td.act { width: auto; }
+}
+.pluggrid { list-style: none; margin: .8rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; } .pluggrid > li { display: flex; flex-direction: column; gap: .6rem; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: max(var(--round), 10px); background: var(--card); } .pluggrid header { display: flex; align-items: center; gap: .8rem; } .pluggrid header .icon { color: var(--accent); flex: none; } .pluggrid h3 { margin: 0; font-size: 1.08rem; flex: 1; } .pluggrid h3 a { color: var(--ink); } .pluggrid p { margin: 0; } .pluggrid footer { display: flex; gap: .6rem; align-items: center; margin-top: auto; padding-top: .3rem; }
+.formats { width: auto; min-width: min(100%, 34rem); } .formats td:nth-child(n+3), .formats th:nth-child(n+3) { text-align: center; }

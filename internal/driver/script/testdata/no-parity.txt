@@ -1,0 +1,112 @@
+> disk a 4096
+> disk b 4096
+> load empty
+    sbVersion=2.9.40
+    sbState=1
+    sbNumDisks=2
+    mdVersion=2.9.40
+    mdState=STOPPED
+> put 1 a
+    ok
+    sbNumDisks=3
+    mdState=NEW_ARRAY
+    mdNumDisks=1
+    mdNumNew=1
+    mdResyncAction=check
+    rdevStatus.1=DISK_NEW
+    rdevName.1=ark-a
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_a
+> put 3 b
+    ok
+    sbNumDisks=5
+    mdNumDisks=2
+    mdNumNew=2
+    rdevStatus.3=DISK_NEW
+    rdevName.3=ark-b
+    rdevOffset.3=64
+    rdevSize.3=4096
+    rdevId.3=Maker_b
+> cmd start NEW_ARRAY
+    ok
+    sbEvents=1
+    mdState=STARTED
+    mdNumDisabled=2
+    mdNumInvalid=2
+    mdNumNew=0
+    mdResyncSize=4096
+    diskState.0=4
+    rdevStatus.0=DISK_NP_DSBL
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_a
+    rdevStatus.1=DISK_OK
+    diskName.3=nmd3p1
+    diskSize.3=4096
+    diskState.3=7
+    diskId.3=Maker_b
+    rdevStatus.3=DISK_OK
+    diskState.29=4
+    rdevStatus.29=DISK_NP_DSBL
+> file
+    events 1, width 5, label "", clean true, sync errors 0, exit 0
+    parity: state 4, 0 KB, ""
+    disk1: state 7, 4096 KB, "Maker_a"
+    disk3: state 7, 4096 KB, "Maker_b"
+    parity2: state 4, 0 KB, ""
+> write 1 0 4 5
+    ok
+> read 1 0 4
+    25912a1b
+> cmd check
+    ok
+> wait
+    sbEvents=3
+    mdResyncCorr=1
+> cmd stop
+    ok
+    mdState=STOPPED
+> load keep
+    sbVersion=2.9.40
+    sbEvents=3
+    sbState=1
+    sbNumDisks=2
+    mdVersion=2.9.40
+    mdState=STOPPED
+    diskState.0=4
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_a
+    diskName.3=nmd3p1
+    diskSize.3=4096
+    diskState.3=7
+    diskId.3=Maker_b
+    diskState.29=4
+> put 1 a
+    ok
+    sbNumDisks=3
+    mdNumDisks=1
+    mdResyncAction=check
+    mdResyncSize=4096
+    rdevStatus.1=DISK_OK
+    rdevName.1=ark-a
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_a
+> put 3 b
+    ok
+    sbNumDisks=5
+    mdNumDisks=2
+    rdevStatus.3=DISK_OK
+    rdevName.3=ark-b
+    rdevOffset.3=64
+    rdevSize.3=4096
+    rdevId.3=Maker_b
+> cmd start
+    ok
+    mdState=STARTED
+> read 1 0 4
+    25912a1b

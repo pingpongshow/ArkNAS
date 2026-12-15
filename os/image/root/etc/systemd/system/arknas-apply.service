@@ -1,0 +1,11 @@
+[Unit]
+Description=ArkNAS: apply saved settings
+DefaultDependencies=no
+After=systemd-tmpfiles-setup.service local-fs.target
+Before=sysinit.target systemd-networkd.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/arknas/apply
+[Install]
+WantedBy=sysinit.target

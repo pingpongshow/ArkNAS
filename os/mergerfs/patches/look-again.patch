@@ -1,0 +1,59 @@
+Programs never see a file as missing only because it is being moved between branches.
+
+diff --git a/vendored/libfuse/lib/fuse_lowlevel.cpp b/vendored/libfuse/lib/fuse_lowlevel.cpp
+index cf79fd9..58b362c 100644
+--- a/vendored/libfuse/lib/fuse_lowlevel.cpp
++++ b/vendored/libfuse/lib/fuse_lowlevel.cpp
+@@ -205,10 +205,52 @@ send_reply_ok(fuse_req_t *req,
+   return send_reply(req, 0, arg, argsize);
+ }
+ 
++// ArkNAS: a file can be moved from one branch to another while it is used. It is never
++// missing, but it can go from where it was just found. For a file that the kernel had
++// looked up before, "stale" makes the kernel look again and repeat the request. If the
++// file really is gone, that second look says so.
++static
++bool
++_look_again(const fuse_req_t *req_,
++            const int         err_)
++{
++  if((err_ != ENOENT) && (err_ != -ENOENT))
++    return false;
++
++  switch(req_->ctx.opcode)
++    {
++    case FUSE_ACCESS:
++    case FUSE_CREATE:
++    case FUSE_GETATTR:
++    case FUSE_GETXATTR:
++    case FUSE_LINK:
++    case FUSE_LISTXATTR:
++    case FUSE_MKDIR:
++    case FUSE_MKNOD:
++    case FUSE_OPEN:
++    case FUSE_OPENDIR:
++    case FUSE_READLINK:
++    case FUSE_REMOVEXATTR:
++    case FUSE_RENAME:
++    case FUSE_RENAME2:
++    case FUSE_RMDIR:
++    case FUSE_SETATTR:
++    case FUSE_SETXATTR:
++    case FUSE_SYMLINK:
++    case FUSE_UNLINK:
++      return true;
++    }
++
++  return false;
++}
++
+ int
+ fuse_reply_err(fuse_req_t *req_,
+                int         err_)
+ {
++  if(_look_again(req_,err_))
++    err_ = ESTALE;
++
+   if(fuse_cfg.debug)
+     {
+       struct fuse_out_header hdr = {};

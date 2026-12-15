@@ -1,0 +1,18 @@
+> load empty
+    sbVersion=2.9.40
+    sbState=1
+    sbNumDisks=2
+    mdVersion=2.9.40
+    mdState=STOPPED
+> cmd start
+    ok
+    mdState=STARTED
+> cmd check
+    EINVAL
+> cmd start STARTED
+    ok
+> cmd stop
+    ok
+    mdState=STOPPED
+> file
+    array file: array file is not exactly 4096 bytes (found 0)

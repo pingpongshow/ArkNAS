@@ -1,0 +1,35 @@
+> disk p 4096
+> disk a 8192
+> load empty
+    sbVersion=2.9.40
+    sbState=1
+    sbNumDisks=2
+    mdVersion=2.9.40
+    mdState=STOPPED
+> put 0 p
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    mdNumNew=1
+    rdevStatus.0=DISK_NEW
+    rdevName.0=ark-p
+    rdevOffset.0=64
+    rdevSize.0=4096
+    rdevId.0=Maker_p
+> put 1 a
+    ok
+    sbNumDisks=3
+    mdState=ERROR:PARITY_NOT_BIGGEST
+    mdNumDisks=2
+    mdNumNew=2
+    mdResyncAction=check
+    mdResyncSize=8192
+    rdevStatus.1=DISK_NEW
+    rdevName.1=ark-a
+    rdevOffset.1=64
+    rdevSize.1=8192
+    rdevId.1=Maker_a
+> cmd start NEW_ARRAY
+    EINVAL
+> cmd start ERROR:PARITY_NOT_BIGGEST
+    EINVAL

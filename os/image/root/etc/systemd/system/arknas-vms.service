@@ -1,0 +1,18 @@
+[Unit]
+Description=ArkNAS: virtual machines
+# The management service starts it when its pool is open. When the server is switched off,
+# the machines are asked to shut down first, before anything that they need ends.
+After=network.target dbus.service systemd-machined.service arknas-storage.service arknas-shares.service virt-guest-shutdown.target
+Wants=systemd-machined.service virt-guest-shutdown.target
+[Service]
+Type=notify-reload
+ExecStart=/usr/sbin/libvirtd
+ExecStop=/usr/bin/arknas-manager end-machines
+TimeoutStopSec=12min
+KillMode=process
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=1024:524288
+TasksMax=32768
+LimitMEMLOCK=64M
+OOMScoreAdjust=-500

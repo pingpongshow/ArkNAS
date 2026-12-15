@@ -1,0 +1,9 @@
+[Unit]
+Description=ArkNAS: shares
+# The storage daemon starts it. It ends before the disks are unmounted.
+After=arknas-storage.service
+[Service]
+EnvironmentFile=/run/arknas/shares.d/start
+ExecStart=/usr/bin/mergerfs -f -o ${OPTIONS} ${BRANCHES} ${AT}
+OOMScoreAdjust=-900
+LimitNOFILE=1048576

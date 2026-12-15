@@ -1,0 +1,76 @@
+> disk p 4096
+> disk a 4096
+> disk b 4096
+> poke a 0 4 1
+> poke b 0 4 1
+> load empty
+    sbVersion=2.9.40
+    sbState=1
+    sbNumDisks=2
+    mdVersion=2.9.40
+    mdState=STOPPED
+> cmd set invalidslot 98
+    ok
+> put 0 p
+    ok
+    mdState=ERROR:NO_DATA_DISKS
+    mdNumDisks=1
+    mdNumNew=1
+    rdevStatus.0=DISK_NEW
+    rdevName.0=ark-p
+    rdevOffset.0=64
+    rdevSize.0=4096
+    rdevId.0=Maker_p
+> put 1 a
+    ok
+    sbNumDisks=3
+    mdState=NEW_ARRAY
+    mdNumDisks=2
+    mdNumNew=2
+    mdResyncAction=recon P
+    rdevStatus.1=DISK_NEW
+    rdevName.1=ark-a
+    rdevOffset.1=64
+    rdevSize.1=4096
+    rdevId.1=Maker_a
+> put 2 b
+    ok
+    sbNumDisks=4
+    mdNumDisks=3
+    mdNumNew=3
+    rdevStatus.2=DISK_NEW
+    rdevName.2=ark-b
+    rdevOffset.2=64
+    rdevSize.2=4096
+    rdevId.2=Maker_b
+> cmd start NEW_ARRAY
+    ok
+    sbEvents=1
+    mdState=STARTED
+    mdNumNew=0
+    mdResyncAction=check P
+    mdResyncSize=4096
+    diskSize.0=4096
+    diskState.0=7
+    diskId.0=Maker_p
+    rdevStatus.0=DISK_OK
+    diskName.1=nmd1p1
+    diskSize.1=4096
+    diskState.1=7
+    diskId.1=Maker_a
+    rdevStatus.1=DISK_OK
+    diskName.2=nmd2p1
+    diskSize.2=4096
+    diskState.2=7
+    diskId.2=Maker_b
+    rdevStatus.2=DISK_OK
+> cmd check NOCORRECT
+    ok
+> wait
+    sbEvents=3
+    sbSyncErrs=4
+> file
+    events 3, width 4, label "", clean true, sync errors 4, exit 0
+    parity: state 7, 4096 KB, "Maker_p"
+    disk1: state 7, 4096 KB, "Maker_a"
+    disk2: state 7, 4096 KB, "Maker_b"

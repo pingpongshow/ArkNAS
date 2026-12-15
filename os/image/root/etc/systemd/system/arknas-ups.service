@@ -1,0 +1,22 @@
+[Unit]
+Description=ArkNAS: battery backup
+After=arknas-ups-driver.service
+StartLimitIntervalSec=0
+[Service]
+User=nut
+Group=nut
+Environment=NUT_CONFPATH=/run/arknas/ups NUT_STATEPATH=/run/arknas-ups NUT_ALTPIDPATH=/run/arknas-ups
+RuntimeDirectory=arknas-ups
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+# The one in /usr/sbin is a script of Debian that only looks into /etc/nut.
+ExecStart=/usr/lib/nut/upsd -F
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=-/mnt -/etc/arknas
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

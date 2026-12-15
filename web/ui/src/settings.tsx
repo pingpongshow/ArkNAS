@@ -1,0 +1,142 @@
+import type { Page } from "./main";
+import { copy } from "./dockerparts";
+import type { ComponentChildren } from "preact";
+import { HomeSettings } from "./homeset";
+import { packs, usePack } from "./plugpack";
+import { useEffect, useState } from "preact/hooks";
+import { ago, call, sentence, useGet } from "./api";
+import { DockerSettings } from "./dockersettings";
+import { NetworkSettings } from "./network";
+import { MachineSettings } from "./vms";
+import { Access } from "./access";
+import { Console } from "./console";
+import { NFS } from "./nfs";
+import { SMB } from "./smb";
+import { Server } from "./server";
+import { Schedules } from "./schedules";
+import { DiskSettings } from "./disksettings";
+import { ShareSettings } from "./sharesettings";
+import { UpsSettings } from "./ups";
+import { VpnSettings } from "./vpn";
+import { Records } from "./records";
+import { Tuning } from "./tuning";
+import { Cooling } from "./cooling";
+import { Energy } from "./energy";
+import { LocalNames } from "./localnames";
+import { Display } from "./display";
+import { Clock } from "./clock";
+import { NoticeSettings } from "./notify";
+import { TailscaleSettings } from "./tailscale";
+import { PythonSettings } from "./python";
+import { BootSettings, CoreGrid } from "./boot";
+import { Portrait } from "./users";
+import { FirewallSettings } from "./firewall";
+import { Places, settings, Trail } from "./places";
+import type * as T from "./types";
+import { Icon } from "./icons";
+import { Card, Dialog, Field, Link, Note, Select, Sure, Tag, Text, useDo, Wrong } from "./ui";
+import { word } from "./words";
+
+
+/** The pages by their address, one line each. */
+const pages: Record<string, (p: Page) => ComponentChildren> = {
+  account: p => <Account {...p} />,
+  look: p => <Display {...p} />,
+  server: p => <Server {...p} />,
+  access: p => <Access {...p} />,
+  storage: p => <DiskSettings {...p} />,
+  shares: p => <ShareSettings {...p} />,
+  notices: p => <NoticeSettings {...p} />,
+  vpn: p => <VpnSettings {...p} />,
+  tailscale: p => <TailscaleSettings {...p} />,
+  firewall: p => <FirewallSettings {...p} />,
+  boot: p => <BootSettings {...p} />,
+  cores: p => <CoreGrid {...p} />,
+  ups: p => <UpsSettings {...p} />,
+  net: p => <NetworkSettings {...p} />,
+  time: p => <Clock {...p} />,
+  console: p => <Console {...p} />,
+  schedules: p => <Schedules {...p} />,
+  vms: p => <MachineSettings {...p} />,
+  docker: p => <DockerSettings {...p} />,
+  logs: p => <Records {...p} />,
+  power: p => <Energy {...p} />,
+  tuning: p => <Tuning {...p} />,
+  cooling: p => <Cooling {...p} />,
+  names: p => <LocalNames {...p} />,
+  home: p => <HomeSettings {...p} />,
+  keys: p => <Keys {...p} />,
+  python: p => <PythonSettings {...p} />,
+  smb: p => <SMB {...p} />,
+  nfs: p => <NFS {...p} />,
+};
+
+export function Settings(p: Page) {
+  const at = p.path[0];
+  if (!at) return <><Places of={settings} under="settings" me={p.me} title="Settings" />{p.me.role === "admin" && <Installed me={p.me} />}</>;
+  const page = pages[at];
+  return <><Trail of={settings} under="settings" at={at} title="Settings" />{page ? page(p) : <Note kind="warn">There is no such page.</Note>}</>;
+}
+
+/** The settings of what was added. */
+function Installed({ me }: { me: T.Me }) {
+  const l = useGet<T.PluginSeen[]>("/plugins").data ?? [], nv = usePack("nvidia").v, intel = usePack("intel").v, amd = usePack("amd").v, here: Record<string, boolean> = { tailscale: !!me.tailscale, nvidia: !!nv?.package, intel: !!intel?.package, amd: !!amd?.package };
+  const all: [string, string, string][] = [...packs.filter(p => here[p.id]).map((p): [string, string, string] => [p.own ?? p.to, p.icon, p.title]), ...l.map((p): [string, string, string] => ["/plugins/" + p.plugin.id, "cubes", p.plugin.name])];
+  return all.length ? <section class="card"><header><h2><Icon name="cubes" />Installed plugins</h2></header><ul class="places">{all.map(([to, icon, name]) => <li key={to}><Link to={to}><Icon name={icon} size={32} thick={1.4} /><span>{name}</span></Link></li>)}</ul></section> : null;
+}
+
+function Account({ me, reload }: Page) {
+  const [old, setOld] = useState(""), [fresh, setFresh] = useState(""), [again, setAgain] = useState(""), d = useDo(), [saved, mark] = useState(false), [box, open] = useState<"" | "add" | "remove">("");
+  const ses = useGet<T.AccessSession[]>("/auth/sessions");
+  return <>
+    <Card title="Picture"><div class="who"><Portrait name={me.user!} stamp={me.picture} changed={reload} /></div></Card>
+    <Card title="Password"><form class="stack" onSubmit={e => { e.preventDefault(); d.go(async () => { if (fresh !== again) throw new Error("The two new passwords are different."); await call("PUT", "/auth/password", { old, new: fresh }); setOld(""); setFresh(""); setAgain(""); mark(true); ses.again(); }); }}><Wrong error={d.error} />
+      <input type="text" autocomplete="username" value={me.user} hidden readonly />
+      <Field label="Present password"><Text type="password" value={old} set={setOld} autocomplete="current-password" required /></Field>
+      <div class="two"><Field label="New password"><Text type="password" value={fresh} set={setFresh} autocomplete="new-password" required /></Field><Field label="Once more"><Text type="password" value={again} set={setAgain} autocomplete="new-password" required /></Field></div>
+      <div class="row"><button class="main" disabled={d.busy}>Change it</button>{saved && <span class="good" role="status">Changed. You're signed out everywhere else.</span>}</div></form></Card>
+    <Card title="Second factor" right={<Tag kind={me.second ? "good" : ""}>{me.second ? "on" : "off"}</Tag>}><p>With an authenticator app on your phone, a stolen password alone isn't enough to sign in.</p><p><button onClick={() => open(me.second ? "remove" : "add")}>{me.second ? "Turn it off …" : "Set it up …"}</button></p></Card>
+    <Card title={me.role === "admin" ? "Who is signed in" : "Where you're signed in"} flat><div class="over"><table><thead><tr><th>Who</th><th>From</th><th>With</th><th>Last seen</th><th /></tr></thead><tbody>{ses.data?.map(s => <tr key={s.id}><td>{s.user} {s.this && <Tag kind="good">this one</Tag>}</td><td class="mono small">{s.from}</td><td class="small">{s.with}</td><td>{ago(s.seen)}</td><td class="act">{!s.this && <button class="quiet" onClick={() => call<T.AccessSession[]>("DELETE", "/auth/sessions/" + encodeURIComponent(s.id)).then(ses.set, ses.again)}>End it</button>}</td></tr>)}</tbody></table></div></Card>
+    {box === "add" && <Second close={() => { open(""); reload(); }} />}
+    {box === "remove" && <Off close={() => open("")} done={() => { open(""); reload(); }} />}
+  </>;
+}
+
+function Off({ close, done }: { close: () => void; done: () => void }) {
+  const [password, set] = useState(""), d = useDo();
+  return <Dialog title="Turn the second factor off" close={close} submit={() => d.go(async () => { await call("POST", "/auth/second/remove", { password }); done(); })}><div class="stack"><Wrong error={d.error} /><p>After this, the password alone is enough to sign in.</p><Field label="Your password"><Text type="password" value={password} set={set} autofocus autocomplete="current-password" /></Field>
+    <footer><button type="button" onClick={close}>Cancel</button><button class="danger" disabled={d.busy || !password}>Turn it off</button></footer></div></Dialog>;
+}
+
+function Second({ close }: { close: () => void }) {
+  const [f, set] = useState<T.Factor>(), [password, setPassword] = useState(""), [code, setCode] = useState(""), [codes, show] = useState<string[]>(), d = useDo();
+  useEffect(() => { d.go(async () => set(await call<T.Factor>("POST", "/auth/second"))); }, []);
+  if (codes) return <Dialog title="Keep these codes" close={() => {}}><p>Each works once if you lose your phone. They aren't shown again.</p><ul class="mono">{codes.map(c => <li key={c}>{c}</li>)}</ul>
+    <footer><button type="button" onClick={() => copy(codes.join("\n"))}>Copy</button><button type="button" class="main" onClick={close}>I have kept them</button></footer></Dialog>;
+  return <Dialog title="Set up a second factor" close={close} submit={() => d.go(async () => show((await call<T.Codes>("PUT", "/auth/second", { password, secret: f!.secret, code })).recovery))}><div class="stack"><Wrong error={d.error} />
+    {f && <><p>Scan this with an authenticator app, then type the code that it shows.</p><div class="qr"><svg viewBox={`0 0 ${f.picture_size} ${f.picture_size}`} role="img" aria-label="Square code for the app"><path d={f.picture} fill="#000" /></svg></div><p class="small">If you can't scan it, type this into the app: <span class="mono">{f.secret.replace(/(.{4})/g, "$1 ")}</span></p>
+      <div class="two"><Field label="Code from the app"><Text class="short mono" value={code} set={setCode} inputMode="numeric" autocomplete="one-time-code" /></Field><Field label="Your password"><Text type="password" value={password} set={setPassword} autocomplete="current-password" /></Field></div></>}
+    <footer><button type="button" onClick={close}>Cancel</button><button class="main" disabled={d.busy || !code || !password}>Turn it on</button></footer></div></Dialog>;
+}
+
+function Keys({ me }: Page) {
+  const u = useGet<T.Unlocking>("/unlock"), [box, open] = useState(false), [gone, end] = useState<T.Way>(), change = me.can.includes("storage:change");
+  return <><p>Other ways to unlock encrypted storage at start, such as a USB key file.</p>
+    {u.data?.notes?.map(n => <Note key={n} kind="warn">{sentence(n)}</Note>)}<Wrong error={u.error} />
+    <Card flat title="Ways to open it" right={change && <button onClick={() => open(true)}>Set one up</button>}>{u.data?.ways.length ? <table><thead><tr><th>Name</th><th>Needs</th><th /></tr></thead><tbody>{u.data.ways.map(w => <tr key={w.name}><td><strong>{w.name}</strong>{w.error && <div class="small bad">{sentence(w.error)}</div>}</td><td>{[w.usb && `the USB stick ${w.usb.stick}`, w.helper && `the server at ${w.helper.url}`, w.pin && "a PIN"].filter(Boolean).join(" and ")}</td><td class="act">{change && <button class="quiet" onClick={() => end(w)}>Remove</button>}</td></tr>)}</tbody></table> : <div class="in soft">Only the passphrase.</div>}</Card>
+    {box && <NewWay close={() => open(false)} done={x => { u.set(x); open(false); }} />}
+    {gone && <Sure title={`Remove ${gone.name}?`} yes="Remove" close={() => end(undefined)} go={async () => u.set(await call<T.Unlocking>("DELETE", "/unlock/ways/" + encodeURIComponent(gone.name)))}><p>The passphrase still works, so make sure you have it.</p></Sure>}</>;
+}
+
+function NewWay({ close, done }: { close: () => void; done: (u: T.Unlocking) => void }) {
+  const sticks = useGet<T.UnlockStick[]>("/unlock/sticks"), d = useDo();
+  const [name, setName] = useState(""), [key, setKey] = useState(""), [again, setAgain] = useState(""), [stick, setStick] = useState(""), [url, setUrl] = useState(""), [print, setPrint] = useState(""), [pin, setPin] = useState("");
+  return <Dialog title="Another way to open encrypted storage" close={close} submit={() => d.go(async () => done(await call<T.Unlocking>("POST", "/unlock/ways", { name, key, again, stick: stick || undefined, url: url || undefined, fingerprint: print || undefined, pin: pin || undefined })))}><div class="stack"><Wrong error={d.error} />
+    <p>Choose one or more parts. All that you choose are needed then.</p>
+    <Field label="Name"><Text value={name} set={setName} autofocus required /></Field>
+    <Field label="USB stick" help="A small file is written to it. Nothing else on it changes."><Select value={stick} set={setStick} of={[["", word("none")], ...(sticks.data ?? []).filter(s => !s.refuse).map(s => [s.serial, `${s.model} ${s.label ?? ""}`] as [string, string])]} /></Field>
+    <div class="two"><Field label="Another server" help="An address that gives a file, such as https://router/key"><Text value={url} set={setUrl} /></Field>{url.startsWith("https") && <Field label="Fingerprint of its certificate" help="Only if it isn't signed by a known authority."><Text value={print} set={setPrint} /></Field>}<Field label="PIN"><Text type="password" value={pin} set={setPin} autocomplete="off" /></Field></div>
+    <div class="two"><Field label="Passphrase of the storage"><Text type="password" value={key} set={setKey} autocomplete="off" required /></Field><Field label="Once more"><Text type="password" value={again} set={setAgain} autocomplete="off" required /></Field></div>
+    <footer><button type="button" onClick={close}>Cancel</button><button class="main" disabled={d.busy || !name || !key || key !== again || !stick && !url && !pin}>Set it up</button></footer></div></Dialog>;
+}
+

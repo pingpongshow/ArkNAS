@@ -1,0 +1,22 @@
+[Unit]
+Description=ArkNAS: driver of the battery backup
+StartLimitIntervalSec=0
+[Service]
+User=nut
+Group=nut
+# It owns the serial ports.
+SupplementaryGroups=dialout
+Environment=NUT_CONFPATH=/run/arknas/ups NUT_STATEPATH=/run/arknas-ups NUT_ALTPIDPATH=/run/arknas-ups
+RuntimeDirectory=arknas-ups
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+ExecStart=/bin/sh -c 'exec /usr/lib/nut/"$(cat /run/arknas/ups/driver)" -a ups -F'
+# It ends when the cable is pulled, and looks again.
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+InaccessiblePaths=-/mnt -/etc/arknas
+RestrictAddressFamilies=AF_UNIX AF_NETLINK

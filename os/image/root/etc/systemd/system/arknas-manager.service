@@ -1,0 +1,11 @@
+[Unit]
+Description=ArkNAS: management
+After=arknas-apply.service arknas-settings.service
+[Service]
+Type=notify
+ExecStart=/usr/bin/arknas-manager
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+[Install]
+WantedBy=multi-user.target

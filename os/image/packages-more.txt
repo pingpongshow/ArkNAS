@@ -1,0 +1,8 @@
+# Added to the finished base, so that the base itself needn't be fetched anew for them.
+# Python is there already because Samba brings it. It's named here, so that it stays.
+python3
+# Only the files of these are taken. They aren't installed, so nothing that they name comes along.
+# What makes folders with libraries for scripts. It names python3-setuptools-whl too, which Python has not needed since 3.12.
+#files python3-venv python3.13-venv python3-pip-whl
+# For the start menu
+#boot memtest86+

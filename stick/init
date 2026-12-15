@@ -1,0 +1,69 @@
+#!/bin/busybox sh
+# First program to run on the inspector stick. Everything lives in memory.
+# Order matters: lock the drives, check the lock, and only then read anything.
+/bin/busybox --install -s /bin
+export PATH=/bin:/sbin
+mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev
+[ -c /dev/ttyS0 ] && SER=/dev/ttyS0 || SER=/dev/null
+say() { echo "$*"; echo "$*" > $SER 2>/dev/null; }
+stop() { say ""; say "STOPPED: $*"; say "Nothing was changed. Turn the server off and remove this stick."; finish 1; }
+finish() {
+	grep -q inspector.test /proc/cmdline && { say "TEST-END"; sync; poweroff -f; }
+	say ""; say "Press Enter to turn the server off."; read _; sync; poweroff -f
+}
+echo 3 > /proc/sys/kernel/printk
+say "Starting the server inspector. Nothing will be changed on your disks."
+
+# Load drivers for the hardware that is present. No RAID, LVM, ZFS or Btrfs
+# driver is on this stick, so nothing can assemble or repair an array.
+for pass in 1 2 3; do
+	find /sys/devices -name modalias -exec cat {} + 2>/dev/null | sort -u | xargs -r modprobe -a -q 2>/dev/null
+	sleep 2
+done
+modprobe -a -q sd_mod usb_storage uas vfat nls_cp437 nls_iso8859-1 2>/dev/null
+n=-1; same=0; t=0
+while [ $same -lt 4 ] && [ $t -lt 60 ]; do # wait until no new drives appear
+	c=$(ls /sys/block | wc -l); [ "$c" = "$n" ] && same=$((same+1)) || same=0
+	n=$c; t=$((t+2)); sleep 2
+done
+
+parts() { /sbin/blkid -c /dev/null -t LABEL="$1" -o device 2>/dev/null; }
+OWN=$(parts INSPECTOR); [ "$(echo "$OWN" | wc -w)" = 1 ] || OWN=
+OWNDISK=; [ -n "$OWN" ] && OWNDISK=$(basename "$(dirname "$(readlink -f /sys/class/block/$(basename $OWN))")")
+
+inspect -lock-only -except "$OWNDISK" > /tmp/lock.txt 2>&1 || stop "a drive could not be made read-only. $(cat /tmp/lock.txt)"
+say "$(cat /tmp/lock.txt)"
+for d in /sys/block/*; do
+	b=$(basename $d)
+	case $b in loop*|ram*|zram*|sr*|fd*|"$OWNDISK") continue;; esac
+	[ "$(cat $d/ro)" = 1 ] || stop "$b is not read-only"
+done
+
+U=$(parts UNRAID)
+[ -n "$U" ] || stop "no Unraid stick was found. Plug it in next to this one and restart."
+[ "$(echo "$U" | wc -w)" = 1 ] || stop "more than one Unraid stick was found"
+mkdir -p /mnt/u /mnt/own /tmp/cfg/config
+mount -t vfat -o ro "$U" /mnt/u || stop "the Unraid stick could not be read"
+# Copy only the files the check needs. Passwords, keys and the licence are not on
+# this list, so they never leave the Unraid stick.
+C=/mnt/u/config; T=/tmp/cfg/config
+[ -d $C ] || stop "the Unraid stick has no config folder"
+take() { [ ! -e "$C/$1" ] || { mkdir -p "$T/$(dirname "$1")" && cp -r "$C/$1" "$T/$1"; } || stop "the Unraid settings could not be copied"; }
+for f in super.dat disk.cfg docker.cfg domain.cfg share.cfg ident.cfg vfio-pci.cfg passwd go pools shares \
+	plugins/dockerMan/templates-user plugins/user.scripts/scripts plugins/compose.manager/projects; do take $f; done
+for f in $C/plugins/*.plg; do [ -e "$f" ] && take "plugins/$(basename "$f")"; done
+ls $C/wireguard/*.conf >/dev/null 2>&1 && mkdir -p $T/wireguard && : > $T/wireguard/present.conf
+[ -e /mnt/u/changes.txt ] && cp /mnt/u/changes.txt /tmp/cfg/
+umount /mnt/u
+
+inspect -config /tmp/cfg -out /tmp/out > /tmp/result.txt 2>&1
+code=$?
+cat /tmp/result.txt; cat /tmp/result.txt > $SER 2>/dev/null
+[ $code = 3 ] && stop "the check could not finish"
+
+if [ -n "$OWN" ] && mount -t vfat "$OWN" /mnt/own; then
+	mkdir -p /mnt/own/reports && cp /tmp/out/* /tmp/result.txt /mnt/own/reports/
+	sync; umount /mnt/own
+	say "The reports are on this stick, in the reports folder."
+fi
+finish $code

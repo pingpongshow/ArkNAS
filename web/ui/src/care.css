@@ -1,0 +1,38 @@
+/* disk settings, schedules and share settings */
+.chapters { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: 1.4rem; align-items: start; }
+.chapters > nav { position: sticky; top: 3.6rem; } .chapters > nav ul { list-style: none; margin: 0; padding: 0; } .chapters > nav button { display: block; width: 100%; text-align: left; border: 0; border-left: 3px solid var(--line); background: none; color: var(--soft); padding: .42rem .8rem; border-radius: 0; font: inherit; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.chapters > nav button:hover { color: var(--ink); } .chapters > nav button[aria-current] { color: var(--ink); font-weight: 600; border-left-color: var(--accent); }
+.chapters section { scroll-margin-top: 3.4rem; }
+@media (max-width: 1000px) { .chapters { grid-template-columns: minmax(0, 1fr); gap: .6rem; } .chapters > nav { position: static; } .chapters > nav ul { display: flex; flex-wrap: wrap; gap: .3rem; } .chapters > nav button { width: auto; border: 1px solid var(--line); border-radius: var(--round); padding: .25rem .6rem; } .chapters > nav button[aria-current] { border-color: var(--accent); } }
+.ticks { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: .7rem 1.6rem; } .card .ticks label.check { margin-left: 0 !important; }
+.limits input.short, .diskpick .room { width: 7rem; } .diskpick .room { width: 11rem; } .limits td.sub { padding-left: 1.6rem; }
+
+.plans .what { display: flex; gap: .7rem; align-items: flex-start; } .plans .what .icon { color: var(--soft); margin-top: .1rem; } .plans tr.open > td { border-bottom: 0; } .plans .going { display: grid; gap: .25rem; max-width: 11rem; }
+.plans tr.more > td { padding: 0 1rem 1rem; } .card.bare { border: 1px solid var(--line); background: var(--page); margin: 0; border-radius: var(--round); } .card.bare > .in { padding: 1rem; } .plans button.link { font-weight: 600; text-align: left; }
+.unneeded { margin: .4rem 0 1rem; color: var(--soft); } .unneeded ul { margin-top: .5rem; } ul.files { max-height: 18rem; overflow: auto; overflow-wrap: anywhere; }
+.day { display: grid; gap: .3rem; } .day > div { display: grid; grid-template-columns: minmax(9rem, 15rem) minmax(0, 1fr); gap: 1rem; align-items: center; } .day > div > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .day .icon { color: var(--soft); margin-right: .25rem; }
+.day .hours > div { position: relative; height: 1.2rem; color: var(--soft); } .day .hours small { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.day .track { position: relative; height: 1.5rem; background: var(--sunk); border-radius: 3px; overflow: hidden; } .day .track i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.day .track b { position: absolute; top: 3px; bottom: 3px; background: var(--accent); border-radius: 2px; } .day .hit .track b { background: var(--warn); } .day .track em { position: absolute; left: calc(100% + .4rem); top: 50%; transform: translateY(-50%); font: 500 .8rem/1 system-ui, sans-serif; white-space: nowrap; color: var(--ink); } .day .track b.wide em { left: .5rem; color: var(--accent-ink); } .day .hit .track b.wide em { color: var(--page); } .day .track b.late em { left: auto; right: calc(100% + .4rem); } .day + .note, .day ~ .note { margin-top: .8rem; }
+@media (max-width: 640px) { .day > div { grid-template-columns: minmax(0, 1fr); gap: .1rem; } .day .hours > span { display: none; } .day .hours small.between { display: none; } }
+/* a form inside a table stands as it does elsewhere */
+.plans .bare label.check input[type=checkbox] { margin-right: 0; } .plans .bare label.check input[type=checkbox]::after { content: none; } @media (min-width: 761px) { .plans .bare .stack > label.check { margin-left: calc(var(--label) + 1.6rem); } }
+.card .chapters details, .card .in details { margin-left: 0; }
+
+/* config */
+.evens { display: flex; gap: .8rem 1.6rem; justify-content: space-between; align-items: center; flex-wrap: wrap; } .evens > :first-child { flex: 1 1 22rem; } .evens h3, .evens p { margin: 0; } .evens h3 + p { margin-top: .25rem; }
+.card hr { border: 0; border-top: 1px solid var(--line); margin: .3rem 0; width: 100%; }
+details.danger { border: 1px solid var(--bad); border-radius: var(--round); padding: .8rem 1rem; } details.danger > summary { font-weight: 600; } details.danger[open] > summary { margin-bottom: .9rem; }
+ul.ends { list-style: none; margin: 0; padding: 0; } ul.ends li { display: flex; flex-wrap: wrap; gap: .6rem 1.6rem; justify-content: space-between; align-items: center; padding: .9rem 0; border-top: 1px solid var(--line); } ul.ends li > div { flex: 1 1 24rem; } ul.ends h3, ul.ends p { margin: 0; } ul.ends p { margin-top: .2rem; color: var(--soft); }
+.fate { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; } .fate section { border: 1px solid var(--line); border-top: 3px solid var(--good); border-radius: var(--round); padding: .9rem 1rem; } .fate .goes { border-top-color: var(--bad); } .fate h3 { margin: 0 0 .5rem; display: flex; gap: .4rem; align-items: center; } .fate ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .3rem; }
+.fate .goes .icon { color: var(--bad); } .fate .stays .icon { color: var(--good); } table.vaults input[type=password] { width: 100%; min-width: 10rem; }
+.trying.ends-now { background: var(--bad); color: var(--page); }
+.ending .stack > label.check { margin-left: 0 !important; } table.vaults label.check input[type=checkbox] { margin-right: 0; } table.vaults label.check input[type=checkbox]::after { content: none; }
+
+/* setup assistant */
+.guide { display: grid; gap: 1rem; } ol.legs { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; list-style: none; padding: 0; margin: 0; } ol.legs a { display: flex; align-items: center; gap: .5rem; color: var(--soft); text-decoration: none; padding: .3rem 0; border-bottom: 2px solid transparent; } ol.legs a:hover { color: var(--ink); } ol.legs a[aria-current] { color: var(--ink); font-weight: 600; border-color: var(--accent); }
+ol.legs .nr { width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; font-size: .8rem; } ol.legs .done .nr { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); } ol.legs .left .nr { border-style: dashed; }
+footer.on { display: flex; gap: .7rem; align-items: center; margin-top: .8rem; padding-top: 1rem; border-top: 1px solid var(--line); } footer.on > span { flex: 1; }
+.cards.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; } button.pick { white-space: normal; display: grid; line-height: 1.45; font-size: 1rem; font-weight: 400; gap: .5rem; justify-items: start; align-content: start; text-align: left; padding: 1.1rem; border: 1px solid var(--line); border-radius: var(--round); background: var(--card); color: var(--ink); font: inherit; letter-spacing: 0; text-transform: none; cursor: pointer; } button.pick:hover, button.pick:focus-visible { border-color: var(--accent); background: var(--accent-wash); } button.pick .icon { color: var(--accent); } button.pick strong { font-size: 1.05rem; } button.pick span { color: var(--soft); }
+.plan { border: 1px solid var(--accent); border-radius: var(--round); padding: .9rem 1rem; } .plan h3 { margin: 0 0 .4rem; } .plan p { margin: .7rem 0 0; } .plan small { display: block; color: var(--soft); }
+.note.finish { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1rem; } .note.finish .meter { flex: 1 1 8rem; max-width: 22rem; } .note.finish .icon { color: var(--accent); }

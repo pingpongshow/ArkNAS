@@ -1,0 +1,6 @@
+#!/bin/sh
+# The very last thing: every disk is closed. Tells the UPS to switch itself off in a moment,
+# and on again when the power is back, so that the server starts by itself then.
+[ "$1" = poweroff ] && [ -e /run/arknas/ups/cut ] || exit 0
+export NUT_CONFPATH=/run/arknas/ups NUT_STATEPATH=/run NUT_ALTPIDPATH=/run
+timeout 20 /usr/lib/nut/"$(cat /run/arknas/ups/driver)" -a ups -k -u root

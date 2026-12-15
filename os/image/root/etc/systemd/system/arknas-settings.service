@@ -1,0 +1,11 @@
+[Unit]
+Description=ArkNAS: keep settings saved on the stick
+After=arknas-apply.service
+# If the saved settings could not be read, don't write over them.
+ConditionPathExists=!/run/arknas/settings-failed
+[Service]
+ExecStart=/usr/bin/arknas-system settings watch
+Restart=always
+RestartSec=2
+[Install]
+WantedBy=multi-user.target

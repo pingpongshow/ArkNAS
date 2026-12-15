@@ -1,0 +1,16 @@
+[Unit]
+Description=ArkNAS: fans
+After=arknas-storage.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+# If it hangs or crashes, the fans are given back to the motherboard, or run at full speed.
+WatchdogSec=40
+ExecStart=/usr/bin/arknas-manager fans
+ExecStopPost=/usr/bin/arknas-manager fans-free
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX

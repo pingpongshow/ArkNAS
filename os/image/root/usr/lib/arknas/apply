@@ -1,0 +1,26 @@
+#!/bin/bash
+# Puts the saved settings into effect early in startup.
+set -u; umask 077
+C=/etc/arknas
+[ -e /run/arknas/settings-failed ] && echo "Starting without saved settings because they could not be read."
+mkdir -p $C/ssh; chmod 755 $C
+[ -s $C/machine-id ] || systemd-id128 new > $C/machine-id
+cmp -s $C/machine-id /etc/machine-id || { cat $C/machine-id > /etc/machine-id; chmod 444 /etc/machine-id; }
+# ZFS and network drives tell computers apart by these numbers, so each server makes its own.
+[ -s $C/hostid ] || head -c 4 /dev/urandom > $C/hostid
+install -m644 $C/hostid /etc/hostid
+[ -s $C/nvme-hostid ] || cat /proc/sys/kernel/random/uuid > $C/nvme-hostid
+U=$(cat $C/nvme-hostid)
+if [ -d /etc/nvme ]; then echo "$U" > /etc/nvme/hostid; echo "nqn.2014-08.org.nvmexpress:uuid:$U" > /etc/nvme/hostnqn; chmod 644 /etc/nvme/host*; fi
+[ -s $C/hostname ] || echo arknas > $C/hostname
+hostname "$(head -c 63 $C/hostname | tr -cd 'A-Za-z0-9-')"; cp $C/hostname /etc/hostname; chmod 644 /etc/hostname
+Z=$(sed -n 's/^time_zone = "\([A-Za-z0-9_+/-]*\)"$/\1/p' $C/manage.toml 2>/dev/null); [ -f "/usr/share/zoneinfo/${Z:-none}" ] && ln -sf "/usr/share/zoneinfo/$Z" /etc/localtime
+K=$(sed -n 's/^keyboard = "\([a-z-]*\)"$/\1/p' $C/manage.toml 2>/dev/null); [ -f "/usr/share/arknas/keyboards/${K:-none}" ] && loadkeys -q -C /dev/tty1 "/usr/share/arknas/keyboards/$K"
+D=$(sed -n 's/^screen_minutes = \([0-9]*\)$/\1/p' $C/manage.toml 2>/dev/null); [ -n "$D" ] && printf '\033[9;%s]' "$D" > /dev/tty1
+grep -qx 'keep_commands = true' $C/manage.toml 2>/dev/null && { : > /run/arknas/keep-commands; chmod 644 /run/arknas/keep-commands; }
+[ -s $C/network.toml ] && { (umask 022; arknas-manager network-files) || echo "The saved network can't be used, so every card asks the router for an address."; }
+[ -s $C/ssh/ssh_host_ed25519_key ] || ssh-keygen -q -t ed25519 -N '' -C arknas -f $C/ssh/ssh_host_ed25519_key
+# SSH is off unless the owner switched it on, or put a key on the stick. If its settings can't
+# be used, keys alone still let somebody in who wants to repair the server.
+arknas-manager ssh || { echo "The settings of SSH can't be used."; if [ -s $C/ssh/authorized_keys ] && [ ! -s $C/ssh.toml ]; then systemctl --no-block start ssh.service; fi; }
+exit 0

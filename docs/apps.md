@@ -1,0 +1,154 @@
+# Apps and templates
+
+Programs run in containers. Each has its own surroundings, sees only the folders that you give it, and can be removed without leaving anything in the system.
+
+## Install one from the list
+
+1. Open Apps and choose a program.
+2. Fill in what it asks, usually a folder for your files. The rest has good values.
+3. Read what it may do, and install it. The page shows how far it is.
+
+If one of its ports is already used, by another container or by the server, the page says by whom and proposes a free one. It isn't installed until each port is free: click "Use port …", or change it under All settings. This also holds for containers and Compose groups made by hand. Programs come with their standard ports, such as 32400 for Plex. Only the server's own ports are never used: its pages (80 and 443, and the ports set for them), SSH (22), the shares (111, 137–139, 445, 2049, 20048–20050), being found in the network (3702, 5353, 5355, 5357), the home page (8800), the battery backup (3493), logs of other devices (514), the VPN (51820 UDP), Tailscale (41641 UDP) and the screens of virtual machines (5900–5999). They are kept for the server also while the service is off. Name servers such as Pi-hole and AdGuard Home need port 53 to be reached by your devices, so only one of them can have it.
+
+The programs' own files go to the share `appdata`, each into a folder of its own. Keep that share on an SSD.
+
+## Where the list comes from
+
+The programs and plugins come from lists on the internet. A new server has ArkNAS's own list, which is a repository on GitHub: https://github.com/pingpongshow/arknas-apps. The server fetches it a few minutes after it starts, asks it for news once a day, and keeps the last version, so the list stays there while the internet is away.
+
+To add a program of your own to a list, or offer it to everybody, see [Adding a program or a plugin](add-an-app.md).
+
+Open Apps, Sources to see the lists, how fresh they are, and to look for news now. There you can also:
+
+- **Add a list** of other people: a repository on GitHub, or an `https://` address of a `.tar.gz` file, with the folders `apps` and `plugins` in the same form. Each program shows which list it comes from. Only add lists of people you trust.
+- **Switch a list off**, also ArkNAS's own one. What was installed from it stays and keeps running.
+- **Bring a file** for a server without the internet: download the list on another computer (for ArkNAS's own: https://codeload.github.com/pingpongshow/arknas-apps/tar.gz/HEAD) and choose it there.
+
+How a list is written is described in the README of ArkNAS's own list.
+
+## Any other program
+
+Open Docker and choose "Add". There are several ways, and all lead to the same form, where you look at everything before it starts:
+
+| Way | When |
+|---|---|
+| A single container | You know the name of the image. The server asks the image for its ports, folders and values |
+| From a template | Somebody gave you a file or an address |
+| From a "docker run" line | The instructions of the program have one |
+| A Compose file | The program needs several containers |
+
+## The settings of a container
+
+Choose a container on the page Docker, then "Edit" in its menu.
+
+| Part | What is in it |
+|---|---|
+| Program | Name, image, icon, description, the address of its page |
+| Network and ports | How it's connected, which port of the server leads to which one in the container, a fixed address, Tailscale |
+| Paths | Which folders it sees. "Read only" if it needn't change them |
+| Variables | Values that the program reads. Secret ones are hidden from people who may only look |
+| Hardware | Graphics cards and other devices, processor cores, the most memory |
+| Start and updates | Whether it starts with the server, in which order, and whether it's updated by itself |
+| More settings | Host name, who it runs as, extra parameters, labels |
+| What will be run | The same as a "docker run" line, as a file for Compose, or as a template |
+
+**Full rights** ("privileged") let a program do everything that the server can. Few need that. The page warns you, as it does if a program gets Docker's socket or a folder of the system.
+
+## The network types
+
+| Type | Meaning |
+|---|---|
+| Bridge | The usual one. Only the ports that you name can be reached |
+| Host | It uses the server's network directly. For programs that look for devices at home |
+| A network of your own | Containers in it find each other by name, and others don't |
+| An address of its own (macvlan, ipvlan) | It looks like a computer of its own in your home |
+| Another container's | All of it goes through that one, such as a VPN |
+| None | It has no network |
+
+You make networks under Docker, Networks.
+
+## Templates
+
+A template describes a container, so that others can use it too. You get one from any container: open it, then "What will be run", then "A template". Passwords, addresses and what belongs only to your server are left out.
+
+It's a text file:
+
+```
+name = "photos"
+image = "ghcr.io/example/photos:latest"
+comment = "Shows the pictures of the family"
+category = "Media"
+web = "http://[IP]:[PORT:8080]/"
+network = "bridge"
+restart = "crash"
+start = true
+
+[pages]
+project = "https://example.org/photos"
+
+[[ports]]
+outside = 8080
+inside = 8080
+protocol = "tcp"
+title = "Its page"
+
+[[folders]]
+outside = "/mnt/user/appdata/photos"
+inside = "/config"
+title = "Its settings"
+
+[[folders]]
+outside = ""
+inside = "/photos"
+title = "Your pictures"
+read_only = true
+required = true
+
+[[variables]]
+name = "MODE"
+value = "fast"
+choices = ["fast", "careful"]
+title = "How it makes previews"
+
+[[variables]]
+name = "PASSWORD"
+value = ""
+secret = true
+required = true
+```
+
+| Entry | Meaning |
+|---|---|
+| `name`, `image` | What it's called here, and what is loaded |
+| `comment`, `category`, `needs` | What it does, where it belongs, and what its author says that it needs |
+| `icon`, `web` | Addresses of its picture and its page. `[IP]` and `[PORT:8080]` are filled in |
+| `pages` | `project`, `support`, `more`, `registry` and `donate` |
+| `network`, `more_networks` | `bridge`, `host`, `none`, or the name of a network. Others it's in as well |
+| `ports` | `outside` is the server's port, `inside` the container's. `protocol` is `tcp` or `udp` |
+| `folders` | `outside` is on the server, `inside` in the container. `read_only`, `follow` and `share` are the kinds of access |
+| `variables` | `name` and `value`, `choices` if only some make sense, `secret` if it's hidden |
+| `devices`, `labels` | As with Docker |
+| `privileged`, `cpus`, `memory_mb`, `processes` | Full rights, which cores, and the most it may use |
+| `options`, `command`, `shell` | More for "docker run", another command, and what its console begins with |
+| `restart` | `crash`, `always` or `never` |
+| `start`, `order`, `wait_seconds`, `stop_seconds` | Whether and when it starts, and how long it may take to end |
+| `updates` | `yes`, `no`, or left out for what Docker's settings say |
+
+A port, folder or variable can also have `title`, `help`, `required`, and `usual` for the value that you propose.
+
+To use one, open Docker, Add, "A single container", and choose the file or its address at "Template". XML templates of the community can be read as well.
+
+## Icons
+
+Programs from the list bring their own. For others, choose "Change the icon …" in the container's menu, and upload one or give its address.
+
+## Updates
+
+The page Docker shows which containers have a newer image. You update one, or all, or let the server do it by itself under Docker, Settings. Programs can change their data with a new version, so have a backup of `appdata`: Docker, Backup.
+
+## If it doesn't start
+
+1. Choose "Log" in its menu. The last lines usually say why.
+2. **A port is in use:** the form says so before it is saved; choose another one at the left. The list "Ports in use" in the form shows what is free.
+3. **It may not write:** compare the user that it runs as with the owner of the folder.
+4. **It began to fail after an update:** write the earlier version behind the image's name, such as `:1.4` instead of `:latest`. Bring back its folder from the backup too if its data has changed.

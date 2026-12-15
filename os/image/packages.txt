@@ -1,0 +1,16 @@
+# Base
+systemd systemd-sysv systemd-resolved systemd-timesyncd udev dbus kmod libpam-systemd procps iproute2 iputils-ping
+ca-certificates curl less nano zstd xz-utils bzip2 busybox-static tzdata openssh-server kbd
+# Drives and filesystems
+dosfstools efibootmgr e2fsprogs btrfs-progs xfsprogs gdisk fdisk parted cryptsetup-bin clevis jose smartmontools hdparm nvme-cli sg3-utils lsscsi
+zfsutils-linux zfs-zed
+# Hardware
+nut-server nut-client
+pciutils usbutils ethtool lm-sensors firmware-linux-free firmware-misc-nonfree firmware-realtek firmware-bnx2 firmware-bnx2x
+firmware-intel-graphics firmware-amd-graphics intel-microcode amd64-microcode
+wpasupplicant iw wireless-regdb firmware-iwlwifi firmware-atheros firmware-mediatek firmware-brcm80211 firmware-libertas
+# Sharing, containers, virtual machines
+samba winbind libnss-winbind cifs-utils nfs-kernel-server avahi-daemon avahi-utils wsdd2 nftables wireguard-tools docker.io docker-cli docker-compose qemu-system-x86 qemu-utils ovmf swtpm swtpm-tools virtiofsd
+libvirt-daemon-system libvirt-clients libvirt-daemon-driver-qemu
+# Backups
+rsync rclone

@@ -1,0 +1,19 @@
+/bin/
+/out/
+*.img
+*.dat
+*.iso
+.DS_Store
+# Never commit anything taken from a real server.
+/private/
+# Planning papers, sample pages and screenshots are for building only.
+/PLAN.md
+/planning/
+/reference/
+/screenshots/
+*.pdf
+# Test programs that others have written
+/test/os/debs/
+/test/os/backup.test
+__pycache__/
+*.pyc

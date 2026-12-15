@@ -1,0 +1,3 @@
+# Makes every physical drive read-only the moment it appears, before any other
+# rule or program can touch it. The storage daemon releases drives one by one.
+ACTION=="add", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL!="loop*|ram*|zram*|dm-*|md*|nmd*|zd*|sr*|nbd*", PROGRAM="/usr/bin/arknas-system disks lock %k"

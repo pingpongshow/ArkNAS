@@ -1,0 +1,23 @@
+diff --git a/md_nonraid/6.18/unraid.c b/md_nonraid/6.18/unraid.c
+index 6320d86..6e48eeb 100644
+--- a/md_nonraid/6.18/unraid.c
++++ b/md_nonraid/6.18/unraid.c
+@@ -959,7 +959,17 @@ static void check_parity(struct stripe_head *sh, int fail_idx, int recover)
+                 q_save = sh->srcs[qd_idx];
+                 sh->srcs[pd_idx] = conf->p_scribble;
+                 sh->srcs[qd_idx] = conf->q_scribble;
+-                raid6_gen_syndrome(disks, BUFFER_SIZE, sh->srcs);
++                /* ArkNAS, December 2026: with one data disk, some of the syndrome
++                 * routines read a column that doesn't exist. Both parities equal
++                 * the data then, as in raid6_generate_pq().
++                 */
++                if (disks == 3) {
++                        memcpy(conf->p_scribble, sh->srcs[0], BUFFER_SIZE);
++                        memcpy(conf->q_scribble, sh->srcs[0], BUFFER_SIZE);
++                }
++                else {
++                        raid6_gen_syndrome(disks, BUFFER_SIZE, sh->srcs);
++                }
+                 sh->srcs[pd_idx] = p_save;
+                 sh->srcs[qd_idx] = q_save;
+ 

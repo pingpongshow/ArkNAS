@@ -1,0 +1,24 @@
+[Unit]
+Description=ArkNAS: Docker
+# The management service starts it when its pool is open. When the server is switched off,
+# it ends first, before the disks are unmounted.
+After=network.target containerd.service arknas-storage.service arknas-shares.service
+Requires=containerd.service
+[Service]
+Type=notify
+EnvironmentFile=-/run/arknas/proxy.env
+# During a trial, Docker uses Unraid's images through a layer that keeps every change elsewhere.
+ExecStartPre=/usr/bin/arknas-manager docker-layer on
+ExecStopPost=/usr/bin/arknas-manager docker-layer off
+ExecStart=/usr/sbin/dockerd --config-file /run/arknas/docker/daemon.json
+TimeoutStartSec=3min
+TimeoutStopSec=11min
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=infinity
+LimitNPROC=infinity
+LimitCORE=infinity
+TasksMax=infinity
+Delegate=yes
+KillMode=process
+OOMScoreAdjust=-500
