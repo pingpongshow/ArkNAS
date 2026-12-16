@@ -29,6 +29,7 @@ ArkNAS uses Unraid's disks where they are. Nothing is formatted or copied. Unrai
 | Containers | Made again from your templates. Their folders stay as they are |
 | Virtual machines | Their settings are taken over, their disks stay where they are |
 | Your scripts | Taken over. Commands that only Unraid has are pointed out |
+| UPS (apcupsd) | One at USB or watched by another computer, with its limits for switching off. One at a serial port isn't taken over |
 | Plugins | They don't run here. What the most used ones do is built in, and the page shows each one |
 
 ## What is different

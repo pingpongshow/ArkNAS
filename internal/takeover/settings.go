@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"net"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 	"arrayinspect/internal/network"
 	"arrayinspect/internal/superblock"
 	"arrayinspect/internal/unraidcfg"
+	"arrayinspect/internal/ups"
 )
 
 // Found is what a copy of Unraid's settings says about the server itself.
@@ -508,13 +510,96 @@ func (f *Found) ScriptList() []Script {
 	return out
 }
 
-// serialUPS says whether Unraid watched a UPS at a serial port.
-func (f *Found) serialUPS() bool {
+// apcupsd is what Unraid's settings for its UPS say, if it watched one.
+func (f *Found) apcupsd() unraidcfg.KV {
 	u, err := unraidcfg.ReadKV(f.file("plugins", "dynamix.apcupsd", "dynamix.apcupsd.cfg"))
 	if err != nil || u["SERVICE"] != "enable" {
+		return nil
+	}
+	return u
+}
+
+// serialUPS says whether Unraid watched a UPS at a serial port.
+func (f *Found) serialUPS() bool {
+	u := f.apcupsd()
+	if u == nil {
 		return false
 	}
 	return slices.Contains([]string{"smart", "simple", "custom"}, strings.ToLower(u["UPSCABLE"])) || slices.Contains([]string{"apcsmart", "dumb"}, strings.ToLower(u["UPSTYPE"])) || strings.Contains(u["DEVICE"], "tty")
+}
+
+// UPS is Unraid's UPS as this server's settings: one at USB, or one that another computer
+// watches with apcupsd. One at a serial port, or one that Unraid asked another way (SNMP, for
+// example), isn't taken over, and neither is none.
+func (f *Found) UPS() (ups.Settings, bool) {
+	u := f.apcupsd()
+	if u == nil || f.serialUPS() {
+		return ups.Settings{}, false
+	}
+	number := func(k string, most int) int {
+		n, _ := strconv.Atoi(strings.TrimSpace(u[k]))
+		return min(max(n, 0), most)
+	}
+	s := ups.Usual()
+	s.Charge, s.Minutes = number("BATTERYLEVEL", 95), number("MINUTES", 600)
+	s.After = (number("TIMEOUT", 1440*60) + 59) / 60 // Unraid counts seconds
+	cable, kind := strings.ToLower(u["UPSCABLE"]), strings.ToLower(u["UPSTYPE"])
+	switch {
+	case kind == "usb" || kind == "modbus" && cable == "usb":
+		s.Mode, s.Cut = "usb", strings.EqualFold(u["KILLUPS"], "yes") // not shared, until the owner says so
+	case kind == "net":
+		host, port := strings.TrimSpace(u["DEVICE"]), ups.PortAPC
+		if h, p, err := net.SplitHostPort(host); err == nil {
+			n, err := strconv.Atoi(p)
+			if err != nil {
+				return ups.Settings{}, false
+			}
+			host, port = h, n
+		}
+		if host == "" {
+			return ups.Settings{}, false
+		}
+		s.Mode, s.Host, s.Port = "apcupsd", host, port
+	default:
+		return ups.Settings{}, false
+	}
+	if s.Valid() != nil {
+		return ups.Settings{}, false
+	}
+	return s, true
+}
+
+// UPSText says in a few words what is set for a UPS.
+func UPSText(s ups.Settings) string {
+	var where string
+	switch s.Mode {
+	case "usb":
+		where = "by USB"
+	case "apcupsd":
+		where = fmt.Sprintf("at %s:%d (apcupsd)", s.Host, s.Port)
+	case "network":
+		where = fmt.Sprintf("at %s:%d (NUT)", s.Host, s.Port)
+	default:
+		return "none"
+	}
+	var off []string
+	if s.Charge > 0 {
+		off = append(off, fmt.Sprintf("%d%% charge", s.Charge))
+	}
+	if s.Minutes > 0 {
+		off = append(off, fmt.Sprintf("%d minutes left", s.Minutes))
+	}
+	if s.After > 0 {
+		off = append(off, fmt.Sprintf("%d minutes on battery", s.After))
+	}
+	t := where + ", off at " + strings.Join(off, " or ")
+	if s.Cut {
+		t += ", then the UPS switches off"
+	}
+	if s.Share {
+		t += ", shared with other computers"
+	}
+	return t
 }
 
 // Others says what else was set up there and isn't taken over.

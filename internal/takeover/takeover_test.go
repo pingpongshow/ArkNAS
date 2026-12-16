@@ -207,3 +207,43 @@ func TestSerialUPS(t *testing.T) {
 		}
 	}
 }
+
+func TestUPS(t *testing.T) {
+	for cfg, want := range map[string]string{
+		// at USB, and the UPS switches off at the end. It's never shared, whatever else is written there.
+		"SERVICE=\"enable\"\nUPSCABLE=\"usb\"\nUPSTYPE=\"usb\"\nDEVICE=\"\"\nBATTERYLEVEL=\"20\"\nMINUTES=\"8\"\nTIMEOUT=\"90\"\nKILLUPS=\"yes\"\nNETSERVER=\"on\"\nNISIP=\"0.0.0.0\"\n": "by USB, off at 20% charge or 8 minutes left or 2 minutes on battery, then the UPS switches off",
+		"SERVICE=\"enable\"\nUPSCABLE=\"usb\"\nUPSTYPE=\"usb\"\nBATTERYLEVEL=\"100\"\nMINUTES=\"0\"\nTIMEOUT=\"0\"\nKILLUPS=\"no\"\n":                                                    "by USB, off at 95% charge",
+		// watched by another computer
+		"SERVICE=\"enable\"\nUPSCABLE=\"ether\"\nUPSTYPE=\"net\"\nDEVICE=\"192.0.2.7:3552\"\nBATTERYLEVEL=\"10\"\nMINUTES=\"10\"\nTIMEOUT=\"0\"\n": "at 192.0.2.7:3552 (apcupsd), off at 10% charge or 10 minutes left",
+		"SERVICE=\"enable\"\nUPSCABLE=\"ether\"\nUPSTYPE=\"net\"\nDEVICE=\"nas.example\"\nBATTERYLEVEL=\"10\"\n":                                   "at nas.example:3551 (apcupsd), off at 10% charge",
+		// what isn't taken over
+		"SERVICE=\"enable\"\nUPSCABLE=\"smart\"\nUPSTYPE=\"apcsmart\"\nDEVICE=\"/dev/ttyS0\"\nBATTERYLEVEL=\"10\"\n":    "",
+		"SERVICE=\"enable\"\nUPSCABLE=\"usb\"\nUPSTYPE=\"usb\"\nDEVICE=\"/dev/ttyUSB0\"\nBATTERYLEVEL=\"10\"\n":         "",
+		"SERVICE=\"enable\"\nUPSCABLE=\"ether\"\nUPSTYPE=\"snmp\"\nDEVICE=\"192.0.2.8:161:APC\"\nBATTERYLEVEL=\"10\"\n": "",
+		"SERVICE=\"enable\"\nUPSCABLE=\"ether\"\nUPSTYPE=\"net\"\nDEVICE=\"\"\nBATTERYLEVEL=\"10\"\n":                   "",
+		"SERVICE=\"enable\"\nUPSCABLE=\"usb\"\nUPSTYPE=\"usb\"\nBATTERYLEVEL=\"0\"\nMINUTES=\"0\"\nTIMEOUT=\"0\"\n":     "",
+		// Unraid's UPS is off
+		"SERVICE=\"disable\"\nUPSCABLE=\"usb\"\nUPSTYPE=\"usb\"\nBATTERYLEVEL=\"10\"\n": "",
+	} {
+		d := t.TempDir()
+		lay(t, d, map[string]string{"config/super.dat": "x", "config/plugins/dynamix.apcupsd/dynamix.apcupsd.cfg": cfg})
+		f, err := Load(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, ok := f.UPS()
+		if got := map[bool]string{true: UPSText(s)}[ok]; got != want {
+			t.Errorf("%q:\n got %q\nwant %q", cfg, got, want)
+		}
+		if serial := strings.Contains(strings.Join(f.Others(), "\n"), "serial"); serial != strings.Contains(cfg, "tty") {
+			t.Errorf("%q: serial %v", cfg, serial)
+		}
+	}
+	d := t.TempDir() // without the plugin's settings
+	lay(t, d, map[string]string{"config/super.dat": "x"})
+	if f, err := Load(d); err != nil {
+		t.Fatal(err)
+	} else if _, ok := f.UPS(); ok {
+		t.Error("a UPS without settings")
+	}
+}

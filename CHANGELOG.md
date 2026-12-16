@@ -1,5 +1,14 @@
 # Changes
 
+## 0.3.1
+
+Not for daily use yet. Tested in emulated PCs and on one real computer.
+
+- When coming from Unraid, a UPS at USB or in the network is taken over with its limits for shutting down. Sharing it with other computers starts off.
+- The connection sign at the bottom is a green or red dot.
+- "Stop timeout (seconds)" for Docker, and "App files" on the Apps page as in Docker's settings.
+- Shorter pages: the notes under the CPU pinning table and an NFS line that said nothing are gone.
+
 ## 0.3.0
 
 Not for daily use yet. Tested in emulated PCs and on one real computer.

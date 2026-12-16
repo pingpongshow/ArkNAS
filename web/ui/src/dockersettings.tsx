@@ -37,7 +37,7 @@ export function DockerSettings({ me, pools }: Page) {
   useEffect(() => { if (g.data && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }, [!!g.data]);
   if (!g.data) return <Wrong error={g.error} />;
   const was = g.data, x = { ...was, ...mine }, change = me.can.includes("docker:change"), put = (y: Partial<T.DockerDaemon>) => { set({ ...mine, ...y }); mark(false); }, open = (pools ?? []).filter(p => p.state === "open" && p.known).map(p => p.name), pool = pools?.find(p => p.name === was.pool);
-  const names: Record<string, string> = { enabled: "Start Docker at startup", pool: "Docker's files", log_mb: "Individual container log size limit (MB)", stop_seconds: "Seconds to end by themselves", check_updates: "Look for updates every day", updates: "Update containers without asking", networks: "Networks", processes: "Container processes limit", reach: "The server and containers with an address of their own may reach each other", appdata: "App files", versions: "Earlier versions to keep", build: "Files may make programs from a Dockerfile" };
+  const names: Record<string, string> = { enabled: "Start Docker at startup", pool: "Docker's files", log_mb: "Individual container log size limit (MB)", stop_seconds: "Stop timeout (seconds)", check_updates: "Look for updates every day", updates: "Update containers without asking", networks: "Networks", processes: "Container processes limit", reach: "The server and containers with an address of their own may reach each other", appdata: "App files", versions: "Earlier versions to keep", build: "Files may make programs from a Dockerfile" };
   const changes = (Object.keys(mine) as (keyof T.DockerDaemon)[]).filter(k => JSON.stringify(mine[k]) !== JSON.stringify(was[k])).map(k => names[k] ?? k);
   const again = was.enabled && on && (!x.enabled || x.pool !== was.pool || x.log_mb !== was.log_mb || x.stop_seconds !== was.stop_seconds), runs = v.data?.apps.filter(a => a.state === "running").length ?? 0;
   const save = () => d.go(async () => { g.set(await call<T.DockerDaemon>("PUT", "/docker/settings", x)); set({}); mark(true); ask(false); v.again(); lans.again(); about.again(); });
@@ -52,7 +52,7 @@ export function DockerSettings({ me, pools }: Page) {
     <Card title="General" icon="gear"><div class="stack">
       <Check on={x.enabled} set={enabled => put({ enabled, pool: x.pool || open[0] || "" })}>Start Docker at startup</Check>
       <Field label="Individual container log size limit (MB)">{few("log_mb", 1)}</Field>
-      <Field label="Seconds to end by themselves">{few("stop_seconds", 1, 600)}</Field></div></Card>
+      <Field label="Stop timeout (seconds)">{few("stop_seconds", 1, 600)}</Field></div></Card>
     <Card title="Where files are kept" icon="folder"><div class="stack">
       <Field label="Docker's files" help={open.length || x.pool ? "An SSD is best." : "Make or open a pool first. An SSD is best."}><Select value={x.pool} set={pool => put({ pool })} of={(x.pool ? open : ["", ...open]).map((p): [string, string] => [p, p || "no pool"])} /></Field>
       {was.enabled && was.pool && x.pool !== was.pool && <Note kind="warn">All containers are made anew on the pool {x.pool}, and their images are loaded again. Their folders stay where they are. What a container stored anywhere else is left behind on {was.pool}.</Note>}

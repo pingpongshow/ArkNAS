@@ -164,7 +164,7 @@ function Wire() {
   const [, again] = useState(0), shown = useRef(0);
   useEffect(() => { const f = (e?: Event) => { if (e?.type === "visibilitychange" && !document.hidden) shown.current = Date.now(); again(n => n + 1); }, t = setInterval(() => f(), 5000); addEventListener("heard", f); document.addEventListener("visibilitychange", f); return () => { clearInterval(t); removeEventListener("heard", f); document.removeEventListener("visibilitychange", f); }; }, []);
   const on = heard.ok && (document.hidden || Date.now() - Math.max(heard.at, shown.current) < 20000), says = on ? "Connected to the server" : `The server last answered at ${hour(new Date(heard.at))}`;
-  return <span class={"wire " + (on ? "" : "bad")} role="status" title={says}><Icon name={on ? "signal" : "cut"} size={17} thick={2} />{on ? <span class="unseen">{says}</span> : <span>{says}</span>}</span>;
+  return <span class={"wire " + (on ? "" : "bad")} role="status" title={says}><span class={"dot " + (on ? "good" : "bad")} aria-hidden="true" />{on ? <span class="unseen">{says}</span> : <span>{says}</span>}</span>;
 }
 
 /** Whether this is a phone, or a window as narrow as one. */

@@ -529,6 +529,9 @@ func (s *Server) ownSettings(f *takeover.Found) []OwnSetting {
 	}
 	p, note := f.Parity()
 	add("parity", "Parity check", plan(p), plan(x.Parity), note)
+	if u, ok := f.UPS(); ok && s.UPS != nil {
+		add("ups", "Battery backup (UPS)", takeover.UPSText(u), takeover.UPSText(s.UPS.View().Settings), "")
+	}
 	if c, note, ok := f.Mover(x.Mover); ok {
 		add("mover", "Moving files from pools", when(c), when(x.Mover), note)
 	} else if note != "" {
@@ -756,6 +759,11 @@ func (s *Server) takeSettings(f *takeover.Found, keys []string) error {
 			x.Mover = c
 		}
 		if err := s.api.Do("PUT", "/array/settings", x, nil); err != nil {
+			return err
+		}
+	}
+	if u, ok := f.UPS(); ok && has("ups") && s.UPS != nil {
+		if err := s.UPS.Set(u); err != nil {
 			return err
 		}
 	}

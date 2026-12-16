@@ -75,7 +75,6 @@ storage-warm de4618622537 2026-12-15
 storage-leave 5fdb6bd2ddd9 2026-12-15
 power-plug eac86454ab49 2026-12-15
 storage-endure 1ce94d0a4b88 2026-12-15
-storage-takeover 2267900f9ccb 2026-12-15
 storage-boot 8a093be8a840 2026-12-15
 storage-config 7c3de04a7ae9 2026-12-15
 storage-guard 9c311d2df1a2 2026-12-15
@@ -88,7 +87,6 @@ storage-badstart 1474bb304d12 2026-12-15
 storage-chips cc1136021545 2026-12-15
 storage-faces 3a35e0e86923 2026-12-15
 storage-header 8835c17e8e6b 2026-12-15
-storage-pages 6de433e9a613 2026-12-15
 storage-stranger 43256622a365 2026-12-15
 storage-ups fb10631ed65b 2026-12-15
 storage-reach ea31a180a5d3 2026-12-15
@@ -97,3 +95,5 @@ storage-maker c380dd5b6768 2026-12-15
 update-bios f7e1c9a5de4d 2026-12-15
 update-services 950af792ac0b 2026-12-15
 update-uefi f7e1c9a5de4d 2026-12-15
+storage-takeover ea145eb47366 2026-12-15
+storage-pages bf1f9740c7cb 2026-12-15

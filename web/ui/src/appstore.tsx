@@ -144,8 +144,8 @@ function Sources({ view, me }: { view: ReturnType<typeof useGet<T.AppstoreView>>
       <Link class="choice" to="/docker/group/new"><Icon name="lines" size={24} /><span><strong>Compose files</strong><small>From a program's instructions, a folder of the server, or an address.</small></span></Link>
       <Link class="choice later" to="/apps/community"><Icon name="clock" size={24} /><span><strong>Community Applications <Tag>later</Tag></strong><small>Thousands of programs that people of the community have described.</small></span></Link></div>
     {view.data && !view.data.share && <Place path={was!} change={change && me.can.includes("shares:change")} again={view.again} />}
-    {was && <form onSubmit={e => { e.preventDefault(); }}><Card title="Where programs keep their files" icon="folder"><fieldset disabled={!change} class="plain"><div class="stack"><Folder label="The programs' own files" help="Default folder for app settings and databases. Installed apps stay where they are." value={x} set={v => { set(v); mark(false); }} of="docker" required /></div></fieldset></Card>
-      {change && <SaveBar changes={x !== was ? ["place for programs"] : []} busy={d.busy} error={d.error} saved={saved} undo={() => set(undefined)} save={() => d.go(async () => { await call("PUT", "/docker/settings", { appdata: x }); set(undefined); mark(true); view.again(); })} />}</form>}</>;
+    {was && <form onSubmit={e => { e.preventDefault(); }}><Card title="Where programs keep their files" icon="folder"><fieldset disabled={!change} class="plain"><div class="stack"><Folder label="App files" help="Default folder for app files." value={x} set={v => { set(v); mark(false); }} of="docker" required /></div></fieldset></Card>
+      {change && <SaveBar changes={x !== was ? ["App files"] : []} busy={d.busy} error={d.error} saved={saved} undo={() => set(undefined)} save={() => d.go(async () => { await call("PUT", "/docker/settings", { appdata: x }); set(undefined); mark(true); view.again(); })} />}</form>}</>;
 }
 
 /** A short name for a list, from its title. */
