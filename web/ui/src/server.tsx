@@ -17,8 +17,8 @@ export function Server({ me, reload }: Page) {
     mark(true); reload();
   });
   return <><Card title="Name" icon="server"><div class="stack">
-    <Field label="Name in the network" help="Letters, digits and -. Computers that are connected to shares may have to connect again."><Text value={name ?? was.name} set={v => { rename(v); mark(false); }} disabled={!may} /></Field>
-    <Field label="Description" help="Shown on the dashboard. For example “In the cellar”."><Text value={says ?? g.data.description} set={v => { tell(v); mark(false); }} maxLength={80} disabled={!tells} /></Field></div></Card>
+    <Field label="Server's Network Name" help="Valid characters are letters, digits and -, no spaces"><Text value={name ?? was.name} set={v => { rename(v); mark(false); }} disabled={!may} /></Field>
+    <Field label="Description" help="Shown on the dashboard."><Text value={says ?? g.data.description} set={v => { tell(v); mark(false); }} maxLength={80} disabled={!tells} /></Field></div></Card>
     <Card title="This computer" icon="board" right={<Link to="/tools/hardware">Hardware</Link>}><dl class="facts">{board && <><dt>Board</dt><dd>{board}</dd></>}<dt>Processor</dt><dd>{was.cpu.model}</dd><dt>Memory</dt><dd>{bytes(was.memory.total)}</dd><dt>Addresses</dt><dd class="mono small">{was.networks.flatMap(n => n.addresses).join(", ") || "–"}</dd><dt>Version</dt><dd>ArkNAS {me.version} · <Link to="/tools/update">Update OS</Link></dd></dl></Card>
     {(may || tells) && <SaveBar changes={[other && "Name", says2 && "Description"].filter(Boolean) as string[]} busy={d.busy} error={d.error} saved={saved} save={save} undo={() => { rename(undefined); tell(undefined); d.clear(); }} />}</>;
 }

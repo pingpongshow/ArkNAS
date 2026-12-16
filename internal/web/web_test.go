@@ -143,9 +143,8 @@ func (noUPS) Drivers() []string { return nil }
 func (noUPS) AskAPC(string, int) (map[string]string, error) {
 	return nil, errors.New("not here")
 }
-func (noUPS) Lines() []ups.Line { return nil }
-func (noUPS) CanTest() bool     { return false }
-func (noUPS) Test() error       { return errors.New("not here") }
+func (noUPS) CanTest() bool { return false }
+func (noUPS) Test() error   { return errors.New("not here") }
 
 type noScripts struct{}
 

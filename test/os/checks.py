@@ -29,7 +29,8 @@ def part(name):
     v = VM(stick, name="checks", mem=5120, extra=disks)
     if not check(v.up(900, alone=True), name + ": starts"):
         print(v.console()[-3000:]); v.kill(); finish()
-    sh(f"tar -C {A} -cf {W}/config.tar config")
+    # The system itself mustn't start the array and go on with the check before the test looks.
+    sh(f"rm -rf {W}/cfg; mkdir {W}/cfg; cp -r {A}/config {W}/cfg/; sed -i 's/^startArray=.*/startArray=\"no\"/' {W}/cfg/config/disk.cfg; tar -C {W}/cfg -cf {W}/config.tar config")
     for a, b in ((W + "/config.tar", "/run/config.tar"), (OUT + "/array.test", "/run/array.test"), (OUT + "/arknas-system", "/run/arknas-system")):
         v.put(a, b)
     r = v.ssh("systemctl is-system-running --wait >/dev/null; chmod +x /run/array.test /run/arknas-system; tar -C /run -xf /run/config.tar; mkdir -p /run/w; cd /run/w && "

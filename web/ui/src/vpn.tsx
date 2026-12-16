@@ -35,7 +35,7 @@ export function VpnSettings({ me, path }: Page) {
   const v = g.data, change = me.role === "admin" && me.can.includes("network:change"), p = { v: v!, change, again: g.again, set: g.set };
   if (!v) return <Wrong error={g.error} />;
   return <>
-    <Tabs label="Parts of the VPN" under={under} of={[["", "My devices"], ["home", "Another home"], ["provider", "Through a provider"]]} at={tab} set={go} />
+    <Tabs label="Parts of the VPN" under={under} of={[["", "My devices"], ["home", "Another Server"], ["provider", "Through a provider"]]} at={tab} set={go} />
     {v.why && <Note kind="bad">{sentence(v.why)}</Note>}
     {v.trying_until && tab !== "provider" && <Note kind="warn">The server's new way to the internet waits for your answer. <button type="button" onClick={() => go("provider")}>See it</button></Note>}
     {tab === "" ? <Mine {...p} /> : tab === "home" ? <Homes {...p} to={go} /> : <Providers {...p} me={me} />}
@@ -44,17 +44,16 @@ export function VpnSettings({ me, path }: Page) {
 interface Part { v: T.VPNSeen; change: boolean; again: () => void; set: (v: T.VPNSeen) => void }
 
 const settings = (v: T.VPNSeen): T.VpnSettings => ({ on: v.on, address: v.address, six: !!v.six, port: v.port, mtu: v.mtu, reach: v.reach ?? "", dns: v.dns ?? "" });
-const changesOf = (a: T.VpnSettings, b: T.VpnSettings) => [a.on !== b.on && (b.on ? "VPN on" : "VPN off"), a.reach !== b.reach && "Address of your home", a.port !== b.port && "Port", a.address !== b.address && "Network", !!a.six !== !!b.six && "IPv6", (a.mtu || 0) !== (b.mtu || 0) && "Largest packet", a.dns !== b.dns && "Name server"].filter(x => !!x) as string[];
+const changesOf = (a: T.VpnSettings, b: T.VpnSettings) => [a.on !== b.on && "Allow VPN access to this server", a.reach !== b.reach && "Address of your home, seen from outside", a.port !== b.port && "Port", a.address !== b.address && "Network of the VPN", !!a.six !== !!b.six && "Also IPv6 inside the VPN", (a.mtu || 0) !== (b.mtu || 0) && "Largest packet (MTU)", a.dns !== b.dns && "Name server for devices"].filter(x => !!x) as string[];
 
 function Mine({ v, change, again, set }: Part) {
   const [mine, put_] = useState<T.VpnSettings>(), [saved, mark] = useState(false), d = useDo(), [dialog, open] = useState<{ what: "new" | "change" | "again" | "remove"; device?: T.VpnSeen }>();
   const was = settings(v), x = mine ?? was, put = (y: Partial<T.VpnSettings>) => { put_({ ...x, ...y }); mark(false); }, list = v.devices.filter(q => !q.home), ready = v.on && !!v.reach, close = () => open(undefined), done = () => { close(); again(); };
   return <>
-    <p class="soft">Your phone and computers reach this server from anywhere, as if they were at home. Nobody else can. It uses WireGuard.</p>
     <form onSubmit={e => e.preventDefault()}><fieldset disabled={!change}><Card title="Access from outside" icon="tunnel" right={<Tag kind={!v.on ? "" : v.why ? "bad" : "good"}>{!v.on ? "off" : v.why ? "doesn't work" : "on"}</Tag>}>
-      <Check on={x.on} set={on => put({ on })} help="It also starts with the server then.">Let devices in</Check>
+      <Check on={x.on} set={on => put({ on })}>Allow VPN access to this server</Check>
       <Field label="Address of your home, seen from outside" help="A name or IP address. Use dynamic DNS if your IP changes."><Text value={x.reach ?? ""} set={r => put({ reach: r.trim() })} placeholder="home.example.org" /></Field>
-      <Field label="Port" help={<>In your router, pass on (forward) UDP port {x.port} to this server. Without that, nothing gets through.</>}><input type="number" class="short" min={1} max={65535} value={x.port} onInput={e => put({ port: Math.round(+e.currentTarget.value) || 0 })} /></Field></Card>
+      <Field label="Port" help={<>In your router, pass on (forward) UDP port {x.port} to this server.</>}><input type="number" class="short" min={1} max={65535} value={x.port} onInput={e => put({ port: Math.round(+e.currentTarget.value) || 0 })} /></Field></Card>
       <Fold title="For experts" icon="tune" right={<span class="small soft mono">{v.address}</span>}>
         <Field label="Network of the VPN" help={v.devices.length ? "It can't be changed while there are devices, because they know it." : "It must not be one that you use at home, or where you are."}><Text value={x.address} set={address => put({ address })} disabled={v.devices.length > 0} /></Field>
         <Check on={!!x.six} set={six => put({ six })} help={<>{v.six ? <>The server is <span class="mono">{v.six.replace(/\/.*/, "")}</span> there. </> : "The server chooses a private network. "}Devices that are there already only get an IPv6 address when you set them up anew.</>}>Also IPv6 inside the VPN</Check>
@@ -122,8 +121,8 @@ function Homes({ v, change, again, to: part }: Part & { to: (k: string) => void 
   const put = (q: T.VpnSeen, y: Partial<T.VpnSeen>) => call("PUT", at(q.name), { may: q.may, to: q.to, off: q.off, home: true, behind: q.behind, ...y }), alter = (t: T.VpnSeenTunnel, y: Partial<T.TunnelSet>) => call("PUT", `/vpn/tunnels/${t.id}`, y);
   const dev = dialog && "device" in dialog ? dialog.device : undefined, tun = dialog && "tunnel" in dialog ? dialog.tunnel : undefined;
   return <>
-    <p class="soft">A permanent tunnel to another server. One side creates it and gives the other a file.</p>
-    <Card title="Other homes" icon="house" flat right={change && <span class="row"><button type="button" class="main" onClick={() => open({ what: "make" })} disabled={!ready}>Make one here …</button><button type="button" onClick={() => open({ what: "bring" })}>From the other side's file …</button></span>}>
+    <p class="soft">A tunnel to another server.</p>
+    <Card title="Other servers" icon="house" flat right={change && <span class="row"><button type="button" class="main" onClick={() => open({ what: "make" })} disabled={!ready}>Make one here …</button><button type="button" onClick={() => open({ what: "bring" })}>From the other side's file …</button></span>}>
       {!here.length && !there.length ? <div class="in soft"><p>There are none yet.</p>{!ready && <p>To make one here, first say under <button type="button" onClick={() => part("")}>My devices</button> how your home is reached from outside, and let devices in. If your home can't be reached, let the other side make it, and bring in its file.</p>}</div>
         : <div class="over"><table><thead><tr><th>Name</th><th>There</th><th>May reach here</th><th>Last heard</th><th class="n">Received</th><th class="n">Sent</th><th /></tr></thead><tbody>
           {here.map(q => <tr key={"d" + q.name}><td><strong>{q.name}</strong> {q.off ? <Tag kind="warn">off</Tag> : fresh(q.last) && <Tag kind="good">connected</Tag>}<div class="small soft">{q.endpoint ? "both call each other" : "it calls this server"}</div></td><td><Nets server={q.ip} of={q.behind} /></td><td>{words(q.may, q.to)}</td><Heard x={q} />
@@ -131,13 +130,12 @@ function Homes({ v, change, again, to: part }: Part & { to: (k: string) => void 
           {there.map(t => <tr key={"t" + t.id}><td><strong>{t.name}</strong> {!t.on ? <Tag kind="warn">off</Tag> : t.why ? <Tag kind="bad">doesn't work</Tag> : fresh(t.last) && <Tag kind="good">connected</Tag>}<div class="small soft">this server calls <span class="mono">{t.endpoint}</span></div>{t.on && t.why && <div class="small bad">{sentence(t.why)}</div>}</td><td><Nets of={t.allowed} /></td><td>{words(t.may, t.to)}</td><Heard x={t} />
             <td class="act">{change && <Menu dots label={`What to do with ${t.name}`} items={[["What it may reach …", () => open({ what: "limit", tunnel: t })], [t.on ? "Switch it off" : "Switch it on", () => d.go(async () => { await alter(t, { on: !t.on }); again(); })], ["Show its file …", () => open({ what: "file", tunnel: t })], "-", ["Remove …", () => open({ what: "remove", tunnel: t })]]} />}</td></tr>)}</tbody></table></div>}
       {d.error && <div class="in"><Wrong error={d.error} /></div>}</Card>
-    <Card title="How it fits together" icon="book"><ul class="ahead"><li>The two homes need different networks. If both use {v.home[0] ?? "192.168.1.0/24"}, only the two servers reach each other, or one home has to change its router.</li><li>The server sees to it that computers at home find the way back. Computers there see everything as coming from this server.</li><li>So that other computers here reach the other home and not only this server, add a way to its network in your router that leads to this server.</li></ul></Card>
     {(dialog?.what === "make" || dialog?.what === "keys") && <MakeHome v={v} device={dev} close={done} />}
     {dialog?.what === "bring" && <Bring kind="home" close={close} done={done} />}
     {dialog?.what === "limit" && <Limit x={(dev ?? tun)!} of={reachHome} close={close} go={async (may, to) => { await (dev ? put(dev, { may, to }) : alter(tun!, { may, to })); done(); }} />}
     {dialog?.what === "nets" && <Behind x={dev!} close={close} go={async behind => { await put(dev!, { behind }); done(); }} />}
     {dialog?.what === "file" && <ShowFile t={tun!} close={close} />}
-    {dialog?.what === "remove" && <Sure title={`Remove ${(dev ?? tun)!.name}?`} yes="Remove it" danger close={close} go={async () => { await call("DELETE", dev ? at(dev.name) : `/vpn/tunnels/${tun!.id}`); done(); }}>The two homes aren't connected any more. {dev ? "To connect them again, the other side needs a new file." : "You need the other side's file again to bring it back."}</Sure>}
+    {dialog?.what === "remove" && <Sure title={`Remove ${(dev ?? tun)!.name}?`} yes="Remove it" danger close={close} go={async () => { await call("DELETE", dev ? at(dev.name) : `/vpn/tunnels/${tun!.id}`); done(); }}>The two servers aren't connected any more. {dev ? "To connect them again, the other side needs a new file." : "You need the other side's file again to bring it back."}</Sure>}
   </>;
 }
 
@@ -153,13 +151,13 @@ function Behind({ x, close, go }: { x: T.VpnSeen; close: () => void; go: (b: str
 function MakeHome({ v, device, close }: { v: T.VPNSeen; device?: T.VpnSeen; close: () => void }) {
   const [name, call_] = useState(device?.name ?? ""), [may, set] = useState(device?.may ?? "server"), [to, list] = useState((device?.to ?? []).join("\n")), [behind, nets] = useState((device?.behind ?? []).join("\n")), [own, pass] = useState(""), [got, give] = useState<T.DeviceAnswer>(), d = useDo();
   if (got) return <Dialog title={`The file for ${name}`} close={close} submit={close}><div class="stack">
-    <p>On the other server, open this under VPN, “Another home”, “From the other side's file”. Other systems with WireGuard read it too.</p><Save name={name} text={got.text ?? ""} />
-    <p>There, the other side says what this home may reach at theirs.</p><Note kind="warn">This is shown only once. Whoever has it can connect in the other home's place, so give it only to them.</Note><footer><button class="main">Done</button></footer></div></Dialog>;
-  return <Dialog title={device ? `New keys for ${name}` : "Make a tunnel to another home"} close={close} submit={() => d.go(async () => give(await call<T.DeviceAnswer>("PUT", at(name.trim()), { may, to: listed(to), home: true, behind: listed(behind), [device ? "again" : "new"]: true, own_password: own })))}><div class="stack">
+    <p>On the other server, open this under VPN, “Another Server”, “From the other side's file”. Other systems with WireGuard read it too.</p><Save name={name} text={got.text ?? ""} />
+    <p>There, the other side says what this home may reach at theirs.</p><Note kind="warn">This is shown only once. Whoever has it can connect in the other server's place, so give it only to them.</Note><footer><button class="main">Done</button></footer></div></Dialog>;
+  return <Dialog title={device ? `New keys for ${name}` : "Make a tunnel to another server"} close={close} submit={() => d.go(async () => give(await call<T.DeviceAnswer>("PUT", at(name.trim()), { may, to: listed(to), home: true, behind: listed(behind), [device ? "again" : "new"]: true, own_password: own })))}><div class="stack">
     {device ? <p>The old keys stop working at once, and the other side needs the new file.</p> : <Field label="Name" help="Such as “Parents”."><Text value={name} set={call_} required maxLength={40} /></Field>}
     <Field label="Networks there" help={behindHelp}><textarea rows={2} class="mono" value={behind} onInput={e => nets(e.currentTarget.value)} spellcheck={false} /></Field>
-    <May label="The other home may reach here" value={may} to={to} set={(m, t) => { set(m); list(t); }} of={reachHome} />
-    {may === "network" && <p class="small soft">That's {v.home.join(", ") || "the network of this home"}. The other home must use another one.</p>}
+    <May label="The other server may reach here" value={may} to={to} set={(m, t) => { set(m); list(t); }} of={reachHome} />
+    {may === "network" && <p class="small soft">That's {v.home.join(", ") || "the network of this home"}. The other server must use another one.</p>}
     <Pass own={own} pass={pass} /><Wrong error={d.error} /><Foot close={close} yes={device ? "Make new keys" : "Make it"} off={d.busy || !name.trim()} /></div></Dialog>;
 }
 
@@ -173,7 +171,7 @@ function Bring({ kind, close, done }: { kind: "home" | "provider"; close: () => 
     <Field label="File"><input type="file" accept=".conf,.txt,text/plain" onChange={e => read(e.currentTarget.files?.[0])} /></Field>
     <Field label="Or its text"><textarea rows={6} class="mono" value={file} onInput={e => put(e.currentTarget.value)} required spellcheck={false} autocomplete="off" placeholder={"[Interface]\nPrivateKey = …"} /></Field>
     <Field label="Name"><Text value={name} set={call_} required maxLength={40} placeholder={home ? "Parents" : ""} /></Field>
-    {home && <May label="The other home may reach here" value={may} to={to} set={(m, t) => { set(m); list(t); }} of={reachHome} />}
+    {home && <May label="The other server may reach here" value={may} to={to} set={(m, t) => { set(m); list(t); }} of={reachHome} />}
     <Pass own={own} pass={pass} /><Wrong error={d.error} /><Foot close={close} yes="Bring it in" off={d.busy || !file.trim() || !name.trim()} /></div></Dialog>;
 }
 

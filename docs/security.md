@@ -20,21 +20,22 @@ Users, "Add a user". Each person gets their own name and password.
 
 ## Management access
 
-Settings, Management access:
+Settings, Management access, on the tabs Access and API:
 
 | Section | What it sets |
 |---|---|
-| HTTPS | Use HTTPS, ports for HTTP and HTTPS, "Sign out after". With HTTPS on, HTTP can redirect to it |
+| Server Addresses | The addresses the pages answer at, to copy |
+| HTTPS | "Use HTTPS", its port, "Sign out after". "Also answer on HTTP" redirects to HTTPS |
 | Certificate | Self-signed by default and renewed automatically. "Use your own …" for a certificate of your domain |
 | Terminal in the browser | Allow administrators in-browser terminal access, for the server and each container |
 | SSH | On or off, port, keys, and optionally a password. You sign in as root |
-| API | Keys for programs such as Home Assistant. Each key can only do what you allow |
+| API (tab) | Keys for programs such as Home Assistant. Each key can only do what you allow |
 
 For HTTPS from the first start: an empty file `setup/https.txt` on the stick.
 
 ## Firewall
 
-Settings, Firewall decides which computers may reach which service. Everything from outside your home network is closed at first. A service that is switched off can't be reached either way.
+Settings, Firewall, "Access to this server" decides who reaches the server's own pages, shares and services: only your home network and the VPN (the usual choice), every computer that gets through the router, or nobody is kept out (no firewall). "Other networks that count as home" adds networks; private networks always count. "More open ports" is only for programs that run on the server outside of containers. "What is let through" lists each service, its ports and for whom. Ports of the VPN and Tailscale are open for everybody, as they have keys of their own.
 
 ## From outside
 

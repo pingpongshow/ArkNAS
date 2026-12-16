@@ -3106,7 +3106,7 @@ def reach():
     check("10.0.2.2" in v("ip route get 1.1.1.1"), "the cable is used first")
     s, r = b("PUT", "/network", conf(name="Café 5")); check(s == 200 and poll(ping, 60, 2), f"without a new password the known one stays {s} {r.get('error')}"); b("POST", "/network/undo")
     # the keyboard
-    key = lambda: v("dumpkeys -C /dev/tty1 2>/dev/null | grep -m1 '^keycode  21 '"); ks = b("GET", "/system/keyboards")[1]; s, r = b("PUT", "/system/settings", {"keyboard": "de"}); check(s == 200 and len(ks) == 36 and "z" in key().split()[3], f"a German keyboard {s} {len(ks)} {key()}"); check(b("PUT", "/system/settings", {"keyboard": "xx"})[0] == 400, "only those that exist")
+    key = lambda: v("dumpkeys -C /dev/tty1 2>/dev/null | grep -m1 '^keycode  21 '"); ks = b("GET", "/system/keyboards")[1]; s, r = b("PUT", "/system/settings", {"keyboard": "de"}); check(s == 200 and len(ks) == 37 and "z" in key().split()[3], f"a German keyboard {s} {len(ks)} {key()}"); check(b("PUT", "/system/settings", {"keyboard": "xx"})[0] == 400, "only those that exist")
     # the proxy
     asked = []
     class H(http.server.BaseHTTPRequestHandler):
@@ -3356,7 +3356,7 @@ def names():
 def renew():
     """New versions from the pages: from a file and from an address, refused if anything is wrong, and back."""
     import functools, http.client, http.server, ssl
-    p, v, b, pw = start_("renew", []); O = "/out/renew"; good = glob.glob(O + "/*.update")[0]
+    p, v, b, pw = start_("renew", []); O = "/out/renew"; good = glob.glob(O + "/*.update")[0]; nv = json.load(open(O + "/manifest.json"))["version"]
     class H(http.server.SimpleHTTPRequestHandler):
         seen = []
         def log_message(s, *a): pass
@@ -3375,10 +3375,10 @@ def renew():
     check(b("POST", "/system/update/look")[0] == 409 and b("PUT", "/system/settings", {"updates": "ftp://x"})[0] >= 400, "without an address, or with a wrong one")
     v("head -c 5000000 /dev/urandom > /run/junk"); sh(f"head -c 5000000 /dev/urandom > {W}/junk"); s, r = send(W + "/junk"); check(s == 409 and not view().get("next"), f"something else is refused {s} {r}")
     s, r = send(good, os.path.getsize(good) // 3); check(s != 200 and not view().get("next"), f"a file that was cut off {s} {r}"); s, r = send(good, spoil=True); check(s != 200 and not view().get("next"), f"and a damaged one {s} {r}")
-    t = time.time(); s, r = send(good); check(s == 200 and r["next"] and r["other"]["version"] == "0.2.0", f"a good one is installed in {time.time() - t:.0f} s {s} {r}")
+    t = time.time(); s, r = send(good); check(s == 200 and r["next"] and r["other"]["version"] == nv, f"a good one is installed in {time.time() - t:.0f} s {s} {r}")
     s, r = b("POST", "/system/update/stay", wait=120); check(s == 200 and not r.get("next"), f"and can be put off {s} {r}")
-    s, r = b("PUT", "/system/settings", {"updates": f"http://10.0.2.2:{port}"}); s2, r = b("POST", "/system/update/look", wait=60); check(s == s2 == 200 and r["found"]["version"] == "0.2.0" and "better" in r["found"]["notes"], f"a newer version is found at the address {s} {s2} {r}")
-    told = json.dumps(H.seen); check(p.v.ssh("hostname") not in told and v("cat /etc/machine-id") not in told and str(first) not in told, f"and nothing was told about this server {H.seen[-1][1]}"); check(poll(lambda: "0.2.0" in json.dumps(b("GET", "/notices")[1]), 300, 5), "people are told")
+    s, r = b("PUT", "/system/settings", {"updates": f"http://10.0.2.2:{port}"}); s2, r = b("POST", "/system/update/look", wait=60); check(s == s2 == 200 and r["found"]["version"] == nv and "better" in r["found"]["notes"], f"a newer version is found at the address {s} {s2} {r}")
+    told = json.dumps(H.seen); check(p.v.ssh("hostname") not in told and v("cat /etc/machine-id") not in told and str(first) not in told, f"and nothing was told about this server {H.seen[-1][1]}"); check(poll(lambda: nv in json.dumps(b("GET", "/notices")[1]), 300, 5), "people are told")
     s, r = b("POST", "/system/update/install"); check(s == 200 and r["busy"], f"it's loaded from there {s} {r}"); check(b("POST", "/system/update/install")[0] == 409, "once at a time"); far = set()
     def ready(): x = view(); far.add(x.get("percent", 0)); return not x.get("busy") and x
     x = poll(ready, 900, 2); check(x and x.get("next") and not x.get("why") and max(far) > 0, f"it's ready {x} {sorted(far)[:12]}")
@@ -3389,8 +3389,8 @@ def renew():
             b = Browser(p)
             if b("POST", "/auth/login", {"name": "anna", "password": pw})[0] == 200: return s
             time.sleep(1)
-    s = again(); x = view(); check(x["running"]["version"] == "0.2.0" and x["other"]["build"] == first, f"after a restart it runs {s} {x}"); x = poll(lambda: (lambda x: x if x["confirmed"] else None)(view()), 600, 5); check(x and x["from"], "it's confirmed, and the settings are the same")
-    s, r = b("POST", "/system/update/back", wait=300); check(s == 200 and r["next"], f"back to the earlier one {s} {r}"); again(); x = view(); check(x["running"]["build"] == first and x["other"]["version"] == "0.2.0", f"which runs again {x}")
+    s = again(); x = view(); check(x["running"]["version"] == nv and x["other"]["build"] == first, f"after a restart it runs {s} {x}"); x = poll(lambda: (lambda x: x if x["confirmed"] else None)(view()), 600, 5); check(x and x["from"], "it's confirmed, and the settings are the same")
+    s, r = b("POST", "/system/update/back", wait=300); check(s == 200 and r["next"], f"back to the earlier one {s} {r}"); again(); x = view(); check(x["running"]["build"] == first and x["other"]["version"] == nv, f"which runs again {x}")
     r = v("systemctl --failed --no-legend; " + FAULTS); check(not r, "nothing failed " + r); p.v.off()
 
 

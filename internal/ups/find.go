@@ -54,32 +54,3 @@ func find(rules, sys string) (out []Found) {
 	}
 	return out
 }
-
-var port = regexp.MustCompile(`^(\d+): uart:(\S+)`)
-
-// lines lists the serial ports where something can be connected. The kernel also has names
-// for ports that this computer doesn't have.
-func lines(serial, dev string) (out []Line) {
-	b, _ := os.ReadFile(serial)
-	for l := range strings.Lines(string(b)) {
-		if m := port.FindStringSubmatch(l); m != nil && m[2] != "unknown" {
-			out = append(out, Line{Device: "ttyS" + m[1]})
-		}
-	}
-	names := map[string]string{}
-	ids, _ := filepath.Glob(filepath.Join(dev, "serial/by-id/*"))
-	for _, f := range ids {
-		if to, err := os.Readlink(f); err == nil {
-			n := strings.TrimPrefix(filepath.Base(f), "usb-")
-			n, _, _ = strings.Cut(n, "-if")
-			names[filepath.Base(to)] = strings.ReplaceAll(n, "_", " ")
-		}
-	}
-	for _, k := range []string{"ttyUSB*", "ttyACM*"} {
-		all, _ := filepath.Glob(filepath.Join(dev, k))
-		for _, f := range all {
-			out = append(out, Line{filepath.Base(f), names[filepath.Base(f)]})
-		}
-	}
-	return out
-}

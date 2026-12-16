@@ -20,7 +20,7 @@ export function Whole({ array, pools, shares, users, change, off }: { off?: bool
     <td class="small">{x ? <>{[...x.write, ...x.read.map(r => r + " (reads)")].join(", ")}</> : <span class="soft">nobody</span>}</td><td class="act">{change && <button class="quiet" onClick={() => open(o)}>Access …</button>}</td></tr>; };
   const few = ds.length < 7, [show, fold] = useState<boolean>(), wide = show ?? (few || ds.some(o => direct.some(q => q.name === o.key)));
   return <Card flat title="Disks and pools" right={some ? (off ?? g.data?.direct_off) ? <Tag>not offered now</Tag> : <Tag kind="warn">{some} shared as a whole</Tag> : <span class="small soft">none is shared as a whole</span>}>
-    <p class="in soft">Single disks and pools, for when the shares aren't enough.</p>
+    <p class="in soft">Offer a whole disk or pool on the network.</p>
     <div class="over"><table><thead><tr><th>Name</th><th>Used</th><th>Shares on it</th><th>Sees all of it</th><th /></tr></thead>
       {ps.length > 0 && <tbody>{ps.map(o => row(o, "Pool "))}</tbody>}
       {ds.length > 0 && <tbody><tr class="group"><td class="name"><button type="button" class="link" aria-expanded={wide} onClick={() => fold(!wide)}><Icon name={wide ? "up" : "down"} size={16} /> <strong>Array</strong></button></td><td><Room used={sum(o => o.used)} all={sum(o => o.all)} what="the array" /></td><td colSpan={3} class="small soft">{ds.length} {ds.length === 1 ? "disk" : "disks"}{!wide && ". Click on Array to see them"}</td></tr>{wide && ds.map(o => row(o, ""))}</tbody>}</table></div>

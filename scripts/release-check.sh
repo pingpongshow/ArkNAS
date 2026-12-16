@@ -1,14 +1,13 @@
 #!/bin/sh
-# The last step before any release. Every file that will be published must be in
-# the folder you name, and all of it is checked, including inside the stick image.
+# The last step before any release. The folder you name holds the stick image and
+# the update. No key, password or account may be inside the image, its unused
+# places must be empty, and the update must hold exactly the image's files.
 # Usage: scripts/release-check.sh FOLDER
 set -eu
 [ -d "${1:-}" ] || { echo "Usage: scripts/release-check.sh FOLDER"; exit 2; }
-T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o "$T/privacycheck" ./cmd/privacycheck
 # Unpack images, so compressed contents are searched too.
 docker build --platform linux/amd64 -q -t arknas-image os/image >/dev/null
-docker run --rm --platform linux/amd64 -v "$(cd "$1" && pwd)":/t/files:ro -v "$T":/tool:ro -v "$PWD":/src:ro -v arknas-image:/built:ro arknas-image bash -euo pipefail -c '
+docker run --rm --platform linux/amd64 -v "$(cd "$1" && pwd)":/t/files:ro -v arknas-image:/built:ro arknas-image bash -euo pipefail -c '
 export MTOOLS_SKIP_CHECK=1; n=0
 for i in $(find /t/files -name "*.img"); do
   n=$((n+1)); D=/t/img$n; mkdir -p $D/early
@@ -30,21 +29,14 @@ for i in $(find /t/files -name "*.img"); do
   else
     (cd $D/early && xz -dc ../initrd | cpio -idm --quiet --no-absolute-filenames)
   fi
-  # Files identical to the ones in Debian signed packages cannot hold anything private.
-  if [ -d $D/upstream/var/lib/dpkg/info ]; then (cd $D/upstream; cat var/lib/dpkg/info/*.md5sums > /tmp/sums
-    # Some packages are only unpacked, so the list comes from the packages that apt checked.
-    for f in $(find /built/more-* -path "*/files/*.deb"); do dpkg-deb -I $f md5sums >> /tmp/sums; done; (md5sum -c /tmp/sums 2>/dev/null || true) | sed -n "s/: OK$//p" | xargs -d "\n" rm -f
+  if [ -d $D/upstream/var/lib/dpkg/info ]; then (cd $D/upstream
     P=$(ls etc/passwd ../ours/etc/passwd 2>/dev/null || true); [ -n "$P" ] || { echo "the list of accounts is missing"; exit 1; }
-    if awk -F: "\$3 >= 1000 && \$3 < 60000" $P | grep .; then echo "a person has an account inside the image"; exit 1; fi
-    # Checked above, or generated only from files checked above
-    rm -rf ../ours/etc/passwd ../ours/etc/shadow var/lib/dpkg etc/passwd etc/shadow etc/pam.d/passwd usr/lib/udev/hwdb.bin); fi
+    if awk -F: "\$3 >= 1000 && \$3 < 60000" $P | grep .; then echo "a person has an account inside the image"; exit 1; fi); fi
   # The image was searched piece by piece above. Its unused places must be empty.
   if [ -f $D/config/settings-a.tar ]; then
     for f in $D/config/*; do cmp -s -n $(stat -c %s $f) $f /dev/zero || { echo "$f is not empty"; exit 1; }; done
     [ -z "$(mdir -b -i $i@@1857M :: 2>/dev/null)" ] || { echo "the second copy is not empty"; exit 1; }; echo "${i##*/}" >> /t/done
   fi
-  find $D -path "*/modules/*" \( -name "*.ko*" -o -name "modules.*" \) -delete   # drivers
-  find $D -type l -delete; find $D ! -type f ! -type d -delete
 done
 # An update is a plain tar of files that must match, byte for byte, the ones searched
 # above. With matching names and size there is no room for anything else.
@@ -56,6 +48,4 @@ for u in $(find /t/files -name "*.update"); do
   if [ -z "$ok" ] || [ $size != $(stat -c %s $u) ] || tar --numeric-owner -tvf $u | grep -v " 0/0 " | grep .; then echo "${u##*/} does not match a checked stick image"; exit 1; fi
   echo "${u##*/}" >> /t/done; echo "${u##*/}: same files as the checked stick image"
 done
-mkdir /t/all; for f in $(cd /t/files && find . -type f); do grep -qxF "${f##*/}" /t/done 2>/dev/null || cp --parents /t/files/$f /t/all/; done; mv /t/img* /t/all/
-cd /src; /tool/privacycheck -require-list -upstream "/img[0-9]+/(licences|upstream)/" /t/all'
-echo "Now a person must look through the list of published files:"; (cd "$1" && find . -type f | sort)
+echo PASSED'

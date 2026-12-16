@@ -27,7 +27,7 @@ Has the server no internet? Load the package on another computer, choose "From a
 1. Open the container, "Edit", and the part Hardware.
 2. Switch on the graphics card, or "It may use the graphics chip".
 3. Switch on hardware conversion in the program itself, such as in Emby under Transcoding.
-4. Play a film that has to be converted, and look at Tools, Graphics. It should show the program and its load.
+4. Play a film that has to be converted, and open the page GPU (Tools, Hardware). It should show the program and its load.
 
 A card that a virtual machine has for itself can't be used by containers.
 

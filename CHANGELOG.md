@@ -1,11 +1,18 @@
 # Changes
 
-## Next version
+## 0.3.0
 
-Not built yet.
+Not for daily use yet. Tested in emulated PCs and on one real computer.
 
 - Settings carry a format number. While the other copy on the stick is older, settings are saved in a form it reads, so going back always works, and changes made there are kept when updating again.
-- A guide on going back between versions.
+- A UPS at a serial port isn't supported any more; use USB or the network. A server set up with one starts without a UPS and says so in its log. When coming from Unraid, a serial UPS isn't taken over.
+- Shorter pages: help texts that said the obvious are gone from the settings, Tools, Plugins, Docker backup, VPN, firewall, power, SMB, NFS, logs, display, notifications, console and Nvidia pages.
+- Clearer names, for example SMB and NFS columns on Shares (enabled or disabled), Server's Network Name, Server Addresses, Static routes, Internet Connection, Access to this server, Allow VPN access to this server, Another Server, Power switch, Graceful shutdown, Global theme, Schedule and Docker Backup folder.
+- The Installed list of Plugins shows names only. Menus open above the page instead of being cut off. The save bar names what isn't saved in the chosen language.
+- The keyboard example on the Console page is gone; the layouts stay.
+- Fixed: the word "Format" was translated as a verb; "key" on a keyboard was translated as a lock's key.
+- The guides were checked against every page, and now cover all of Tools. A guide on going back between versions.
+- A new test runs the server's own VPN and Tailscale together.
 
 ## 0.2.0
 

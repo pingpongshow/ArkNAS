@@ -35,7 +35,7 @@ import { Places, settings, Trail } from "./places";
 import type * as T from "./types";
 import { Icon } from "./icons";
 import { Card, Dialog, Field, Link, Note, Select, Sure, Tag, Text, useDo, Wrong } from "./ui";
-import { word } from "./words";
+import { listed, word } from "./words";
 
 
 /** The pages by their address, one line each. */
@@ -123,7 +123,7 @@ function Keys({ me }: Page) {
   const u = useGet<T.Unlocking>("/unlock"), [box, open] = useState(false), [gone, end] = useState<T.Way>(), change = me.can.includes("storage:change");
   return <><p>Other ways to unlock encrypted storage at start, such as a USB key file.</p>
     {u.data?.notes?.map(n => <Note key={n} kind="warn">{sentence(n)}</Note>)}<Wrong error={u.error} />
-    <Card flat title="Ways to open it" right={change && <button onClick={() => open(true)}>Set one up</button>}>{u.data?.ways.length ? <table><thead><tr><th>Name</th><th>Needs</th><th /></tr></thead><tbody>{u.data.ways.map(w => <tr key={w.name}><td><strong>{w.name}</strong>{w.error && <div class="small bad">{sentence(w.error)}</div>}</td><td>{[w.usb && `the USB stick ${w.usb.stick}`, w.helper && `the server at ${w.helper.url}`, w.pin && "a PIN"].filter(Boolean).join(" and ")}</td><td class="act">{change && <button class="quiet" onClick={() => end(w)}>Remove</button>}</td></tr>)}</tbody></table> : <div class="in soft">Only the passphrase.</div>}</Card>
+    <Card flat title="Ways to open it" right={change && <button onClick={() => open(true)}>Set one up</button>}>{u.data?.ways.length ? <table><thead><tr><th>Name</th><th>Needs</th><th /></tr></thead><tbody>{u.data.ways.map(w => <tr key={w.name}><td><strong>{w.name}</strong>{w.error && <div class="small bad">{sentence(w.error)}</div>}</td><td>{listed([w.usb && `the USB stick ${w.usb.stick}`, w.helper && `the server at ${w.helper.url}`, w.pin && "a PIN"].filter(Boolean))}</td><td class="act">{change && <button class="quiet" onClick={() => end(w)}>Remove</button>}</td></tr>)}</tbody></table> : <div class="in soft">Only the passphrase.</div>}</Card>
     {box && <NewWay close={() => open(false)} done={x => { u.set(x); open(false); }} />}
     {gone && <Sure title={`Remove ${gone.name}?`} yes="Remove" close={() => end(undefined)} go={async () => u.set(await call<T.Unlocking>("DELETE", "/unlock/ways/" + encodeURIComponent(gone.name)))}><p>The passphrase still works, so make sure you have it.</p></Sure>}</>;
 }

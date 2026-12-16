@@ -2,7 +2,7 @@
 
 ![Settings](images/settings.webp)
 
-Everything here is under Settings. Can't find something? Press the magnifying glass at the top and type a word. The search also knows other names for things.
+Most of this is under Settings; the pages under Tools are at the end. Can't find something? Press the magnifying glass at the top and type a word. The search also knows other names for things.
 
 You don't have to change any of this to begin. The usual values are good for most homes.
 
@@ -10,19 +10,19 @@ You don't have to change any of this to begin. The usual values are good for mos
 
 | Page | What it's for |
 |---|---|
-| Server | Its name, what is written below it, and its name in the network |
+| Server | Its name, the description below it, and the Server's Network Name |
 | Date and time | Time zone, and the servers that set the clock |
 | Management access | HTTPS or HTTP, ports and certificate of these pages, the terminal in the browser, SSH, API keys, and when people are signed out |
-| Network | Cards, several cards as one, VLANs, addresses, name servers, wireless. A change is undone by itself if you can't reach the server afterwards |
-| Disk settings | Starting the array, when disks sleep, limits for heat and space, parity checks, the mover, ZFS memory |
+| Network | Connections: cards, several cards as one, VLANs, addresses, wireless. DNS and Routes: name servers and static routes. Internet Connection: a proxy. A change is undone by itself if you can't reach the server afterwards |
+| Disk settings | Starting the array, when disks sleep, health, limits for heat and space, parity checks, pools, the mover, memory for ZFS |
 | Share settings | Which disks shares may use, and what a new share begins with |
 | Docker | Where its files are, limits, networks, updates, Compose |
 | Virtual machines | Their folders, what happens at shutdown, drivers for Windows |
 | Schedules | All that runs by itself, in one list, with the next 24 hours |
 | Boot options | Own options for the kernel, and the start menu |
 | CPU pinning | Which container or machine may use which part of the processor |
-| Power | Speed of the processor, what the button at the computer does, and sleep. The server never sleeps by itself |
-| UPS | A battery that keeps the server going, and when it switches off |
+| Power | Processor speed, the power switch, graceful shutdown (seconds for services to stop), and sleep with Enable WOL (Wake-on-LAN). The server never sleeps by itself |
+| UPS | A battery connected by USB, or through another computer that runs NUT or apcupsd, and when the server switches off |
 | Temperatures and fans | Sensors, and a curve for each fan |
 | Fine tuning | How much is kept in memory before it's written, and memory for connections |
 | Encryption keys | How encrypted disks are opened: a passphrase, a file, or another server |
@@ -35,22 +35,50 @@ You don't have to change any of this to begin. The usual values are good for mos
 | SMB (Windows and Mac) | Shares for Windows, Mac and phones, Time Machine, a company's domain |
 | NFS (Linux) | Shares for Linux and for other servers |
 | Logs | Send the log to another computer, or receive those of others |
-| Local names | Names such as `films.home` for programs, with Pi-hole or by themselves |
-| Firewall | Who may reach what. Everything from outside your home is closed at first |
-| VPN | WireGuard for phones and other homes |
-| Tailscale | Once its plugin is installed |
+| Local names | Names such as `media.local` for programs, with Pi-hole or by themselves |
+| Firewall | Access to this server: only your home network and the VPN (usual), every computer that gets through the router, or no firewall. More open ports, and what is let through |
+| VPN | WireGuard: My devices, Another Server, and Through a provider |
+| Tailscale | Once its plugin is installed: devices, containers, Tailnet Lock, and what this server offers |
 
 ## User preferences
 
 | Page | What it's for |
 |---|---|
 | My account | Password, second factor, picture, and where you are signed in |
-| Display | Colours, light or dark, language, how numbers and dates are written. Each person has their own |
-| Notifications | What is told, when, and where to |
-| Console | Keyboard and screen of the server itself, and the terminal in the browser |
+| Display | Themes, light or dark, language, Format (numbers and dates), and what is shown. Each person has their own. Administrators can make it the Global theme |
+| Notifications | What is told, where to, Schedule and quiet hours, pop-ups |
+| Console | Keyboard and screen of the server itself, commands, and terminals in the browser |
 | Home page | The page for everybody at home, and its theme |
 
-Users have a tab of their own at the top, with the minimum password length. Installed plugins with settings appear in a fourth group, Installed plugins.
+Users have a tab of their own at the top, with the minimum password length; Display can move it into Settings. Installed plugins with settings appear in a fourth group, Installed plugins.
+
+## Tools
+
+| Page | What it's for |
+|---|---|
+| Update OS | New versions, going back, and installing from a file |
+| Look for problems | Checks the server and says what to do. Changes nothing |
+| Hardware | Processor, memory, board, drives, network cards, USB, GPU and sensors |
+| System devices | PCI and USB devices by IOMMU group; reserve them for virtual machines (VFIO) |
+| System drivers | Kernel modules, their options, and "Don't load it" |
+| Processes | What runs, and what uses the processor and memory |
+| Log viewer | The system log, by kind: kernel and drives, network, Docker, containers, machines, errors |
+| Notices | All notifications, the open ones and the archive |
+| Scripts | Your own scripts, when they run, and their last runs |
+| GPU | Load of graphics cards and which programs use them. Opened from Hardware or Processes |
+| Files | Browse shares, disks and pools. Copy, move, rename, remove, owner and rights, ZIP, upload. Pictures, films and music are shown in the browser, PDFs in a new tab, and text files can be edited |
+| ZFS | Datasets and snapshots, schedules, and the list of datasets that are Hidden |
+| Drive bays | Draw the bays of your case, put each drive in its place, and let a drive blink |
+| Move between disks | Empty an array disk, or gather a folder on one disk. Shows what would be moved first |
+| Changes to storage | Every change to the array and pools, step by step |
+| Setup assistant | Name, network, storage, shares, notifications and Docker for a new server, one after the other |
+| Coming from Unraid | Take over an Unraid server, trial mode, and the way back |
+| Boot drive | A spare stick that is kept the same, or an internal drive to start from |
+| Language | The language for you and for the whole server, and how much is translated |
+| Config | Download and restore the settings, copies made by the server, reset and erase |
+| Guides | These guides |
+| About and credits | Version, licences, and details for a bug report |
+| Terms and warnings | Licence, warranty and data loss |
 
 ## Good to know
 

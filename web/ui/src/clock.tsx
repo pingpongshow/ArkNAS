@@ -88,6 +88,5 @@ function Written({ admin, now }: { admin: boolean; now: Date }) {
   if (!admin) return null;
   return <Card title="How dates and times are written"><div class="stack"><Wrong error={d.error} />
     <Field label="Dates"><Select value={all.dates ?? ""} disabled={d.busy} set={v => put({ dates: v })} of={[["", "As in each browser"], ...dates]} /></Field>
-    <Field label="Time"><Select value={all.clock ?? ""} disabled={d.busy} set={v => put({ clock: v })} of={[["", "As in each browser"], ...clocks]} /></Field>
-    <p class="small center">{`For example: ${when(now.toISOString())}`}</p></div></Card>;
+    <Field label="Time" help={`For example: ${when(now.toISOString())}`}><Select value={all.clock ?? ""} disabled={d.busy} set={v => put({ clock: v })} of={[["", "As in each browser"], ...clocks]} /></Field></div></Card>;
 }

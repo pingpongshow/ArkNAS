@@ -70,7 +70,7 @@ A small, read-only program that checks whether an Unraid server can move. It fin
 | `docs` | Guides and pictures |
 | `test` | Tests with generated arrays and emulated PCs |
 | `stick` | The inspector's own USB stick |
-| `cmd/privacycheck` | Stops a push or release that contains private details |
+| `cmd/privacycheck` | Looks for private details in files, when run by hand |
 
 ## Build and test
 

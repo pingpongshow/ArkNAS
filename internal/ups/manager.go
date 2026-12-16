@@ -25,7 +25,6 @@ type Host interface {
 	AskAPC(host string, port int) (map[string]string, error)
 	Drivers() []string
 	Find() []Found // what looks like a UPS at USB
-	Lines() []Line // the serial ports
 	CanTest() bool // whether the UPS at this computer can test its battery
 	Test() error
 }
@@ -39,23 +38,9 @@ type View struct {
 	Ending   string    `json:"ending,omitempty"` // why the server is being switched off
 	Drivers  []string  `json:"drivers"`
 	Found    []Found   `json:"found"`           // while none is used, what could be one
-	Serial   []Kind    `json:"serial"`          // drivers for a serial port
-	Lines    []Line    `json:"lines"`           // the serial ports that are there
 	Would    *Would    `json:"would,omitempty"` // what happens if the power fails now
 	Test     Test      `json:"test"`
 	Outages  []Outage  `json:"outages"` // the latest first
-}
-
-// Kind is a driver, and what it's for.
-type Kind struct {
-	Driver string `json:"driver"`
-	Name   string `json:"name"`
-}
-
-// Line is a serial port.
-type Line struct {
-	Device string `json:"device"`         // such as ttyS0
-	Name   string `json:"name,omitempty"` // of the adapter at USB
 }
 
 // Test is about the test of the battery.
@@ -132,6 +117,12 @@ func (m *Manager) Load() error {
 	if os.IsNotExist(err) {
 		return nil
 	}
+	if err == nil && s.Mode == "serial" { // set by an earlier version
+		if m.Log != nil {
+			m.Log("the UPS at a serial port isn't supported any more, so none is set up")
+		}
+		return nil
+	}
 	if err == nil {
 		err = s.Valid()
 	}
@@ -150,13 +141,7 @@ func (m *Manager) View() View {
 	if m.set.Mode == "off" {
 		v.Found = m.Host.Find()
 	}
-	for d, n := range Serial {
-		if slices.Contains(v.Drivers, d) {
-			v.Serial = append(v.Serial, Kind{d, n})
-		}
-	}
-	slices.SortFunc(v.Serial, func(a, b Kind) int { return strings.Compare(a.Name, b.Name) })
-	v.Serial, v.Lines, v.Outages = append([]Kind{}, v.Serial...), append([]Line{}, m.Host.Lines()...), append([]Outage{}, m.outages...)
+	v.Outages = append([]Outage{}, m.outages...)
 	v.Test = Test{Can: m.can != nil && *m.can, Running: m.trying()}
 	if m.state != nil && m.why == "" {
 		s := *m.state

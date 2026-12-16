@@ -57,7 +57,7 @@ A check only looks, unless you choose that it may correct.
 
 ## The power went out
 
-The server starts the array by itself and checks parity. Containers start as usual. Changes that were cut short are finished, or Main tells you what to decide. Under Settings, you can connect a battery (UPS) that switches the server off in time.
+The server starts the array by itself and checks parity. Containers start as usual. Changes that were cut short are finished, or Main tells you what to decide. Under Settings, UPS, a battery connected by USB or through the network switches the server off in time.
 
 ## The wrong disk is in a place
 
@@ -65,7 +65,7 @@ The array doesn't start if a disk isn't the one that belongs there. Some USB cas
 
 ## You changed the array's layout by mistake
 
-Choose "Back to the array's earlier layout …" in the menu "More" on Main. That works until the array was started with the new layout.
+Choose "Back to the array's earlier layout …" in the array's menu (⋯) on Main. That works until the array was started with the new layout.
 
 ## The boot stick is broken
 

@@ -2538,15 +2538,9 @@ export interface Kept {
   devices: string[];
 }
 
-export interface Key {
-  at: string;
-  gives: string;
-}
-
 export interface Keyboard {
   code: string;
   name: string;
-  try: Key[];
 }
 
 export interface LanDirect {
@@ -3628,10 +3622,7 @@ export interface PythonView {
 }
 
 export interface Reach {
-  of: string;
   url: string;
-  why?: string;
-  works: boolean;
 }
 
 export interface Reached {
@@ -4644,16 +4635,6 @@ export interface UpsFound {
   name: string;
 }
 
-export interface UpsKind {
-  driver: string;
-  name: string;
-}
-
-export interface UpsLine {
-  device: string;
-  name?: string;
-}
-
 export interface UpsOutage {
   charge_percent?: number;
   off: boolean;
@@ -4667,7 +4648,6 @@ export interface UpsSettings {
   cut: boolean;
   driver?: string;
   host?: string;
-  line?: string;
   minutes_left: number;
   mode: string;
   most_watts: number;
@@ -4708,9 +4688,7 @@ export interface UpsView {
   drivers: string[];
   ending?: string;
   found: UpsFound[];
-  lines: UpsLine[];
   outages: UpsOutage[];
-  serial: UpsKind[];
   settings: UpsSettings;
   since?: string;
   state?: UpsState;

@@ -16,7 +16,7 @@ export function Saves({ me }: Page) {
   const now = tasks.data?.find(t => (t.kind === "docker backup" || t.kind === "docker restore") && (t.state === "running" || t.state === "waiting")), bad = [...(tasks.data ?? [])].reverse().find(t => t.kind === "docker restore"), last = v.data.last;
   const folder = (f: string, on: boolean, own: boolean) => own ? put({ skip: without(x.skip, f, !on) }) : put({ also: without(x.also, f, on) });
   const within = (f: string) => { const p = f.split("/"); return p.length > 4 && p[3] === x.share; };
-  const was = v.data.settings as unknown as Record<string, unknown>, names: Record<string, string> = { to: "Folder", on: "Plan", when: "When", keep: "Keep", server: "The server's settings", share: "Share", leave: "Containers", skip: "Left out", also: "Folders", run: "Stop meanwhile" };
+  const was = v.data.settings as unknown as Record<string, unknown>, names: Record<string, string> = { to: "Docker Backup folder", on: "Plan", when: "When", keep: "Keep", server: "The server's settings too", share: "Share with the folders of containers", leave: "Containers", skip: "Left out", also: "Folders", run: "Stop meanwhile" };
   const changes = [...new Set(Object.entries(mine).filter(([k, y]) => JSON.stringify(y ?? []) !== JSON.stringify(was[k] ?? [])).map(([k]) => names[k] ?? k))];
   const save = () => d.go(async () => { v.set(await call<T.AppsaveView>("PUT", "/docker/backup", { ...x, skip: x.skip?.map(s => s.trim()).filter(s => s) })); set({}); mark(true); });
   return <>
@@ -32,10 +32,10 @@ export function Saves({ me }: Page) {
       <td class="nowrap">{when(b.made)}</td><td>{b.units.length}{!!b.notes?.length && <> <Tag kind="warn">notes</Tag></>}</td><td class="n">{bytes(b.bytes)}</td><td class="act">{change && <Menu label="More" items={[["Bring something back …", () => bring(b), "undo"], "-", ["Delete …", () => drop(b), "bin"]]} />}</td></tr>)}</tbody></table></div>}</Card>
     <form onSubmit={e => { e.preventDefault(); save(); }}><fieldset disabled={!change}>
       <Card title="Plan" right={v.data.next && <Tag kind="good">next {when(v.data.next)}</Tag>}><div class="stack">
-        <Folder label="Folder for the backups" help="Preferably on another drive than the containers. Only administrators can read it, as it holds container passwords." value={x.to} set={to => put({ to })} of="docker" placeholder="/mnt/user/backups/containers" />
+        <Folder label="Docker Backup folder" value={x.to} set={to => put({ to })} of="docker" placeholder="/mnt/user/backups/containers" />
         <Check on={x.on} set={on => put({ on })}>Make backups by a plan</Check>
         <Often value={x.when} set={w => put({ when: w })} only={["day", "week", "month", "own"]} />
-        <Field label="Keep" help="The oldest one goes when there's a new one. One that failed doesn't count."><input type="number" class="short" min={1} max={365} value={x.keep} onInput={e => put({ keep: +e.currentTarget.value })} /></Field>
+        <Field label="Keep"><input type="number" class="short" min={1} max={365} value={x.keep} onInput={e => put({ keep: +e.currentTarget.value })} /></Field>
         <Check on={x.server} set={server => put({ server })} help="So that everything can be set up again on a new stick. The file isn't encrypted.">The server's settings too</Check></div></Card>
       <Card flat title="What is part of it">
         <div class="in stack"><Field label="Share with the folders of containers" help="Included in the backup. Other container folders only if you choose them."><Text class="short" value={x.share} set={share => put({ share })} /></Field></div>
@@ -43,8 +43,7 @@ export function Saves({ me }: Page) {
           <td><Check on={on} set={y => put({ leave: without(x.leave, u.name, !y) })}>{u.title}</Check>{u.group && <div class="small soft">Compose group</div>}</td>
           <td>{on && u.folders.map(f => f.why ? <div key={f.path} class="small soft"><span class="mono">{f.path}</span>: {f.why}</div> : <Check key={f.path} on={within(f.path) ? !x.skip?.includes(f.path) : !!x.also?.includes(f.path)} set={y => folder(f.path, y, within(f.path))}><span class="mono small">{f.path}</span></Check>)}{on && !u.folders.length && <span class="soft">none</span>}{on && u.volumes > 0 && <div class="small warn">It also keeps files in Docker's own volumes. They aren't part of the backup.</div>}</td>
           <td><input type="checkbox" aria-label={`Stop ${u.title} meanwhile`} checked={!x.run?.includes(u.name)} disabled={!on || !change} onChange={e => put({ run: without(x.run, u.name, !e.currentTarget.checked) })} /></td></tr>; })}</tbody></table></div>}
-        <div class="in stack"><Field label="Leave out" help="One per line, such as Cache or *.log. A full path excludes just that folder."><textarea class="mono" rows={3} value={(x.skip ?? []).join("\n")} onInput={e => put({ skip: e.currentTarget.value.split("\n") })} spellcheck={false} /></Field>
-          <p class="small soft">A database that isn't stopped may not fit together in the copy.</p></div></Card>
+        <div class="in stack"><Field label="Leave out" help="One per line, such as Cache or *.log. A full path excludes just that folder."><textarea class="mono" rows={3} value={(x.skip ?? []).join("\n")} onInput={e => put({ skip: e.currentTarget.value.split("\n") })} spellcheck={false} /></Field></div></Card>
       {change && <SaveBar changes={changes} busy={d.busy} saved={saved} save={save} undo={() => { set({}); d.clear(); }} />}
     </fieldset></form>
     {back && <Bring of={back} close={() => bring(undefined)} done={() => { bring(undefined); tasks.again(); }} />}

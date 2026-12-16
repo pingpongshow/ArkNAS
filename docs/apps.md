@@ -34,10 +34,10 @@ Open Docker and choose "Add". There are several ways, and all lead to the same f
 
 | Way | When |
 |---|---|
-| A single container | You know the name of the image. The server asks the image for its ports, folders and values |
-| From a template | Somebody gave you a file or an address |
-| From a "docker run" line | The instructions of the program have one |
+| From Apps | The program is in the list |
+| A single container | You know the name of the image, or somebody gave you a template. The server asks the image for its ports, folders and values |
 | A Compose file | The program needs several containers |
+| From a “docker run” line | The instructions of the program have one |
 
 ## The settings of a container
 
@@ -56,7 +56,7 @@ Choose a container on the page Docker, then "Edit" in its menu.
 | More settings | Host name, who it runs as, extra parameters, labels |
 | What will be run | The same as a "docker run" line, as a file for Compose, or as a template |
 
-**Full rights** ("privileged") let a program do everything that the server can. Few need that. The page warns you, as it does if a program gets Docker's socket or a folder of the system.
+**"Privileged: full access to the server's hardware"** lets a program do everything that the server can. Few need that. The page warns you, as it does if a program gets Docker's socket or a folder of the system.
 
 ## The network types
 
@@ -64,12 +64,12 @@ Choose a container on the page Docker, then "Edit" in its menu.
 |---|---|
 | Bridge | The usual one. Only the ports that you name can be reached |
 | Host | It uses the server's network directly. For programs that look for devices at home |
-| A network of your own | Containers in it find each other by name, and others don't |
-| An address of its own (macvlan, ipvlan) | It looks like a computer of its own in your home |
-| Another container's | All of it goes through that one, such as a VPN |
-| None | It has no network |
+| Custom: a network of your own | Containers in it find each other by name, and others don't |
+| Custom: macvlan or ipvlan | It gets an address of its own in your home network |
+| Container | That of another container, such as a VPN. Both have one address |
+| None | It can't reach anything, and can't be reached |
 
-You make networks under Docker, Networks.
+You make networks under Docker, Networks. Images and volumes, beside it, shows what Docker keeps and what can be removed.
 
 ## Templates
 
@@ -132,7 +132,7 @@ required = true
 | `folders` | `outside` is on the server, `inside` in the container. `read_only`, `follow` and `share` are the kinds of access |
 | `variables` | `name` and `value`, `choices` if only some make sense, `secret` if it's hidden |
 | `devices`, `labels` | As with Docker |
-| `privileged`, `cpus`, `memory_mb`, `processes` | Full rights, which cores, and the most it may use |
+| `privileged`, `cpus`, `memory_mb`, `processes` | Privileged, which cores, and the most it may use |
 | `options`, `command`, `shell` | More for "docker run", another command, and what its console begins with |
 | `restart` | `crash`, `always` or `never` |
 | `start`, `order`, `wait_seconds`, `stop_seconds` | Whether and when it starts, and how long it may take to end |

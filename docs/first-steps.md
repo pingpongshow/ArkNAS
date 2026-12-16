@@ -6,7 +6,7 @@ You have started the server and made the first user, as in the guide "Install Ar
 
 ## 1. Storage
 
-Open Main. The guide "Storage" has every detail. There are two kinds, and you can have both:
+Open Main. The guide "Storage: array, pools and shares" has every detail. There are two kinds, and you can have both:
 
 | | Array | Pool |
 |---|---|---|

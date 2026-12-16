@@ -66,14 +66,13 @@ function All({ me, reload }: Page) {
     <Wrong error={error} />
     {x.off && !!g.data?.length && <Note kind="warn">Plugins in containers need Docker, and it's switched off. <Link to="/settings/docker">Docker's settings</Link></Note>}
     {known && !here.length && !g.data!.length ? <Card title="Installed" icon="cubes"><div class="stack"><p>No plugin is installed. A plugin adds something that ArkNAS doesn't have by itself, such as a driver or a connection.</p><div class="row"><Link class="button main" to="/plugins/get">Browse plugins</Link></div></div></Card> : <Card flat title="Installed" icon="cubes"><div class="over"><table class="plugstack"><thead><tr><th>Plugin</th><th>State</th><th>Version</th><th>Author</th><th /></tr></thead><tbody>
-      {here.map(({ id, icon, title, about, to, own, h, v }) => <tr key={id}><td>{name(own ?? to, icon, title)}<div class="small soft">{about}</div>{v!.why && v!.state !== "loaded" && <div class="small warn">{sentence(v!.why)}</div>}</td><td><PackState v={v!} /></td><td>{v!.package!.version}{v!.newer && <div><Tag kind="warn">{v!.newer} is available</Tag></div>}</td><td>ArkNAS</td>
+      {here.map(({ id, icon, title, to, own, h, v }) => <tr key={id}><td>{name(own ?? to, icon, title)}{v!.why && v!.state !== "loaded" && <div class="small warn">{sentence(v!.why)}</div>}</td><td><PackState v={v!} /></td><td>{v!.package!.version}{v!.newer && <div><Tag kind="warn">{v!.newer} is available</Tag></div>}</td><td>ArkNAS</td>
         <td class="act"><div class="row">{change && v!.newer && v!.from && <button type="button" disabled={h.busy} onClick={h.fetch}>Update</button>}<Link class="button" to={own ?? to}>Settings</Link></div></td></tr>)}
       {g.data?.map(p => { const b = x.box(p.plugin.id); return <tr key={p.plugin.id}>
-        <td>{name("/plugins/" + p.plugin.id, "cubes", p.plugin.name)}<div class="small soft">{p.plugin.about}</div>{p.wrong && <div class="small bad">{sentence(p.wrong)}</div>}</td>
+        <td>{name("/plugins/" + p.plugin.id, "cubes", p.plugin.name)}{p.wrong && <div class="small bad">{sentence(p.wrong)}</div>}</td>
         <td>{b ? <><State of={b.state} />{b.why && <div class="small">{b.why}</div>}</> : <span class="soft">–</span>}</td><td>{p.plugin.version}{p.newer && <div><Tag kind="warn">{p.newer} is available</Tag></div>}</td><td>{p.plugin.author}</td>
         <td class="act">{change && <Menu label="More" items={[!!b?.page && b.state === "running" && ["Open what it shows", () => open(b.page, "_blank", "noreferrer"), "out"], !!p.newer && [p.asks ? "Update, it wants more …" : "Update …", () => x.update(p), "arrive"], !!p.plugin.version && ["Settings", () => go("/plugins/" + p.plugin.id), "gear"], !!p.plugin.home && ["Its home page", () => open(p.plugin.home, "_blank", "noreferrer"), "globe"], "-", ["Remove …", () => x.remove(p), "trash"]]} />}</td></tr>; })}</tbody></table></div></Card>}
-    <Card title="Built into ArkNAS" icon="check"><p class="soft">These need no plugin. They're a part of the system and get their updates with it.</p>
-      <ul class="plugbuilt">{built.map(([n, icon, to]) => <li key={n}><Link to={to}><Icon name={icon} size={24} thick={1.5} /><strong>{n}</strong></Link></li>)}</ul></Card>
+    <Card title="Built into ArkNAS" icon="check"><ul class="plugbuilt">{built.map(([n, icon, to]) => <li key={n}><Link to={to}><Icon name={icon} size={24} thick={1.5} /><strong>{n}</strong></Link></li>)}</ul></Card>
     {x.windows}</>;
 }
 
@@ -143,7 +142,7 @@ function Asked({ p, x, known, put }: { p: T.PluginSeen["plugin"]; x: Answers; kn
 function Own({ p, set }: { p: T.PluginSeen; set: (l: T.PluginSeen[]) => void }) {
   const [mine, put] = useState<Answers>(), [saved, mark] = useState(false), d = useDo(), q = p.plugin, x = mine ?? begin(p), was = begin(p);
   if (!q.settings?.length && !q.needs.folders?.length && !q.page) return <Card title="Settings" icon="gear"><p class="soft">This plugin has nothing to set.</p></Card>;
-  const changes = [JSON.stringify(x.folders) !== JSON.stringify(was.folders) && "Folders", JSON.stringify(x.values) !== JSON.stringify(was.values) && "Settings", x.port !== was.port && "Port"].filter(Boolean) as string[];
+  const changes = [JSON.stringify(x.folders) !== JSON.stringify(was.folders) && "Folders", JSON.stringify(x.values) !== JSON.stringify(was.values) && "Settings", x.port !== was.port && "Port for its own page"].filter(Boolean) as string[];
   return <><Card title="Settings" icon="gear"><div class="stack"><Asked p={q} x={x} known={p} put={y => { put({ ...x, ...y }); mark(false); }} /></div></Card>
     <SaveBar changes={changes} busy={d.busy} error={d.error} saved={saved} undo={() => put(undefined)} save={() => d.go(async () => { set(await call<T.PluginSeen[]>("PUT", "/plugins", { plugin: q, from: p.from, ...x, added: p.added })); put(undefined); mark(true); })} /></>;
 }

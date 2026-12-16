@@ -21,6 +21,7 @@ var wanted = []string{
 	"shares/*.cfg", "pools/*.cfg", "modprobe.d/*.conf", "wireguard/*.cfg",
 	"plugins/*.plg", "plugins/dynamix/users/*.png",
 	"plugins/dockerMan/templates-user/*.xml", "plugins/dynamix/dynamix.cfg", "plugins/dynamix/mover.cron",
+	"plugins/dynamix.apcupsd/dynamix.apcupsd.cfg",
 	"plugins/compose.manager/projects/*/*", "plugins/user.scripts/schedule.json", "plugins/user.scripts/customSchedule.cron",
 	"plugins/user.scripts/scripts/*/*",
 	"plugins/unraid.backup/config.json", "plugins/unraid.backup/state.json", "plugins/*/sanoid.conf",

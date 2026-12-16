@@ -11,7 +11,7 @@ import { Help, off, tail, Works } from "./vmparts";
 import { word } from "./words";
 
 const says: Record<string, string> = { off: word("switched off"), waiting: word("waiting"), starting: word("starting"), running: word("running"), failed: word("doesn't work") };
-const named: [string, (keyof T.VmService)[]][] = [[word("on or off"), ["enabled", "pool"]], [word("folders"), ["folder", "discs"]], [word("network"), ["network"]], [word("drivers"), ["drivers"]], [word("shutting down"), ["end", "stop_seconds"]], [word("starting"), ["hold"]]];
+const named: [string, (keyof T.VmService)[]][] = [[word("Run virtual machines"), ["enabled"]], [word("Firmware settings and security chips are on"), ["pool"]], [word("Their files"), ["folder", "discs"]], [word("Usual network"), ["network"]], [word("Drivers for Windows"), ["drivers"]], [word("When the server shuts down"), ["end", "stop_seconds"]], [word("Don't start any machine by itself"), ["hold"]]];
 
 export function MachineSettings({ me, pools }: Page) {
   const g = useGet<T.VmService>("/vms/settings"), v = useGet<T.VmView>("/vms", 5), sys = useGet<T.System>("/system", 10), [mine, set] = useState<Partial<T.VmService>>({}), [saved, mark] = useState(false), d = useDo();
@@ -26,16 +26,15 @@ export function MachineSettings({ me, pools }: Page) {
         <div><dt>Programs</dt><dd class="num">{v.data?.qemu ? <>QEMU {v.data.qemu}<br />libvirt {v.data.libvirt}</> : <span class="soft">not started</span>}</dd></div>
         <div><dt>See also</dt><dd>{me.role === "admin" && <button type="button" class="link" onClick={() => logs("vms")}>Log of libvirt</button>}<br /><Link to="/settings/cores">CPU pinning</Link><br /><Link to="/settings/boot">Boot options</Link></dd></div></dl>
       <Check on={x.enabled} set={enabled => put({ enabled, pool: x.pool || open[0] || "" })}>Run virtual machines</Check>
-      <Field label="Firmware settings and security chips are on" help={open.length || x.pool ? "They're small, but an encrypted Windows can't be opened without them. The virtual disks are separate." : "Make or open a pool first."}><Select value={x.pool} set={pool => put({ pool })} of={x.pool ? [...new Set([x.pool, ...open])] : ["", ...open]} /></Field>
-      <Check on={x.hold} set={hold => put({ hold })} help="Temporarily. Each VM's setting is kept.">Don't start any machine by itself</Check></div></Card>
+      <Field label="Firmware settings and security chips are on" help={open.length || x.pool ? undefined : "Make or open a pool first."}><Select value={x.pool} set={pool => put({ pool })} of={x.pool ? [...new Set([x.pool, ...open])] : ["", ...open]} /></Field>
+      <Check on={x.hold} set={hold => put({ hold })}>Don't start any machine by itself</Check></div></Card>
     <Card title="Their files"><div class="stack"><Folder label="Folder for new virtual disks" value={x.folder} set={folder => put({ folder })} of="vms" /><Folder label="Folder with discs (.iso files)" value={x.discs} set={discs => put({ discs })} of="vms" /></div></Card>
-    <Card title="New machines"><div class="stack"><Field label="Usual network" help={x.network === "virbr0" ? "They reach your network and the internet. Nothing from outside reaches them." : x.network === "virbr1" ? "They reach each other and the server, and nothing else." : x.network.startsWith("direct:") ? "They get addresses from your router. The server itself can't reach them this way." : "They get addresses from your router, like computers of their own."}><Select value={x.network} set={network => put({ network })} of={nets} /></Field>
+    <Card title="New machines"><div class="stack"><Field label="Usual network" help={x.network === "virbr0" ? undefined : x.network === "virbr1" ? "They reach each other and the server, and nothing else." : x.network.startsWith("direct:") ? "They get addresses from your router. The server itself can't reach them this way." : "They get addresses from your router, like computers of their own."}><Select value={x.network} set={network => put({ network })} of={nets} /></Field>
       <p class="small soft aligned">Bridges and VLANs are made on the page <Link to="/settings/net">Network</Link>.</p></div></Card>
     <Drivers x={x} put={put} change={change} />
-    <Card title="When the server shuts down"><div class="stack"><Choice label="The machines" value={x.end} set={end => put({ end })} of={[["stop", "are shut down", "The system in each is asked to end, as with its own button."], ["save", "are hibernated", "Their memory is kept on the pool, which needs as much room as they use. They go on where they were at the next start."]]} />
-      <p class="small soft aligned">Each machine can have its own choice in its settings, under “Starting and stopping”.</p>
+    <Card title="When the server shuts down"><div class="stack"><Choice label="The machines" value={x.end} set={end => put({ end })} of={[["stop", "are shut down", "The VM is gracefully shut down."], ["save", "are hibernated", "The VM is placed into a hibernation state."]]} />
       {given.length > 0 ? <Note>{given.map(m => m.name).join(", ")} {given.length === 1 ? "has a device" : "have devices"} of the server, and can't be hibernated. Such machines are always shut down.</Note> : x.end === "save" && <p class="small soft aligned">Machines with a device of the server can't be hibernated. They're always shut down.</p>}
-      <Field label="Seconds to shut down" help="After that, a machine is switched off when its storage is closed or the server is."><input type="number" class="short" min={1} max={600} value={x.stop_seconds} onInput={e => put({ stop_seconds: +e.currentTarget.value })} /></Field></div></Card>
+      <Field label="Seconds given to the VM to shut down"><input type="number" class="short" min={1} max={600} value={x.stop_seconds} onInput={e => put({ stop_seconds: +e.currentTarget.value })} /></Field></div></Card>
   </fieldset>{change && <SaveBar changes={changes} busy={d.busy} error={d.error} saved={saved} save={save} undo={() => { set({}); d.clear(); }} />}</form>;
 }
 

@@ -89,6 +89,8 @@ export function Works({ done, kind }: { done?: () => void; kind?: string }) {
 }
 
 /** Which of the server's threads something may use, in words. */
-export const coresOf = (threads?: string, inside?: boolean) => threads ? <>{`Cores ${threads.replace(/-/g, " to ").replace(/,/g, ", ")}`}</> : inside ? <>all cores</> : <>All cores</>;
+/** Cores such as "4-7,9", as "4 to 7, 9". */
+export const spans = (l: string) => l.split(",").map(r => { const [a, b] = r.split("-"); return b ? word(`${a} to ${b}`) : a!; }).join(", ");
+export const coresOf = (threads?: string, inside?: boolean) => threads ? <>{`Cores ${spans(threads)}`}</> : inside ? <>all cores</> : <>All cores</>;
 export const Help = ({ label, children, help }: { label: string; children: ComponentChildren; help?: ComponentChildren }) => <div class="field"><span>{label}</span><div>{children}</div>{help && <small>{help}</small>}</div>;
 export { Field };

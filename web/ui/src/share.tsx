@@ -188,7 +188,7 @@ export function One({ share, list, me, users, pools, array, set, size, counting 
   const [base, begin] = useState<T.ShareShare>(() => plain(share)), f = useShare(share), d = useDo(), m = useDo(), e = useGet<T.Hollow>(`/shares/${encodeURIComponent(share.name)}/empty`);
   const [ask, about] = useState<"rename" | "remove" | "from" | "to">(), [saved, done] = useState(false), [left, gone] = useState(false), mover = useGet<T.Mover>("/mover", 5);
   const change = me.can.includes("shares:change"), i = list.findIndex(s => s.name === share.name), before = list[i - 1], after = list[i + 1];
-  const changes = change && !left ? differs(base, f.whole).map(c => c[0]) : [], there = JSON.stringify(plain(share)), moved = there !== JSON.stringify(base);
+  const people = new Set([...base.smb.write, ...base.smb.read, ...f.whole.smb.write, ...f.whole.smb.read]), changes = change && !left ? differs(base, f.whole).map(c => c[0]) : [], there = JSON.stringify(plain(share)), moved = there !== JSON.stringify(base);
   useEffect(() => { if (moved && !changes.length) { begin(plain(share)); f.put(share); } }, [there]);
   const save = () => d.go(async () => { const x = await call<T.Shares>("PUT", "/shares/" + encodeURIComponent(share.name), f.whole), s = x.shares.find(q => q.name === share.name); if (s) { begin(plain(s)); f.put(s); } set(x); done(true); });
   const on = share.on.map(n => capital(n.replace(/^disk(\d+)$/, "disk $1"))).join(", "), z = share.size;
@@ -207,7 +207,7 @@ export function One({ share, list, me, users, pools, array, set, size, counting 
     <fieldset class="plain" disabled={!change}>{change && list.length > 1 && <div class="row copies"><button type="button" onClick={() => about("from")}>Copy settings from …</button><button type="button" disabled={changes.length > 0} title={changes.length ? "Save your changes first" : undefined} onClick={() => about("to")}>Copy settings to …</button></div>}
       <Parts {...f} set={x => { f.set(x); done(false); }} share={share} isNew={false} users={users} pools={pools ?? []} array={array} /></fieldset>
     {change && <Card title="Rename or remove"><div class="row"><button type="button" disabled={changes.length > 0} onClick={() => about("rename")}>Rename …</button><button type="button" class="danger" onClick={() => about("remove")}>Remove …</button><span class="small soft">Only an empty share can be removed.</span></div></Card>}
-    {change && <SaveBar changes={changes} busy={d.busy} error={d.error} saved={saved} save={save} undo={() => { f.put(base); d.clear(); }} />}
+    {change && <SaveBar changes={changes.filter(c => !people.has(c))} own={changes.filter(c => people.has(c))} busy={d.busy} error={d.error} saved={saved} save={save} undo={() => { f.put(base); d.clear(); }} />}
     {ask === "from" && <CopyFrom share={f.whole} shares={list} close={() => about(undefined)} take={x => { f.put(x); done(false); about(undefined); }} />}
     {ask === "to" && <CopyTo share={share} shares={list} close={() => about(undefined)} done={x => { set(x); about(undefined); }} />}
     {ask === "rename" && <Rename share={share} close={() => about(undefined)} done={(x, to) => { go(address(to)); set(x); }} />}
@@ -215,4 +215,4 @@ export function One({ share, list, me, users, pools, array, set, size, counting 
   </div>;
 }
 
-export const Exported = ({ x }: { x: T.ShareSeen }) => x.smb.export === "no" ? <span class="soft">no</span> : <>{level[x.smb.security]}{x.smb.export === "hidden" && <> <Tag>hidden</Tag></>}{x.smb.time_machine && <> <Tag>Time Machine</Tag></>}</>;
+export const Exported = ({ x }: { x: T.ShareSeen }) => x.smb.export === "no" ? <span class="soft">disabled</span> : <>enabled{x.smb.export === "hidden" && <> <Tag>hidden</Tag></>}{x.smb.time_machine && <> <Tag>Time Machine</Tag></>}</>;

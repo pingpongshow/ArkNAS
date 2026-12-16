@@ -13,8 +13,7 @@ export function PythonSettings({ me }: Page) {
   if (me.role !== "admin") return <Note>Only administrators can see this.</Note>;
   if (!v) return <Wrong error={g.error} />;
   const act = (f: () => Promise<T.PythonView>) => d.go(async () => g.set(await f()));
-  return <><p class="soft">Scripts can be written in Python, and it's there in the terminal too. It's a part of the system and gets its updates with it. Commands at the start of the server are <Link to="/tools/scripts/new">a script</Link> with the plan "When the server starts".</p>
-    <Wrong error={d.error} />{v.why && <Note kind="warn">{sentence(v.why)}</Note>}
+  return <><Wrong error={d.error} />{v.why && <Note kind="warn">{sentence(v.why)}</Note>}
     <Card title="Python" icon="script"><dl class="plugfacts"><dt>Version</dt><dd>{v.version || <span class="bad">not there</span>}</dd><dt>pip</dt><dd>{v.pip ? <>{v.pip} <span class="soft">(gets the libraries for scripts)</span></> : <span class="soft">not there</span>}</dd><dt>Further libraries</dt><dd>{v.tool ? "can be installed for scripts, in folders of their own" : <span class="warn">This system lacks the tools for them.</span>}</dd><dt>Folder for them</dt><dd class="mono">{v.place}</dd></dl></Card>
     <Card flat title="Sets of libraries" icon="cubes" right={<button class="main" disabled={!v.tool} onClick={() => change("new")}>Add a shared set</button>}>
       {!v.sets.length ? <p class="in soft">None. A script gets one when you list its libraries.</p> : <div class="plugsets">{v.sets.map(s => <section key={s.id}>

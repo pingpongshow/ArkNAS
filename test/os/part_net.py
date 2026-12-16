@@ -12,7 +12,7 @@ def net(S):
     # Network
     n = g("/network"); c = n["cards"][0]; s, r = b("GET", "/network/cards/" + c["mac"]); check(s == 200 and r["driver"] == v(f"basename $(readlink /sys/class/net/{c['name']}/device/driver)").strip(), f"a card's driver {s} {r}")
     r = g("/network/routes")["routes"]; check(len([x for x in r if x["to"] in ("default", "0.0.0.0/0", "everything else")]) >= 1, f"its routes {r}")
-    r = g("/network/addresses")["addresses"]; check(r and any(x["works"] for x in r), f"its addresses {r}")
+    r = g("/network/addresses")["addresses"]; check(r and all(set(x) == {"url"} for x in r) and ".local" in r[0]["url"], f"its addresses {r}")
     s, r = b("POST", "/network/names/try", {"name": "example.org", "servers": ["10.0.2.250"]}); check(s == 200 and r["servers"] and not r["servers"][0]["works"] and r["servers"][0]["why"], f"a name server that isn't there {s} {r}")
     s, r = b("PUT", "/network", {**n["config"], "descriptions": {c["mac"]: "To the cellar"}}); check(s == 200, f"a description {s} {r}")
     if r and r.get("key"): s, x = b("POST", "/network/confirm", {"key": r["key"]}); check(s in (200, 204), f"kept {s} {x}")
@@ -52,7 +52,7 @@ def net(S):
     s, r = b("POST", "/files/find", {"path": "/etc", "name": "shadow"}); check(s >= 400, f"but not in the system {s} {r}")
 
     # The console
-    r = g("/system/keyboards"); de = next((x for x in r if x["code"] == "de"), {}); check({"at": "right of L", "gives": "ö"} in de.get("try", []) and {"at": "right of T", "gives": "z"} in de["try"] and r[0]["code"] == "" and sum(1 for x in r if len(x["try"]) < 3) < len(r) // 4, f"what the keys give {de} of {len(r)}, without: {[x['code'] for x in r if len(x['try']) < 3]}")
+    r = g("/system/keyboards"); de = next((x for x in r if x["code"] == "de"), {}); check(de.get("name") and r[0]["code"] == "" and len(r) > 20 and all(set(x) == {"code", "name"} for x in r), f"the keyboards to choose from {de} of {len(r)}")
     s, r = b("PUT", "/system/settings", {"screen_minutes": 7}); check(s >= 400, f"other times aren't there {s} {r}")
     s, r = b("PUT", "/system/settings", {"screen_minutes": 10, "keep_commands": True, "keyboard": "de"}); check(s == 200 and "/etc/arknas/commands" in v("bash -lc 'echo $HISTFILE'") and "udiaeresis" in v("dumpkeys -C /dev/tty1 | grep 'keycode  26'"), f"it's used at once {s} {v('dumpkeys -C /dev/tty1 | grep -m1 -E \"keycode +26\"')}")
     v("printf 'echo one\\n' > /etc/arknas/commands; chmod 600 /etc/arknas/commands"); v("sync"); p.v.off(); p.on(); b2 = S["Browser"](p); poll(lambda: b2("POST", "/auth/login", {"name": "anna", "password": pw})[0] == 200, 90, 2)

@@ -5,7 +5,7 @@ import { useState } from "preact/hooks";
 import { useGet } from "./api";
 import { PackGet, PackNotes, PackRemove, PackState, PackVersion, PackWrong, usePack } from "./plugpack";
 import type * as T from "./types";
-import { Card, Link, Note, Wrong } from "./ui";
+import { Card, Link, Wrong } from "./ui";
 import { Icon } from "./icons";
 
 export function Nvidia({ me }: Page) {
@@ -24,10 +24,8 @@ export function Nvidia({ me }: Page) {
         <dl class="plugfacts small"><dt>Family</dt><dd>{c.family || "not known"}{c.chip && <span class="soft"> ({c.chip})</span>}</dd><dt>Place</dt><dd class="mono">{c.place}</dd><dt>Maker and product</dt><dd class="mono">{c.number}</dd>
           <dt>Number</dt><dd>{c.uuid ? <Copy text={c.uuid} /> : <span class="soft">It has one once the driver is loaded.</span>}</dd>
           <dt>Used by</dt><dd>{c.users.length ? <ul class="plain">{c.users.map(u => <li key={u.kind + u.name}><Link to={u.kind === "machine" ? "/vms" : "/docker"}>{u.name}</Link> <span class="soft">{u.kind === "machine" ? "virtual machine" : "container"}</span></li>)}</ul> : <span class="soft">nothing now</span>}</dd></dl>
-        {c.driver === "vfio-pci" && <p class="small soft">It's kept for virtual machines, so containers can't use it.</p>}</section>)}</div>}
-        {!!cards.data?.length && <p class="small soft">With its number, a container can ask for one certain card.</p>}</Card>
-    </div><div><PackVersion p={p} change={change} usual="Recommended for this card" all="The newest steady one that knows the cards in this computer." />
-      {boxes.length > 0 && v.package && <Note>A change waits until nothing uses the cards, or for a restart. Now these containers do: {boxes.join(", ")}.</Note>}</div></div></>;
+        {c.driver === "vfio-pci" && <p class="small soft">It's kept for virtual machines, so containers can't use it.</p>}</section>)}</div>}</Card>
+    </div><div><PackVersion p={p} change={change} usual="Recommended for this card" all="The newest steady one that knows the cards in this computer." /></div></div></>;
 }
 
 function Copy({ text }: { text: string }) {

@@ -1,9 +1,9 @@
 // The pieces that all pages are made of.
-import type { ComponentChildren, JSX } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { render, type ComponentChildren, type JSX } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Refused } from "./api";
 import { Icon, iconOf } from "./icons";
-import { word } from "./words";
+import { one, word } from "./words";
 
 type Kids = { children?: ComponentChildren };
 
@@ -43,9 +43,9 @@ export function Select({ value, set, of, ...p }: { value: string; set: (s: strin
 }
 
 let radios = 0;
-export function Choice({ label, value, set, of }: { label: string; value: string; set: (s: string) => void; of: [string, string, string?][] }) {
+export function Choice({ label, value, set, of, bare }: { label: string; value: string; set: (s: string) => void; of: [string, string, string?][]; bare?: boolean }) {
   const [name] = useState(() => "r" + radios++);
-  return <div class="field" role="radiogroup" aria-labelledby={name}><span id={name}>{label}</span><div class="radios">{of.map(([v, t, h]) => <label class="check" key={v}><input type="radio" name={name} checked={v === value} onChange={() => set(v)} /><span>{t}{h && <small>{h}</small>}</span></label>)}</div></div>;
+  return <div class="field" role="radiogroup" aria-labelledby={name}><span id={name} class={bare ? "unseen" : undefined}>{label}</span><div class="radios">{of.map(([v, t, h]) => <label class="check" key={v}><input type="radio" name={name} checked={v === value} onChange={() => set(v)} /><span>{t}{h && <small>{h}</small>}</span></label>)}</div></div>;
 }
 
 /** A window in front of the page. */
@@ -92,23 +92,51 @@ export type Choosable = false | undefined | "" | "-" | [string, () => void, stri
 
 /** A button with several things to choose from. */
 export function Menu({ label, items, quiet, dots, face }: { label: string; quiet?: boolean; dots?: boolean; face?: ComponentChildren; items: Choosable[] }) {
-  const [at, open] = useState<{ top: string; right?: string; left?: string } | null>(null);
-  const box = useRef<HTMLDivElement>(null);
+  const [up, open] = useState(false);
+  const box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null), host = useRef<HTMLDivElement | null>(null), fresh = useRef(false);
+  const shut = (back: boolean) => { open(false); if (back) button.current?.focus(); };
   useEffect(() => {
-    if (!at) return;
-    const away = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === "Escape" : e.type === "scroll" || !box.current?.contains(e.target as Node)) open(null); };
-    for (const t of ["mousedown", "keydown", "scroll"]) addEventListener(t, away, true);
-    return () => { for (const t of ["mousedown", "keydown", "scroll"]) removeEventListener(t, away, true); };
-  }, [at]);
+    if (!up) return;
+    const away = (e: Event) => {
+      const t = e.target instanceof Node ? e.target : null, inside = !!t && !!host.current?.contains(t);
+      if (e instanceof KeyboardEvent) { if (e.key === "Escape") shut(inside || t === button.current); }
+      else if (e.type === "scroll" || e.type === "resize" ? !inside : !inside && !(t && box.current?.contains(t))) open(false);
+    };
+    for (const t of ["mousedown", "keydown", "scroll", "resize"]) addEventListener(t, away, true);
+    return () => { for (const t of ["mousedown", "keydown", "scroll", "resize"]) removeEventListener(t, away, true); };
+  }, [up]);
+  // The list lives at the end of the page (or of the dialog it's in), so that no card or table with
+  // scrolling can cut it off.
+  useLayoutEffect(() => {
+    if (!up) return;
+    const h = document.createElement("div");
+    h.className = "menu menuhost";
+    (box.current?.closest("dialog[open]") ?? document.body).append(h);
+    host.current = h;
+    return () => { render(null, h); h.remove(); host.current = null; };
+  }, [up]);
   // Lines only stand between things.
   const list = items.filter(Boolean).filter((x, i, l) => x !== "-" || i < l.length - 1 && l[i + 1] !== "-" && l.slice(0, i).some(y => y !== "-")) as ("-" | [string, () => void, string?])[];
+  useLayoutEffect(() => {
+    const h = host.current;
+    if (!up || !h) return;
+    const keys = (e: KeyboardEvent) => {
+      const all = [...h.querySelectorAll<HTMLElement>("[role=menuitem]")], i = all.indexOf(document.activeElement as HTMLElement);
+      const to = ({ ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 } as Record<string, number>)[e.key];
+      if (to !== undefined) { e.preventDefault(); all[(to + all.length) % all.length]?.focus(); }
+      else if (e.key === "Tab") shut(true);
+    };
+    render(<div role="menu" aria-label={label} onKeyDown={keys}>{list.map((x, i) => x === "-" ? <hr key={i} /> : <button type="button" role="menuitem" key={x[0]} onClick={() => { shut(true); x[1](); }}>{x[2] && <Icon name={x[2]} size={18} thick={2} />}{x[0]}</button>)}</div>, h);
+    // Below the button if it fits, else above, and always within the window.
+    const m = h.firstElementChild as HTMLElement, r = button.current!.getBoundingClientRect(), high = m.offsetHeight, wide = m.offsetWidth;
+    const top = r.bottom + 4 + high <= innerHeight - 40 ? r.bottom + 4 : r.top - 4 - high >= 8 ? r.top - 4 - high : Math.max(8, innerHeight - 40 - high);
+    m.style.top = top + "px";
+    m.style.left = Math.min(Math.max(8, face ? r.left : r.right - wide), innerWidth - 8 - wide) + "px";
+    if (fresh.current) { fresh.current = false; (m.querySelector("[role=menuitem]") as HTMLElement | null)?.focus(); }
+  });
   if (!list.length) return face ? <>{face}</> : null;
   return <div class="menu" ref={box}>
-    <button type="button" class={face ? "face" : quiet || dots ? "quiet" : ""} aria-label={face || dots ? label : undefined} title={face || dots ? label : undefined} aria-haspopup="menu" aria-expanded={!!at} onClick={e => {
-      const r = e.currentTarget.getBoundingClientRect(), high = list.reduce((n, x) => n + (x === "-" ? 9 : 32), 12);
-      open(at ? null : { top: (r.bottom + high <= innerHeight - 40 ? r.bottom + 4 : r.top - high >= 12 ? r.top - high - 4 : Math.max(8, innerHeight - 40 - high)) + "px", ...(face ? { left: r.left + "px" } : { right: innerWidth - r.right + "px" }) });
-    }}>{face ?? (dots ? <Icon name="dots" size={18} thick={2.8} /> : `${label} ▾`)}</button>
-    {at && <div role="menu" style={at}>{list.map((x, i) => x === "-" ? <hr key={i} /> : <button type="button" role="menuitem" key={x[0]} onClick={() => { open(null); x[1](); }}>{x[2] && <Icon name={x[2]} size={18} thick={2} />}{x[0]}</button>)}</div>}
+    <button type="button" ref={button} class={face ? "face" : quiet || dots ? "quiet" : ""} aria-label={face || dots ? label : undefined} title={face || dots ? label : undefined} aria-haspopup="menu" aria-expanded={up} onClick={() => { fresh.current = !up; open(!up); }}>{face ?? (dots ? <Icon name="dots" size={18} thick={2.8} /> : `${label} ▾`)}</button>
   </div>;
 }
 
@@ -135,13 +163,13 @@ addEventListener("popstate", e => {
 }, true);
 addEventListener("beforeunload", e => { if (unsaved) e.preventDefault(); });
 
-/** Saves a whole page. It stays in view, and says what isn't saved. */
-export function SaveBar({ changes, busy, error, save, undo, saved, yes = "Save", more }: { changes: string[]; busy: boolean; error?: Error; save: () => void; undo: () => void; saved?: boolean; yes?: string; more?: ComponentChildren }) {
-  const [to, ask] = useState<string>(), some = changes.length > 0;
+/** Saves a whole page. It stays in view, and says what isn't saved: parts of the page, which are looked up in the language, and own, names that people gave, which stay as they are. */
+export function SaveBar({ changes, own = [], busy, error, save, undo, saved, yes = "Save", more }: { changes: string[]; own?: string[]; busy: boolean; error?: Error; save: () => void; undo: () => void; saved?: boolean; yes?: string; more?: ComponentChildren }) {
+  const [to, ask] = useState<string>(), names = [...changes.map(c => one(c)), ...own], some = names.length > 0;
   useEffect(() => { unsaved = some ? { at: location.pathname, ask } : undefined; return () => { unsaved = undefined; }; }, [some]);
-  return <div class={"savebar" + (some ? " on" : "")}><Wrong error={error} /><div class="row"><span role="status">{some ? <>Not saved yet: <strong>{changes.slice(0, 6).join(", ")}</strong>{changes.length > 6 && ` and ${changes.length - 6} more`}</> : saved ? <span class="good">Saved</span> : <span class="soft">Everything is saved.</span>}</span>
+  return <div class={"savebar" + (some ? " on" : "")}><Wrong error={error} /><div class="row"><span role="status">{some ? <>Not saved yet: <strong>{names.slice(0, 6).join(", ")}</strong>{changes.length > 6 && ` and ${changes.length - 6} more`}</> : saved ? <span class="good">Saved</span> : <span class="soft">Everything is saved.</span>}</span>
     <span class="right"><button type="button" disabled={!some || busy} onClick={undo}>Discard</button>{more}<button type="button" class="main" disabled={!some || busy} onClick={save}>{yes}</button></span></div>
-    {to !== undefined && <Dialog title="Leave without saving?" close={() => ask(undefined)} submit={() => { unsaved = undefined; ask(undefined); move(to); }}><p>Not saved yet: {changes.join(", ")}.</p><footer><button type="button" onClick={() => ask(undefined)} autofocus>Stay here</button><button class="danger">Leave</button></footer></Dialog>}</div>;
+    {to !== undefined && <Dialog title="Leave without saving?" close={() => ask(undefined)} submit={() => { unsaved = undefined; ask(undefined); move(to); }}><p>Not saved yet: {names.join(", ")}.</p><footer><button type="button" onClick={() => ask(undefined)} autofocus>Stay here</button><button class="danger">Leave</button></footer></Dialog>}</div>;
 }
 
 /** Some choices side by side. */

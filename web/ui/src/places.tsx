@@ -28,8 +28,8 @@ export const tools: Group[] = [
 /** Parts of pages that the search finds by themselves: where they are, their name, the page they belong to, and more words. */
 const parts: [string, string, string, string, boolean?][] = [
   ["/settings/access/api", "API and keys for programs", "Management access", "api tokens keys openapi programs home assistant monitor"],
-  ["/settings/net/names", "Names and routes", "Network", "name servers dns domain gateway static route table"],
-  ["/settings/net/out", "Way to the internet", "Network", "proxy outgoing http_proxy", true],
+  ["/settings/net/names", "DNS and Routes", "Network", "name servers dns domain gateway static route table"],
+  ["/settings/net/out", "Internet Connection", "Network", "proxy outgoing http_proxy", true],
 ];
 /** Where pages were in earlier versions. */
 export const moved: Record<string, string> = { "settings/start": "tools/drive", "settings/unraid": "tools/unraid", "settings/programs": "settings/access/api", "tools/plugins": "plugins", "tools/programs": "tools/processes", "docker/store": "apps", "settings/users": "users", "tools/repair": "tools/files", "tools/help": "tools/about" };

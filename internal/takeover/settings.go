@@ -508,6 +508,15 @@ func (f *Found) ScriptList() []Script {
 	return out
 }
 
+// serialUPS says whether Unraid watched a UPS at a serial port.
+func (f *Found) serialUPS() bool {
+	u, err := unraidcfg.ReadKV(f.file("plugins", "dynamix.apcupsd", "dynamix.apcupsd.cfg"))
+	if err != nil || u["SERVICE"] != "enable" {
+		return false
+	}
+	return slices.Contains([]string{"smart", "simple", "custom"}, strings.ToLower(u["UPSCABLE"])) || slices.Contains([]string{"apcsmart", "dumb"}, strings.ToLower(u["UPSTYPE"])) || strings.Contains(u["DEVICE"], "tty")
+}
+
 // Others says what else was set up there and isn't taken over.
 func (f *Found) Others() (out []string) {
 	for _, x := range []struct {
@@ -522,6 +531,7 @@ func (f *Found) Others() (out []string) {
 		{f.Domain || f.ident["SECURITY"] == "ads", "The server was in a Windows domain (Active Directory). Join it again in the settings, because the password for that isn't on the stick. Its people then keep their files"},
 		{strings.TrimSpace(f.text("smb-extra.conf")) != "", "There are extra settings for Samba (smb-extra.conf). Look through them, and add what you still need on the page for sharing"},
 		{len(f.dynamix["notify"]) > 0, "Ways of getting messages have to be set up again, because their passwords aren't read"},
+		{f.serialUPS(), "The UPS at a serial port isn't taken over. Only one at USB or in the network works here"},
 	} {
 		if x.there {
 			out = append(out, x.says)

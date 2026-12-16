@@ -33,7 +33,7 @@ const took = (l?: T.LastRan) => l?.ended ? (+new Date(l.ended) - +new Date(l.at)
 export function Schedules({ me, array, pools, again }: Page) {
   const g = useGet<T.Planned[]>("/schedules", 10), c = useCare(), d = useDo(), [open, show] = useState(""), [ask, plan] = useState<{ title: string; ask: T.Ask }>();
   if (!g.data) return <Wrong error={g.error} />;
-  const all = g.data.filter(p => p.needed), not = g.data.filter(p => !p.needed), change = me.can.includes("storage:change");
+  const all = g.data.filter(p => p.needed), change = me.can.includes("storage:change");
   const start = (p: T.Planned): (() => void) | undefined => {
     const go = (path: string, body?: unknown) => () => d.go(async () => { await call("POST", path, body); g.again(); });
     if (p.running) return;
@@ -49,7 +49,7 @@ export function Schedules({ me, array, pools, again }: Page) {
   };
   return <><Day all={all} />
     <Wrong error={d.error ?? (c.x ? undefined : c.error)} />
-    <Card flat title="What runs by itself" icon="table"><div class="over"><table class="plans"><thead><tr><th>What</th><th>How often</th><th>Next time</th><th>The last time</th><th /></tr></thead><tbody>
+    <Card flat title="System scheduled tasks" icon="table"><div class="over"><table class="plans"><thead><tr><th>What</th><th>How often</th><th>Next time</th><th>The last time</th><th /></tr></thead><tbody>
       {all.map(p => { const k = kinds[p.kind], at = key(p), run = start(p), on = open === at, Part = k?.part; return <Fragment key={at}><tr class={on ? "open" : ""}>
         <td><span class="what"><Icon name={k?.icon ?? "clock"} size={20} /><span>{Part ? <button type="button" class="link" aria-expanded={on} onClick={() => show(on ? "" : at)}><strong>{title(p)}</strong></button> : <Link to={k?.to?.(p) ?? "/"}><strong>{title(p)}</strong></Link>}<div class="small soft">{about(p)}</div></span></span></td>
         <td>{!p.on ? <Tag>off</Tag> : <Every p={p} />}</td>
@@ -57,7 +57,6 @@ export function Schedules({ me, array, pools, again }: Page) {
         <td><Last l={p.last} /></td>
         <td class="act"><div class="row">{run && <button type="button" disabled={d.busy} onClick={run}>Run now</button>}{Part && <button type="button" class="quiet" aria-label={`Settings of ${title(p)}`} title="Settings" onClick={() => show(on ? "" : at)}><Icon name={on ? "up" : "down"} size={18} /></button>}</div></td></tr>
         {on && Part && c.x && <tr class="more"><td colSpan={5}><fieldset disabled={!change} class="card bare"><div class="in"><Part x={c.x} put={c.put} /></div></fieldset></td></tr>}</Fragment>; })}</tbody></table></div></Card>
-    {not.length > 0 && <details class="unneeded"><summary>Not needed on this server: {not.map(p => kinds[p.kind]?.name ?? p.kind).join(", ")}</summary><ul>{not.map(p => <li key={key(p)}><strong>{kinds[p.kind]?.name ?? p.kind}</strong>: {p.why}</li>)}</ul></details>}
     {change && c.changed.length > 0 && <SaveBar changes={c.changed.map(k => ({ mover: "Mover", parity_check: "Parity check", pools: "Pools", disks: "Health tests" } as Record<string, string>)[k] ?? k)} busy={c.busy} error={c.error} saved={c.saved} save={async () => { if (await c.save()) g.again(); }} undo={c.undo} />}
     {ask && <Plan {...ask} close={() => plan(undefined)} done={() => { again(); g.again(); }} />}</>;
 }

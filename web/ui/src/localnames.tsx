@@ -4,6 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import { call, sentence, useGet } from "./api";
 import type * as T from "./types";
 import { Card, Check, Dialog, Field, Menu, Note, Select, Sure, Tag, Text, useDo, Wrong } from "./ui";
+import { listedParts } from "./words";
 
 export function LocalNames({ me }: Page) {
   const g = useGet<T.NamesView>("/names", 5), d = useDo(), [edit, open] = useState<{ at: number; name: T.NamesName }>(), [gone, drop] = useState<number>(), [end, ask] = useState(false), [tie, link] = useState(false), [off, cut] = useState(false), [many, list] = useState(false);
@@ -30,7 +31,7 @@ export function LocalNames({ me }: Page) {
       {v.pihole.why && <Note kind="warn">{sentence(v.pihole.why)}</Note>}
       {!v.pihole.on && v.pihole.entered.length > 0 && <Note kind="warn">These names are still in Pi-hole: {v.pihole.entered.join(", ")}. They are removed as soon as it answers. {change && <button type="button" class="link" onClick={() => d.go(async () => g.set(await call<T.NamesView>("DELETE", "/names/pihole")))}>Leave them there</button>}</Note>}
       {v.pihole.on && !other && <Note>.local names work without a DNS server. Choose another ending, such as home.arpa, to use Pi-hole.</Note>}</div></Card>
-    {other && !(v.pihole.on && !v.pihole.why) && <Note>Names that don't end in .local have to be known to your router or your own DNS server. Let them point to {v.addresses.map((a, i) => <span key={a}>{i ? " or " : ""}<span class="mono">{a}</span></span>)}.{ending !== "local" && <> If it can, one entry for <span class="mono">*.{ending}</span> is enough for all of them.</>}</Note>}
+    {other && !(v.pihole.on && !v.pihole.why) && <Note>Names that don't end in .local have to be known to your router or your own DNS server. Let them point to {listedParts(v.addresses.map(a => <span key={a} class="mono">{a}</span>), true)}.{ending !== "local" && <> If it can, one entry for <span class="mono">*.{ending}</span> is enough for all of them.</>}</Note>}
     {tie && <Link now={v.pihole} close={() => link(false)} save={async x => { g.set(await call<T.NamesView>("PUT", "/names/pihole", x)); link(false); }} />}
     {off && <Sure title="Disconnect Pi-hole?" yes="Disconnect" close={() => cut(false)} go={async () => { g.set(await call<T.NamesView>("PUT", "/names/pihole", { on: false })); cut(false); }}><p>The names that this server entered are removed from Pi-hole. Everything else there stays.</p></Sure>}
     {many && <Many ending={ending} all={v.names} close={() => list(false)} save={async l => { await put({ on: true, names: [...v.names, ...l] }); list(false); }} />}

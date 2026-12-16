@@ -13,12 +13,12 @@ export function Console({ me }: Page) {
   const change = me.can.includes("settings:change"), g = useGet<T.Machine>("/system/settings"), keys = useGet<T.Keyboard[]>("/system/keyboards"), d = useDo();
   const [mine, set] = useState<Partial<T.Machine>>({}), [saved, mark] = useState(false), [gone, ask] = useState(false), [done, say] = useState(false), [size, resize] = useState(kept("terminal size") ?? "14"), [lines, keep] = useState(kept("terminal lines") ?? "10000");
   if (!g.data || !keys.data) return <Wrong error={g.error ?? keys.error} />;
-  const x = { ...g.data, ...mine }, put = (y: Partial<T.Machine>) => { set({ ...mine, ...y }); mark(false); }, at = keys.data.find(k => k.code === x.keyboard);
+  const x = { ...g.data, ...mine }, put = (y: Partial<T.Machine>) => { set({ ...mine, ...y }); mark(false); };
   const changes = (Object.keys(mine) as (keyof T.Machine)[]).filter(k => mine[k] !== g.data![k]).map(k => names[k] ?? k);
   return <><fieldset disabled={!change}><Card title="The server's own screen" icon="keyboard"><div class="stack">
-    <Field label="Keyboard" help={at?.try.length ? <>{"With this one, "}{at.try.map((k, i) => <span key={k.at}>{i > 0 && (i === at.try.length - 1 ? " and " : ", ")}{`the key ${k.at} gives `}<kbd>{k.gives}</kbd></span>)}.</> : "Only for a keyboard that is plugged into the server."}>
+    <Field label="Keyboard" help="Only for a keyboard that is plugged into the server.">
       <Select value={x.keyboard} set={keyboard => put({ keyboard })} of={keys.data.map((k): [string, string] => [k.code, k.name])} /></Field>
-    <Field label="Screen goes dark" help="Any key wakes it. It has no effect on computers without a screen."><Select value={String(x.screen_minutes)} set={v => put({ screen_minutes: +v })} of={[["0", word("never")], ["5", "after 5 minutes"], ["10", "after 10 minutes"], ["15", "after 15 minutes"], ["30", "after 30 minutes"], ["60", "after an hour"]]} /></Field></div></Card>
+    <Field label="Screen goes dark"><Select value={String(x.screen_minutes)} set={v => put({ screen_minutes: +v })} of={[["0", word("never")], ["5", "after 5 minutes"], ["10", "after 10 minutes"], ["15", "after 15 minutes"], ["30", "after 30 minutes"], ["60", "after an hour"]]} /></Field></div></Card>
     <Card title="Commands" icon="script"><div class="stack"><Check on={x.keep_commands} set={keep_commands => put({ keep_commands })} help="The last 2000 commands of root. Off: cleared at each restart. A leading space leaves a command out.">Keep commands over a restart</Check>
       {me.role === "admin" && <div class="next row"><button type="button" onClick={() => ask(true)}>Forget them now …</button>{done && <span class="good" role="status">Forgotten</span>}</div>}</div></Card></fieldset>
     <Card title="Terminals in this browser" icon="windows"><div class="stack"><p class="small soft">Only for you, in this browser. It counts for the next terminal that you open.</p>

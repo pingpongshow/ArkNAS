@@ -47,7 +47,7 @@ export function Looks({ me, c, put: keep, busy, editing }: { me: T.Me; c: T.Them
         ["Save it as a file", () => { const a = document.createElement("a"); a.download = t.name.replace(/[^\p{L}\p{N}]+/gu, "-") + ".json"; a.href = "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ arknas_theme: 1, theme: t }, null, 1)); a.click(); }],
         mine && ["Remove it", () => put({ own: c.own.filter(o => o !== t), light: c.light === t.name ? built[0]!.name : c.light, dark: c.dark === t.name ? built[1]!.name : c.dark })]]} /></div></div>; })}</div>
       <p class="small soft">A theme is only a list of colours and sizes, so one from somebody else can't do any harm.</p></Card>
-    {me.role === "admin" && <Card title="For everybody"><p>The page to sign in, and people who haven't chosen anything, can look like this too.</p><button disabled={d.busy || busy} onClick={() => d.go(async () => { await call("PUT", "/auth/look/everybody", c); await keep({}); say("Everybody gets this look now, until they choose their own."); })}>Use my choice for everybody</button></Card>}
+    {me.role === "admin" && <Card title="Global theme"><p>The page to sign in, and people who haven't chosen anything, can look like this too.</p><button disabled={d.busy || busy} onClick={() => d.go(async () => { await call("PUT", "/auth/look/everybody", c); await keep({}); say("Everybody gets this look now, until they choose their own."); })}>Use my choice for everybody</button></Card>}
   </>;
 }
 

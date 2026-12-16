@@ -189,3 +189,21 @@ func TestMachines(t *testing.T) {
 		t.Errorf("%s %s %+v", a, b, vs)
 	}
 }
+
+func TestSerialUPS(t *testing.T) {
+	for cfg, want := range map[string]bool{
+		"SERVICE=\"enable\"\r\nUPSCABLE=\"smart\"\r\nUPSTYPE=\"apcsmart\"\r\nDEVICE=\"/dev/ttyS0\"\r\n": true,
+		"SERVICE=\"enable\"\r\nUPSCABLE=\"usb\"\r\nUPSTYPE=\"usb\"\r\nDEVICE=\"\"\r\n":                  false,
+		"SERVICE=\"disable\"\r\nUPSCABLE=\"simple\"\r\nUPSTYPE=\"dumb\"\r\n":                            false,
+	} {
+		d := t.TempDir()
+		lay(t, d, map[string]string{"config/super.dat": "x", "config/plugins/dynamix.apcupsd/dynamix.apcupsd.cfg": cfg})
+		f, err := Load(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(strings.Join(f.Others(), "\n"), "serial"); got != want {
+			t.Errorf("%q: %v", cfg, got)
+		}
+	}
+}

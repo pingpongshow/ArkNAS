@@ -8,6 +8,7 @@ import { TrialStart, useTrial } from "./trial";
 import { Folder } from "./fields";
 import type * as T from "./types";
 import { Card, Check, Link, Note, Select, Sure, Tag, useDo, Wrong } from "./ui";
+import { listed } from "./words";
 
 const Says = ({ all }: { all: string[] }) => all.length ? <ul class="small soft">{all.map(n => <li key={n}>{sentence(n)}</li>)}</ul> : null;
 
@@ -126,7 +127,7 @@ export function Takeover(p: Page) {
     <Boxes c={x} pools={pools} take={take} again={c.again} trial={trying} />
     {trying ? (x.vms.on || x.vms.machines.length > 0) && <Card title="Virtual machines"><p class="soft">They aren't part of the trial. You can take them over once you keep using ArkNAS.</p></Card> : <Machines c={x} pools={pools} take={take} />}
     <Copies c={x} busy={d.busy} take={take} />
-    {x.network && <Card title="Network"><div class="stack"><p>On Unraid, the server had {x.network.config.links.map(l => address(l.address)).join(" and ")}{x.network.config.links.some(l => l.vlans.length) && ", and VLANs"}.</p><Says all={x.network.notes} />
+    {x.network && <Card title="Network"><div class="stack"><p>On Unraid, the server had {listed(x.network.config.links.map(l => address(l.address)))}{x.network.config.links.some(l => l.vlans.length) && ", and VLANs"}.</p><Says all={x.network.notes} />
       {!x.network.sure && <p class="small soft">It isn't certain which network card was which. Check that on the next page.</p>}
       <div><button onClick={() => { history.pushState({ network: x.network!.config }, "", "/settings/net"); dispatchEvent(new PopStateEvent("popstate")); scrollTo(0, 0); }}>Fill in the network page with it</button></div></div></Card>}
     {x.vpn && <Card title="VPN"><div class="stack"><p>Unraid let devices connect from outside with WireGuard. If you take that over, they go on working as they are. Their keys are read from the stick for that, so it has to be plugged in.</p>

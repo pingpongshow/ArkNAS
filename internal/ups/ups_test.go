@@ -57,9 +57,8 @@ func (h *toy) Off(cut bool, _ string) error {
 }
 func (h *toy) Ask(string, int, string) (map[string]string, error) { return h.v, h.fail }
 func (h *toy) Find() []Found                                      { return []Found{{"x", "y"}} }
-func (h *toy) Drivers() []string                                  { return []string{"usbhid-ups", "apcsmart"} }
+func (h *toy) Drivers() []string                                  { return []string{"usbhid-ups"} }
 func (h *toy) AskAPC(string, int) (map[string]string, error)      { return h.v, h.fail }
-func (h *toy) Lines() []Line                                      { return []Line{{Device: "ttyS0"}} }
 func (h *toy) CanTest() bool                                      { return h.tests }
 func (h *toy) Test() error                                        { h.test++; return nil }
 
@@ -156,7 +155,7 @@ func TestFind(t *testing.T) {
 }
 
 func TestValid(t *testing.T) {
-	for _, s := range []Settings{{Mode: "usb"}, {Mode: "x", Charge: 1}, {Mode: "usb", Charge: 1, Driver: "../x"}, {Mode: "network", Charge: 1}, {Mode: "network", Charge: 1, Host: "a b"}, {Mode: "network", Charge: 1, Host: "a", Name: "x\ny"}, {Mode: "usb", Charge: 99}, {Mode: "network", Host: "a", Charge: 1, Port: 70000}, {Mode: "serial", Charge: 1, Driver: "apcsmart", Line: "../null"}, {Mode: "serial", Charge: 1, Driver: "usbhid-ups", Line: "ttyS0"}, {Mode: "apcupsd", Charge: 1}} {
+	for _, s := range []Settings{{Mode: "usb"}, {Mode: "x", Charge: 1}, {Mode: "usb", Charge: 1, Driver: "../x"}, {Mode: "network", Charge: 1}, {Mode: "network", Charge: 1, Host: "a b"}, {Mode: "network", Charge: 1, Host: "a", Name: "x\ny"}, {Mode: "usb", Charge: 99}, {Mode: "network", Host: "a", Charge: 1, Port: 70000}, {Mode: "serial", Charge: 1, Driver: "apcsmart"}, {Mode: "apcupsd", Charge: 1}} {
 		if s.Valid() == nil {
 			t.Errorf("%+v was taken", s)
 		}
@@ -234,7 +233,7 @@ func TestTestAndOutages(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.Tick()
-	if v := m.View(); !v.Test.Can || *v.State.Watts != 200 || len(v.Serial) != 1 || v.Would == nil {
+	if v := m.View(); !v.Test.Can || *v.State.Watts != 200 || v.Would == nil {
 		t.Errorf("%+v", v)
 	}
 	if len(m.Values(true)) != 4 || len(m.Values(false)) != 3 {
@@ -278,13 +277,19 @@ func TestCommand(t *testing.T) {
 	}
 }
 
-func TestLines(t *testing.T) {
+// An earlier version could watch a UPS at a serial port. That starts as none.
+func TestOldSerial(t *testing.T) {
 	d := t.TempDir()
-	os.MkdirAll(d+"/serial/by-id", 0o755)
-	os.WriteFile(d+"/ttyUSB0", nil, 0o644)
-	os.Symlink("../../ttyUSB0", d+"/serial/by-id/usb-Example_Serial_Cable-if00-port0")
-	os.WriteFile(d+"/s", []byte("serinfo:1.0 driver revision:\n0: uart:16550A port:000003F8 irq:4 tx:0 rx:0\n1: uart:unknown port:000002F8 irq:3\n"), 0o644)
-	if l := lines(d+"/s", d); len(l) != 2 || l[0].Device != "ttyS0" || l[1] != (Line{"ttyUSB0", "Example Serial Cable"}) {
-		t.Errorf("%+v", l)
+	os.WriteFile(filepath.Join(d, "ups.toml"), []byte("mode = \"serial\"\nline = \"ttyS0\"\ndriver = \"apcsmart\"\ncharge = 30\nminutes = 5\n"), 0o644)
+	var said []string
+	m := &Manager{File: filepath.Join(d, "ups.toml"), Host: &toy{}, Persist: func() error { return nil }, Log: func(s string) { said = append(said, s) }}
+	if err := m.Load(); err != nil {
+		t.Fatal(err)
+	}
+	if v := m.View(); v.Settings.Mode != "off" || len(said) != 1 || !strings.Contains(said[0], "serial") {
+		t.Errorf("%+v %q", v.Settings, said)
+	}
+	if err := m.Set(Settings{Mode: "serial", Charge: 30, Driver: "apcsmart"}); err == nil || !strings.Contains(err.Error(), "serial") {
+		t.Error(err)
 	}
 }

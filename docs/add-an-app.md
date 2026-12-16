@@ -6,11 +6,11 @@ This says how to write a description for the list, try it on your own ArkNAS ser
 
 The easiest way to a good description is a container that already works.
 
-1. On your server, open **Docker, Add a container** and fill in the image, its ports, folders and values, the way the program's own manual says. Or bring a `docker run` line or a Compose file: **Docker, Add a container, From a “docker run” line** takes one apart.
+1. On your server, open **Docker, Add, A single container** and fill in the image, its ports, folders and values, the way the program's own manual says. Or bring a `docker run` line or a Compose file: **Docker, Add, From a “docker run” line** takes one apart.
 2. Start it, and use it for a while. Restart the server once: it has to come back by itself.
 3. On the container's page, open **What will be run** and choose **A template**. That is the `[app]` part of a description, in the same form as here. Download it.
 
-A program made of several containers is a Compose group (**Docker, Add a group**). Its description has a `[group]` part instead of `[app]`, with the Compose file in `compose`.
+A program made of several containers is a Compose group (**Docker, Add, A Compose file**). Its description has a `[group]` part instead of `[app]`, with the Compose file in `compose`.
 
 ## 2. Write the description
 
@@ -72,4 +72,4 @@ Open a pull request at https://github.com/pingpongshow/arknas-apps with the desc
 
 ## A plugin
 
-A plugin is a description in `plugins/<name>.toml` and, if it has one, a picture in `plugins/icons/<name>.png`. Its `id` is the name of the file. It runs in a container of its own, and gets only what its `[needs]` asks for, after the owner agrees. Try it the same way, through your own list: it then shows under **Plugins, From your lists**. How to write one is in the README of the list.
+A plugin is a description in `plugins/<name>.toml` and, if it has one, a picture in `plugins/icons/<name>.png`. Its `id` is the name of the file. It runs in a container of its own, and gets only what its `[needs]` asks for, after the owner agrees. Try it the same way, through your own list: it then shows under **Plugins, Available, From your lists**. How to write one is in the README of the list.

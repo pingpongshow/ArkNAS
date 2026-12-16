@@ -5,7 +5,7 @@ import { ago, bytes, call, sentence, useGet, when } from "./api";
 import { Icon } from "./icons";
 import { Power } from "./power";
 import type * as T from "./types";
-import { Card, Check, Field, Link, Note, Sure, Tag, Text, useDo, Wrong } from "./ui";
+import { Card, Check, Field, Note, Sure, Tag, Text, useDo, Wrong } from "./ui";
 import { word } from "./words";
 
 const least = 4e9;
@@ -20,7 +20,7 @@ export function StartDrive({ me }: Page) {
   return <><Wrong error={g.error ?? d.error} />
     {v.moved && <Note kind="good"><strong>This worked: the server started from the new drive.</strong> Keep the former one. It still starts this server, and asks before it opens the array with its older settings.</Note>}
     {s?.takes && <Note kind="warn"><strong>The server runs from the spare.</strong> The computer didn't start from {s.name}. {s.state === "same" ? "That drive is there and can be read, so perhaps only the order in the BIOS is another one." : "That drive can't be found. If it's broken, let the spare be the boot drive from now on, and then make a new spare."}{change && <div class="row"><button type="button" onClick={() => finish("stay")}>Let it be the boot drive …</button></div>}</Note>}
-    <section class="card big bootNow"><Pair inside={v.inside} spare={!!s} state={s?.state ?? ""} /><div class="stack"><h2>{v.inside ? "The server starts from an internal drive" : "The server starts from a USB stick"}</h2><p><strong>{v.name && v.name !== v.device ? v.name : word("The drive")}</strong> <span class="soft">{v.device.replace("/dev/", "")}, {bytes(v.bytes)}</span></p><p class="soft">It has two versions of the system and all settings. The system runs in memory, so little is written there. The settings can be saved elsewhere too, on the page <Link to="/tools/config">Config</Link>.</p>
+    <section class="card big bootNow"><Pair inside={v.inside} spare={!!s} state={s?.state ?? ""} /><div class="stack"><h2>{v.inside ? "The server starts from an internal drive" : "The server starts from a USB stick"}</h2><p><strong>{v.name && v.name !== v.device ? v.name : word("The drive")}</strong> <span class="soft">{v.device.replace("/dev/", "")}, {bytes(v.bytes)}</span></p>
       {s && !s.takes && <p><strong>Spare: {s.name}</strong> <Tag kind={states[s.state]?.[0]}>{states[s.state]?.[1] ?? s.state}</Tag>{s.seen && <span class="small soft"> {s.state === "absent" ? "last seen" : "compared"} {ago(s.seen)}</span>}{s.why && <span class="small warn"><br />{sentence(s.why)}</span>}</p>}
       {s && !s.takes && change && <div class="row"><button type="button" class="quiet" onClick={() => finish("alone")}>End the spare …</button></div>}</div></section>
     {running && <Card title={w.spare ? "The spare is being written" : "The new drive is being written"}><div class="stack"><p>{w.drive} is written, and then read again to see whether it keeps everything.</p><progress max={100} value={w.percent} aria-label="Progress" /><p class="small soft num">{w.percent} %</p></div></Card>}

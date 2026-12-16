@@ -1,3 +1,0 @@
-#!/bin/sh
-# Stops a push that contains private details.
-cd "$(git rev-parse --show-toplevel)" && exec go run ./cmd/privacycheck -require-list

@@ -32,7 +32,7 @@ export function useCare() {
 
 export function ParityPart({ x, put }: Care) {
   const c = x.parity_check, check = (y: Partial<T.Schedule>) => put({ parity_check: { ...c, ...y } });
-  return <div class="stack"><p class="soft">It reads every disk and compares it with parity. So hidden errors are found before a disk is lost.</p><div class="two">
+  return <div class="stack"><div class="two">
     <Field label="How often"><Select value={c.every} set={every => check({ every, day: c.day || 1, month: c.month || 1 })} of={[["off", "Never"], ["week", "Every week"], ["month", "Every month"], ["quarter", "Every three months"], ["year", "Every year"]]} /></Field>
     {c.every === "week" && <Field label="On"><Select value={String(c.weekday ?? 0)} set={v => check({ weekday: +v })} of={days.map((n, i): [string, string] => [String(i), n])} /></Field>}
     {["month", "quarter", "year"].includes(c.every) && <Field label="On day" help="In shorter months, the last day."><Num value={c.day ?? 1} min={1} max={31} set={day => check({ day })} /></Field>}
@@ -49,8 +49,8 @@ const careOf = (w: string): Partial<T.MoverCare> => { const [n, h, date, , d] = 
 
 export function MoverPart({ x, put }: Care) {
   const m = x.mover, mover = (y: Partial<T.MoverCare>) => put({ mover: y });
-  return <div class="stack"><p class="soft">It moves files between the two places of a share, usually from a fast pool to the array.</p>
-    <Check on={m.every !== "never"} set={on => mover({ every: on ? "day" : "never" })} help="Otherwise it only runs when you start it.">Move files by a plan</Check>
+  return <div class="stack"><p class="soft">It moves files between the two drives, usually from a cache.</p>
+    <Check on={m.every !== "never"} set={on => mover({ every: on ? "day" : "never" })}>Move files on a schedule</Check>
     <div class="two">{m.every !== "never" && <Often one steady value={planOf(m)} set={w => mover(careOf(w))} only={["hour", "day", "week", "month"]} />}
       <Field label="Only from pools that are fuller than, in percent" help="0 always moves."><Num value={m.only_above_percent} min={0} max={99} set={only_above_percent => mover({ only_above_percent })} /></Field>
       <Field label="Only files older than, in days" help="0 moves all."><Num value={m.older_than_days} min={0} set={older_than_days => mover({ older_than_days })} /></Field></div>
@@ -63,8 +63,8 @@ export const TrimPart = ({ x, put }: Care) => <div class="two"><Field label="Tel
 export const FromPart = ({ x, put }: Care) => <Field label="Not before" help="Both begin within three hours after this time."><Time value={x.pools.from} set={from => put({ pools: { from } })} /></Field>;
 
 export const TestPart = ({ x, put }: Care) => <div class="two">
-  <Field label="Short health test" help="It takes two minutes."><Select value={String(x.disks.short_test_days)} set={v => put({ disks: { short_test_days: +v } })} of={[["0", word("never")], ["1", "every day"], ["7", "every week"], ["14", "every two weeks"], ["30", "every 30 days"]]} /></Field>
-  <Field label="Long health test" help="It takes hours. The drive can be used meanwhile."><Select value={String(x.disks.extended_test_days)} set={v => put({ disks: { extended_test_days: +v } })} of={[["0", word("never")], ["30", "every 30 days"], ["60", "every 60 days"], ["91", "every three months"], ["182", "every six months"]]} /></Field></div>;
+  <Field label="Short health test"><Select value={String(x.disks.short_test_days)} set={v => put({ disks: { short_test_days: +v } })} of={[["0", word("never")], ["1", "every day"], ["7", "every week"], ["14", "every two weeks"], ["30", "every 30 days"]]} /></Field>
+  <Field label="Long health test"><Select value={String(x.disks.extended_test_days)} set={v => put({ disks: { extended_test_days: +v } })} of={[["0", word("never")], ["30", "every 30 days"], ["60", "every 60 days"], ["91", "every three months"], ["182", "every six months"]]} /></Field></div>;
 
 /** Drives that wake up together. */
 export function Together({ x, put }: { x: T.Care; put: (g: string[][]) => void }) {

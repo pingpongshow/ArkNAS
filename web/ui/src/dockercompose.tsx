@@ -9,6 +9,7 @@ import { Folder } from "./fields";
 import { Icon } from "./icons";
 import type * as T from "./types";
 import { Card, Check, Dialog, Field, go, Link, Menu, Note, SaveBar, says, Select, State, Tag, Text, useDo, Wrong } from "./ui";
+import { word } from "./words";
 
 /** The values of a file such as "PORT=80", and the same text with one of them changed. */
 export const envOf = (env = "") => new Map(env.split("\n").map(l => /^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=(.*)$/.exec(l)).filter(m => !!m).map(m => [m![1]!, m![2]!.trim().replace(/^(["'])(.*)\1$/, "$2")]));
@@ -181,7 +182,7 @@ function One({ name, tab, me }: Page & { name: string; tab?: string }) {
   if (!old.data) return <><Subs now="" /><Wrong error={old.error} /></>;
   const was = old.data, can = me.can.includes("docker:change"), boxes = all.data?.apps.filter(a => a.stack === name) ?? [], up = all.data?.state === "running", runs = boxes.filter(a => a.state === "running").length;
   const put = (y: Partial<T.DockerStack>) => { set({ ...mine, ...y }); mark(false); agree(false); }, show = (k: string) => { turn(k); history.replaceState(history.state, "", "/docker/group/" + encodeURIComponent(name) + (k === "file" ? "" : "/" + k)); };
-  const names: Record<string, string> = { compose: "Compose file", override: "changes to it", env: "values", comment: "comment", start: "start", order: "order", updates: "updates", recipe: "new description" };
+  const names: Record<string, string> = { compose: "Compose file", override: "changes to it", env: word("values"), comment: "comment", start: word("start"), order: word("order"), updates: word("updates"), recipe: "new description" };
   const changes = (Object.keys(mine) as (keyof T.DockerStack)[]).filter(k => (mine[k] ?? "") !== (was[k] ?? "") && names[k]).map(k => names[k]!), text = ["compose", "override", "env"].some(k => changes.includes(names[k]!));
   const act = (what: string) => d.go(async () => { await call("POST", group(name, "/" + what)); follow(true); said.again(); show("said"); all.again(); });
   const save = (go_: boolean) => d.go(async () => {

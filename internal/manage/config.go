@@ -142,13 +142,6 @@ func (x Machine) valid() error {
 type Keyboard struct {
 	Code string `json:"code"`
 	Name string `json:"name"`
-	Try  []Key  `json:"try"` // some keys by which one sees whether it's the right one
-}
-
-// Key is what a key gives, and where it is.
-type Key struct {
-	At    string `json:"at"` // "right of L", as on an American keyboard
-	Gives string `json:"gives"`
 }
 
 // Darks are the minutes to choose from, after which the server's own screen goes dark.
@@ -159,49 +152,16 @@ const commands = "commands"
 
 func init() { not = append(not, commands) }
 
-// tryKeys are the keys in which keyboards differ most.
-var tryKeys = []struct{ code, at string }{{"21", "right of T"}, {"39", "right of L"}, {"26", "right of P"}, {"12", "right of 0"}}
-
-var signs = map[string]string{"semicolon": ";", "bracketleft": "[", "minus": "-", "plus": "+", "equal": "=", "slash": "/", "apostrophe": "'", "quote": "'", "asciicircum": "^", "grave": "`", "asciitilde": "~", "colon": ":", "comma": ",", "period": ".", "question": "?", "exclam": "!", "underscore": "_", "asterisk": "*", "parenleft": "(", "parenright": ")", "braceleft": "{", "at": "@", "numbersign": "#", "dollar": "$", "percent": "%", "ampersand": "&", "quotedbl": "\"", "backslash": "\\", "bar": "|", "less": "<", "greater": ">", "bracketright": "]",
-	"dead_acute": "´", "dead_grave": "`", "dead_circumflex": "^", "dead_diaeresis": "¨", "dead_tilde": "~", "dead_cedilla": "¸", "dead_caron": "ˇ", "dead_ring": "˚"}
-
-// gives reads from a file with keys what some of them give.
-func gives(b string) []Key {
-	out := []Key{}
-	for _, t := range tryKeys {
-		for _, l := range strings.Split(b, "\n") {
-			f := strings.Fields(l)
-			if len(f) < 4 || f[0] != "keycode" || f[1] != t.code || f[2] != "=" {
-				continue
-			}
-			x := strings.TrimPrefix(f[3], "+")
-			if h, ok := strings.CutPrefix(x, "U+"); ok {
-				if n, err := strconv.ParseUint(h, 16, 32); err == nil && unicode.IsGraphic(rune(n)) {
-					x = string(rune(n))
-				}
-			} else if s := signs[x]; s != "" {
-				x = s
-			}
-			if utf8.RuneCountInString(x) == 1 {
-				out = append(out, Key{t.at, x})
-			}
-			break
-		}
-	}
-	return out
-}
-
 // keyboards has a file with keys for each, and their names in "list".
 var keyboards = "/usr/share/arknas/keyboards/"
 
 // Keyboards are all that the system knows.
 func Keyboards() []Keyboard {
-	out := []Keyboard{{"", "American", []Key{{"right of T", "y"}, {"right of L", ";"}, {"right of P", "["}, {"right of 0", "-"}}}}
+	out := []Keyboard{{"", "American"}}
 	b, _ := os.ReadFile(keyboards + "list")
 	for _, l := range strings.Split(string(b), "\n") {
 		if c, n, ok := strings.Cut(l, "\t"); ok {
-			k, _ := os.ReadFile(keyboards + c)
-			out = append(out, Keyboard{c, n, gives(string(k))})
+			out = append(out, Keyboard{c, n})
 		}
 	}
 	return out

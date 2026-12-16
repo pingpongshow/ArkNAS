@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"os/exec"
 	"os/user"
@@ -29,20 +28,14 @@ const (
 func (l Linux) Serve(s Settings) error {
 	conf := map[string]string{}
 	if s.Own() {
-		d, port := s.Driver, "auto"
-		if s.Mode == "serial" {
-			port = "/dev/" + s.Line
-			if _, err := os.Stat(port); err != nil {
-				return fmt.Errorf("there is no serial port %s", s.Line)
-			}
-		}
+		d := s.Driver
 		if d == "" {
 			d = "usbhid-ups"
 		}
 		if !slices.Contains(l.Drivers(), d) {
 			return fmt.Errorf("there is no driver named %s", d)
 		}
-		conf["ups.conf"] = fmt.Sprintf("maxretry = 3\nretrydelay = 5\n[ups]\n\tdriver = %s\n\tport = %s\n\tdesc = \"At this server\"\n", d, port)
+		conf["ups.conf"] = fmt.Sprintf("maxretry = 3\nretrydelay = 5\n[ups]\n\tdriver = %s\n\tport = auto\n\tdesc = \"At this server\"\n", d)
 		listen := "LISTEN 127.0.0.1 3493\n"
 		if s.Share {
 			listen = "LISTEN 0.0.0.0 3493\nLISTEN :: 3493\n"
@@ -129,8 +122,6 @@ func (l Linux) Test() error {
 
 func (Linux) AskAPC(host string, port int) (map[string]string, error) { return AskAPC(host, port) }
 
-func (Linux) Lines() []Line { return lines("/proc/tty/driver/serial", "/dev") }
-
 func run(a ...string) error {
 	out, err := exec.Command(a[0], a[1:]...).CombinedOutput()
 	if s := strings.TrimSpace(string(out)); err != nil && s != "" {
@@ -158,15 +149,9 @@ func (Linux) Ask(host string, port int, name string) (map[string]string, error) 
 
 func (Linux) Find() []Found { return find("/usr/lib/udev/rules.d/62-nut-usbups.rules", "/sys") }
 
-// Drivers are those for USB, the usual one first, and then those for a serial port.
+// Drivers are those for USB, the usual one first.
 func (Linux) Drivers() (out []string) {
-	all := []string{"usbhid-ups", "nutdrv_qx", "blazer_usb", "tripplite_usb", "bcmxcp_usb", "richcomm_usb", "riello_usb", "nutdrv_atcl_usb", "dummy-ups"}
-	for _, d := range slices.Sorted(maps.Keys(Serial)) {
-		if !slices.Contains(all, d) {
-			all = append(all, d)
-		}
-	}
-	for _, d := range all {
+	for _, d := range []string{"usbhid-ups", "nutdrv_qx", "blazer_usb", "tripplite_usb", "bcmxcp_usb", "richcomm_usb", "riello_usb", "nutdrv_atcl_usb", "dummy-ups"} {
 		if _, err := os.Stat(filepath.Join(programs, d)); err == nil {
 			out = append(out, d)
 		}

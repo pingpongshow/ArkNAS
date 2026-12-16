@@ -140,7 +140,7 @@ function Devices({ v, change }: Part) {
     {rented > 0 && only !== "rented" && <p class="small soft">{rented} exit nodes of Mullvad aren't in this list. Choose “Mullvad” above to see them.</p>}</>;
 }
 
-const names: Record<keyof Settings, string> = { on: "Switched on", server: "Own server", networks: "Networks", exit: "The internet for others", accept: "Networks of others", use: "Way to the internet", away: "Home network", names: "Names", ssh: "SSH", closed: "What can be reached", files: "Received files", port: "Port", relay: "Relay" };
+const names: Record<keyof Settings, string> = { on: "Switch it on", server: "A server of my own (Headscale)", networks: "Networks", exit: "The internet", accept: "Networks that other devices offer", use: "Way to the internet", away: "The network at home can be reached meanwhile", names: "Names of the other devices", ssh: "Sign in with SSH", closed: "What can be reached on this server", files: "Files that are sent to this server", port: "Fixed port", relay: "Port as a relay" };
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? "") === JSON.stringify(b ?? "") || (a || "") === (b || "");
 
 function Change({ v, set: show, change }: Part) {

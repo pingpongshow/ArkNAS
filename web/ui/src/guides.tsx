@@ -50,7 +50,7 @@ const all: [string, string, string, string][] = [
   ["security", security, "key", "Users and roles, second factor, HTTPS, SSH, API keys and the firewall."],
   ["updates", updates, "history", "System updates on trial, going back, plugins and containers."],
   ["apps", apps, "cubes", "Install programs, every setting of a container, and how templates are written."],
-  ["all-settings", every, "lines", "What each page under Settings is for."],
+  ["all-settings", every, "lines", "What each page under Settings and Tools is for."],
   ["backups", backups, "archive", "Copies of what you can't replace, and how to get files back."],
   ["away", away, "globe", "VPN, Tailscale, or a page for everybody. And what never to open."],
   ["settings", settings, "gear", "Save all settings, take them to another computer, or begin anew."],

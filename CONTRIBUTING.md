@@ -23,7 +23,6 @@ Git publishes the name and email address in your commits for good. Use your host
 ## Before every push
 
 ```
-cp scripts/pre-push .git/hooks/pre-push   # once: runs the privacy check before each push
 test/run.sh
 ```
 

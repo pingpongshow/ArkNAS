@@ -12,8 +12,8 @@ Never open the ports of the server's own pages, SSH or the shares in your router
 
 ## VPN
 
-1. Open Settings, VPN, and switch it on.
-2. Open the UDP port that is shown there in your router, and lead it to this server.
+1. Open Settings, VPN, and choose "Allow VPN access to this server".
+2. In your router, pass on (forward) the UDP port shown under Port to this server.
 3. Choose "Add a device …", give it a name, and say what it may reach.
 4. Scan the square code with the WireGuard app on your phone, or save the file for a computer.
 
@@ -21,15 +21,17 @@ The page can check whether your home has an address that is reached from outside
 
 Every device gets a key of its own. If a phone is lost, remove only this one.
 
+The tab Another Server makes a tunnel to another server and lists it under Other servers. Through a provider leads the whole server, or only chosen containers, out through a VPN company.
+
 ## Tailscale
 
 1. Install the Tailscale package under Plugins, and switch it on under Settings, Tailscale.
 2. Open the page to sign in, and allow the server.
 3. Install the Tailscale app on your phone or computer, and sign in with the same account.
 
-Under its settings you choose whether the server also leads to your home's network, and which of its parts can't be reached that way.
+Its pages say which networks this server offers to your devices, and what can be reached on this server that way: these pages, shares, or both.
 
-**Only one container.** A container can be a device of its own at Tailscale. Switch on "A device of its own" in its settings, under Network and ports. Then you can share your films with somebody, and they see nothing else of your server. Sign it in under Settings, Tailscale, Containers.
+**Only one container.** A container can be a device of its own at Tailscale. Switch on "Use Tailscale" in its settings, under Network and ports. Then you can share your films with somebody, and they see nothing else of your server. Sign it in under Settings, Tailscale, Containers.
 
 ## A page for everybody
 

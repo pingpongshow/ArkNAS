@@ -6,7 +6,7 @@ import type * as T from "./types";
 import { Card, Check, Choice, Field, Link, Meter, Note, SaveBar, Select, Text, Wrong } from "./ui";
 import { Whole } from "./whole";
 
-const named: Partial<Record<keyof T.Settings, string>> = { shares: "Disks and new shares", direct_off: "Whole disks and pools" };
+const named: Partial<Record<keyof T.Settings, string>> = { shares: "Disks and new shares", direct_off: "Whole disks and pools in the network" };
 
 export function ShareSettings({ me, array, pools }: Page) {
   const c = useCare(), shares = useGet<T.Shares>("/shares"), users = useGet<T.People>(me.role === "admin" ? "/users" : null), change = me.can.includes("storage:change");
@@ -27,14 +27,13 @@ export function ShareSettings({ me, array, pools }: Page) {
         <td class="small">{used(d) ? <span class="good">yes</span> : <span class="soft">no</span>}</td></tr>; })}</tbody></table></div>
       {!disks.some(used) && <Note kind="bad">No disk is left for new files. Shares on the array could only be read and changed, but nothing could be added.</Note>}
       <p class="soft small">A share can narrow this further in its own settings. Files that are on a disk stay there and stay visible, whatever is chosen here. {empty.length > 0 && <>To take the files off a disk, use <Link to="/tools/shift">Move between disks</Link>.</>}</p></div></Card>}
-    <Card title="A new share begins with" icon="add"><div class="stack"><p class="soft">Only what the form shows at first. Shares that exist don't change.</p><div class="two">
+    <Card title="A new share begins with" icon="add"><div class="stack"><div class="two">
       <Field label="New files go to"><Select value={n.primary} set={primary => fresh({ primary, ...(primary === "array" || !primary || primary === n.secondary ? { secondary: "" } : {}) })} of={[["", disks.length || !ps.length ? "the array" : `the pool ${ps[0]!.name}`], ...places.filter(p => p[0] !== (disks.length ? "array" : "pool:" + ps[0]?.name))]} /></Field>
-      {first !== "array" && <Field label="The mover takes them later to"><Select value={n.secondary || "none"} set={v => fresh({ secondary: v === "none" ? "" : v, primary: first })} of={[["none", "nowhere, they stay there"], ...places.filter(p => p[0] !== first)]} /></Field>}
+      {first !== "array" && <Field label="The mover later moves the files to"><Select value={n.secondary || "none"} set={v => fresh({ secondary: v === "none" ? "" : v, primary: first })} of={[["none", "nowhere, they stay there"], ...places.filter(p => p[0] !== first)]} /></Field>}
       <Field label="Least free space" help="When less is free, new files go to the next disk, or to the second place."><Text class="short" value={n.minimum_free} set={minimum_free => fresh({ minimum_free })} placeholder="50GB" /></Field>
       <Field label="Who may use it"><Select value={n.security || "private"} set={v => fresh({ security: v === "private" ? "" : v })} of={[["private", "Only the users that you choose"], ["secure", "Everybody reads, some also write"], ["public", "Everybody reads and writes"]]} /></Field></div>
-      <Check on={n.hidden} set={hidden => fresh({ hidden })} help="It opens for those who type its name.">Don't list it in the network</Check></div></Card>
+      <Check on={n.hidden} set={hidden => fresh({ hidden })}>Hide from the network</Check></div></Card>
     <Card title="Whole disks and pools in the network" icon="globe"><Check on={!c.x.direct_off} set={on => c.put({ direct_off: !on })} help="Only for the people chosen below.">Offer them</Check></Card></fieldset>
     {change && <SaveBar changes={c.changed.map(k => named[k] ?? k)} busy={c.busy} error={c.error} saved={c.saved} save={c.save} undo={c.undo} />}
-    {shares.data && <Whole array={array} pools={pools ?? []} shares={shares.data.shares} users={users.data?.users ?? []} change={change && me.role === "admin"} off={c.x.direct_off} />}
-    <details class="unneeded"><summary>Settings that aren't needed here</summary><ul><li><strong>User shares</strong> are always on. They are what the server is for.</li><li><strong>Exclusive shares</strong>: a share that is only on a pool is as fast as the pool by itself.</li><li><strong>Hard links</strong> always work.</li><li><strong>Direct IO</strong> and the number of open files are set by the system.</li></ul></details></>;
+    {shares.data && <Whole array={array} pools={pools ?? []} shares={shares.data.shares} users={users.data?.users ?? []} change={change && me.role === "admin"} off={c.x.direct_off} />}</>;
 }

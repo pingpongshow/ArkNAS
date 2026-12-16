@@ -17,7 +17,6 @@ button.copy { padding: .15rem .3rem; min-height: 0; line-height: 1; display: inl
 .folds > header h2 { flex: 1; } .folds > header h2 button { all: unset; display: flex; align-items: center; gap: .8rem; cursor: pointer; width: 100%; } .folds > header h2 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; } .folds > header h2 button .icon:last-child { color: var(--soft); }
 .folds:has(> header [aria-expanded=false]) { margin-bottom: .45rem; }
 .head.inner { margin-top: 1.4rem; }
-.addresses td { vertical-align: middle; }
 .asks { list-style: none; margin: 0; padding: 0 .8rem .8rem; } .asks li { border-top: 1px solid var(--line); }
 .ask { all: unset; cursor: pointer; display: grid; grid-template-columns: 4.4rem minmax(12rem, 22rem) minmax(0, 1fr); gap: .3rem 1rem; padding: .45rem 0; width: 100%; align-items: baseline; } .ask code { overflow-wrap: anywhere; } .ask .tag { justify-self: start; } .ask:hover code { color: var(--link); } .ask:focus-visible { outline: 2px solid var(--accent); }
 .asks .one { padding: 0 0 1rem 5.4rem; } .snip { display: flex; gap: .5rem; align-items: start; } .snip pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--sunk); border-radius: var(--round); padding: .5rem .7rem; flex: 1; min-width: 0; font-size: .86rem; } .asks .log { max-height: 20rem; }

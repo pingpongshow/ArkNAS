@@ -27,7 +27,7 @@ You can start without parity and add it later.
 
 ## Change the array
 
-Stop the array first. Then, in the disk's menu or under "More":
+Stop the array first. Then, in the menu (⋯) of the disk or of the array:
 
 | Task | Menu entry |
 |---|---|
@@ -59,10 +59,10 @@ A share is a folder that spans the array and pools. Shares, "Make a share":
 |---|---|
 | New files go to | The array, a pool, or a pool first and later to the array (by the mover) |
 | Disks | Which array disks it may use |
-| Method | High-water, most-free or fill-up: which disk gets the next file |
-| Split level | Which folders stay together on one disk |
-| Windows and Mac | Off, everybody reads, or chosen users; Time Machine |
-| NFS | Off, or which computers may read or write |
+| Which disk gets a new file | Fill the disks in large steps (usual), the one with the most free space, or one after the other |
+| Folders that stay together | Which folders stay together on one disk |
+| Windows and Mac (SMB) | Off or on, Show it in the network, Who may use it, For Time Machine |
+| Linux and others (NFS) | Off, or which computers may read or write |
 
 **Mover:** moves files from a pool to the array (or back), every night by default. Settings, Disk settings sets the time and conditions.
 
@@ -78,14 +78,23 @@ Every share on a ZFS pool is a dataset. Tools, ZFS:
 - **Restore** a whole dataset, or copy single files out of a snapshot.
 - **A folder becomes a dataset**: it's copied and verified first, so it needs its size free for a while.
 - **Encrypted datasets** with a password of their own.
+- **Hide this dataset** takes it out of the list. "Show hidden" shows it again, and Settings, Hidden lists all of them, each with "Show it as usual".
 
 Snapshots aren't a backup: they are lost with the pool.
 
 ## Spin-down, temperatures and health
 
 - Settings, Disk settings: when idle disks spin down, warning temperatures, parity-check schedule.
-- Each disk's menu: "Test its health" (SMART short or long test) and "All readings".
+- Each disk's menu: "Test the drive …" (array) or "Test its health …" (pools and other drives) runs a SMART short or long test. "All about the drive" has "All readings".
 - Disks in a group spin up together, so files spread over several disks don't wait several times.
+
+## Move files between disks
+
+Tools, Move between disks: empty an array disk, or make room on it, or have a folder on a single disk, so only that one wakes when it's used. "Show what would be moved" first lists every file and where it goes; nothing moves until you choose "Move them". "The last time" says how the last run went.
+
+## Where each drive is
+
+Tools, Drive bays: "Draw the bays of your case …", then put each drive in its bay. A drive can blink, so you find it before you pull it. A note per bay can hold, for example, the warranty. Tools, Changes to storage lists every change to the array and pools, step by step.
 
 ## Other drives
 

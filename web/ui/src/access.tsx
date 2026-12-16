@@ -15,13 +15,12 @@ export function Access(p: Page) {
       <p class="soft">From outside, use the <Link to="/settings/vpn">VPN</Link> or <Link to="/settings/tailscale">Tailscale</Link> rather than opening a port in your router.</p></>}</>;
 }
 
-const kinds: Record<string, string> = { name: "Local name", number: "IP address", certificate: "Certificate name", vpn: "VPN", tailscale: "Tailscale" };
 
-/** Every way to these pages, and whether it works. */
+/** Every way to these pages. */
 function Addresses() {
-  const g = useGet<T.Reached>("/network/addresses", 30), here = location.origin;
-  return <Card flat title="Addresses of this server" icon="globe">{!g.data ? <div class="in">{g.error ? <Wrong error={g.error} /> : <p class="soft">Trying them …</p>}</div> : <div class="over"><table class="addresses"><thead><tr><th>Address</th><th>Type</th><th>Now</th></tr></thead><tbody>
-    {g.data.addresses.map(a => <tr key={a.url}><td><span class="copyline"><a class="mono" href={a.url}>{a.url}</a><Copy text={a.url} label="Copy the address" /></span></td><td>{kinds[a.of]}</td><td>{a.works ? <Tag kind="good">{a.url === here ? "you are here" : "answers"}</Tag> : <><Tag kind="bad">doesn't answer</Tag> <span class="small soft">{sentence(a.why ?? "")}</span></>}</td></tr>)}</tbody></table></div>}</Card>;
+  const g = useGet<T.Reached>("/network/addresses", 30);
+  return <Card flat title="Server Addresses" icon="globe">{!g.data ? <div class="in">{g.error ? <Wrong error={g.error} /> : <p class="soft">Looking …</p>}</div> : <div class="over"><table><tbody>
+    {g.data.addresses.map(a => <tr key={a.url}><td><span class="copyline"><a class="mono" href={a.url}>{a.url}</a><Copy text={a.url} label="Copy the address" /></span></td></tr>)}</tbody></table></div>}</Card>;
 }
 
 function Pages({ change }: { change: boolean }) {

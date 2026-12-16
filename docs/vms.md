@@ -19,7 +19,7 @@ For Windows, add the virtio-win driver disc (Settings, Virtual machines, Drivers
 |---|---|
 | Screen in the browser | "Screen". Keyboard, Ctrl + Alt + Del, paste text, full screen |
 | Screen in another program | "Remote Viewer …" (a file for virt-viewer), or VNC if switched on for the machine |
-| Start, shut down, hibernate | The machine's menu. "Turn it off" is like pulling the plug |
+| Start, shut down, hibernate | The machine's menu. "Switch off …" is like pulling the plug |
 | Start with the server | "Starts itself", with an order and a delay |
 | Snapshots | "Make a snapshot …". Go back to one, or remove it |
 | Copy a machine | "Keep as a template …", or a full copy |

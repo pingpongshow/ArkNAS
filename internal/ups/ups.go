@@ -18,10 +18,9 @@ import (
 
 // Settings are the owner's choices.
 type Settings struct {
-	// Mode is "off", "usb", "serial" for an older one at a serial port, "network" for one at
-	// another computer that runs NUT, or "apcupsd" if that one runs apcupsd.
+	// Mode is "off", "usb", "network" for one at another computer that runs NUT, or "apcupsd"
+	// if that one runs apcupsd. One at a serial port ("serial") isn't supported any more.
 	Mode   string `toml:"mode" json:"mode"`
-	Line   string `toml:"line,omitempty" json:"line,omitempty"`     // the serial port, such as ttyS0
 	Driver string `toml:"driver,omitempty" json:"driver,omitempty"` // of one at USB; empty for the usual one
 	Host   string `toml:"host,omitempty" json:"host,omitempty"`     // the other computer
 	Port   int    `toml:"port,omitempty" json:"port,omitempty"`
@@ -38,27 +37,14 @@ type Settings struct {
 
 var (
 	goodDriver = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{1,40}$`)
-	goodLine   = regexp.MustCompile(`^tty(S|USB|ACM)[0-9]{1,3}$`)
 	goodName   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,60}$`)
 )
 
-// Serial are NUT's drivers for a serial port, and what they're for.
-var Serial = map[string]string{
-	"apcsmart":     "APC Smart-UPS with a serial cable of its own",
-	"nutdrv_qx":    "Simple ones of many makers (Megatec, Voltronic)",
-	"mge-shut":     "MGE and Eaton",
-	"bcmxcp":       "Powerware",
-	"powercom":     "Powercom",
-	"tripplitesu":  "Tripp Lite SmartOnline",
-	"cyberpower":   "CyberPower, older ones",
-	"powerpanel":   "CyberPower with PowerPanel",
-	"riello_ser":   "Riello",
-	"metasys":      "Meta System",
-	"liebert-esp2": "Liebert GXT",
-}
+// errSerial refuses a UPS at a serial port.
+var errSerial = errors.New("a UPS at a serial port isn't supported any more. Connect it by USB or through the network")
 
 // Own says whether it's at this computer.
-func (s Settings) Own() bool { return s.Mode == "usb" || s.Mode == "serial" }
+func (s Settings) Own() bool { return s.Mode == "usb" }
 
 // Usual is what is set before anybody changes it.
 func Usual() Settings { return Settings{Mode: "off", Charge: 30, Minutes: 5} }
@@ -71,21 +57,12 @@ func (s *Settings) Valid() error {
 	if s.Most < 0 || s.Most > 100000 {
 		return errors.New("choose up to 100000 watts")
 	}
-	if s.Mode != "serial" {
-		s.Line = ""
-	}
 	switch s.Mode {
 	case "", "off":
 		s.Mode = "off"
 		return nil
 	case "serial":
-		if !goodLine.MatchString(s.Line) {
-			return errors.New("choose the serial port")
-		}
-		if _, ok := Serial[s.Driver]; !ok {
-			return errors.New("choose what kind of UPS it is")
-		}
-		s.Host, s.Port, s.Name = "", 0, ""
+		return errSerial
 	case "apcupsd":
 		if _, err := netip.ParseAddr(s.Host); err != nil && !goodName.MatchString(s.Host) {
 			return errors.New("the other computer's name or address isn't right")
@@ -117,7 +94,7 @@ func (s *Settings) Valid() error {
 		}
 		s.Driver, s.Cut, s.Share = "", false, false
 	default:
-		return errors.New("choose off, usb, serial, network or apcupsd")
+		return errors.New("choose off, usb, network or apcupsd")
 	}
 	if s.Charge == 0 && s.Minutes == 0 && s.After == 0 {
 		return errors.New("choose at least one moment for switching the server off. Otherwise the battery runs empty while disks are written")

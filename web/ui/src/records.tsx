@@ -17,19 +17,19 @@ export function Records({ me }: Page) {
   const x = { ...v, ...mine }, put = (y: Partial<T.JournalSettings>) => { set({ ...mine, ...y }); mark(false); tell(false); };
   const num = (k: "port" | "listen" | "days" | "megabytes", label: string, help?: string, most = 65535) => <Field label={label} help={help}><input type="number" class="short" min={1} max={most} value={x[k]} onInput={e => put({ [k]: +e.currentTarget.value })} /></Field>;
   const names = (shares.data?.shares ?? []).map(s => s.name), list = x.share && !names.includes(x.share) ? [x.share, ...names] : names, keeps = x.keep || x.receive;
-  const changes = ([["keep_runs", "Logs of the last runs"], ["on_stick", "Writing to the stick"], ["keep", "This server's log"], ["receive", "Other devices"], ["listen", "Port for other devices"], ["share", "Share"], ["days", "Days"], ["megabytes", "Size"], ["send", "Sending"], ["to", "Other computer"], ["port", "Port"], ["level", "What is sent"]] as const).filter(([k]) => x[k] !== v[k]).map(([, n]) => n);
+  const changes = ([["keep_runs", "Last runs"], ["on_stick", "Write the log to the stick all the time"], ["keep", "Keep this server's log"], ["receive", "Take in the logs of other devices"], ["listen", "Port for other devices"], ["share", "Share"], ["days", "Keep for days"], ["megabytes", "Most MB for each device"], ["send", "Send this server's log"], ["to", "Other computer"], ["port", "Port"], ["level", "What is sent"]] as const).filter(([k]) => x[k] !== v[k]).map(([, n]) => n);
   return <form onSubmit={e => e.preventDefault()}><fieldset disabled={!change}>
     <p class="soft prose">The <Link to="/tools/logs">log of this server</Link> is in memory while it runs, to spare the boot stick. What should be there after a restart has to be kept.</p>
     <Card title="On the boot stick" icon="disk" right={v.on_stick ? <Tag kind={v.stick_why ? "bad" : "warn"}>{v.stick_why ? "doesn't work" : "writes all the time"}</Tag> : undefined}><div class="stack">
-      <Check on={x.keep_runs} set={keep_runs => put({ keep_runs })} help="Written at the end of each shutdown or restart. The last five are kept, 20 MB at most.">Keep the log when the server shuts down</Check>
-      <Check on={x.on_stick} set={on_stick => put({ on_stick })} help="For finding the cause of a crash. Wears the stick, so it turns off after 7 days.">Write the log to the stick all the time</Check>
+      <Check on={x.keep_runs} set={keep_runs => put({ keep_runs })}>Keep the log when the server shuts down</Check>
+      <Check on={x.on_stick} set={on_stick => put({ on_stick })} help="Wears the stick, so it turns off after 7 days.">Write the log to the stick all the time</Check>
       {v.on_stick && v.stick_until && <p class="soft next">It ends by itself in {until(v.stick_until)}.</p>}
       {v.stick_why && <Note kind="bad">{sentence(v.stick_why)}</Note>}</div></Card>
     {admin && <Runs g={runs} change={change} forget={() => ask(true)} />}
     <Card title="On storage" icon="disks" right={v.keep_why ? <Tag kind="warn">waiting</Tag> : undefined}><div class="stack">
       {v.keep_why && <Note kind="warn">{sentence(v.keep_why)} Until then, lines wait in memory.</Note>}
       <Check on={x.keep} set={keep => put({ keep })}>Keep this server's log</Check>
-      <Check on={x.receive} set={receive => put({ receive })} help="For routers, switches and cameras (“syslog”). Local network only.">Take in the logs of other devices</Check>
+      <Check on={x.receive} set={receive => put({ receive })} help="Local network only.">Take in the logs of other devices</Check>
       {x.receive && num("listen", "Port", `Enter ${location.hostname} and this port in the other device. 514 is the usual one.`)}
       {v.receive && v.take_why && <Note kind="bad">{sentence(v.take_why)}</Note>}
       {keeps && <><Field label="Share" help="They're in its folder “logs”. Who may open this share can read them."><Select value={x.share} set={share => put({ share })} of={[["", "Choose one"], ...list.map((n): [string, string] => [n, n])]} /></Field>

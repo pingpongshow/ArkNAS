@@ -1,6 +1,6 @@
 // How other programs use the server: whether they may, their keys, and what they can ask for.
 import { useMemo, useState } from "preact/hooks";
-import { ago, call, number, sentence, useGet, when } from "./api";
+import { ago, call, sentence, useGet, when } from "./api";
 import { Copy, Given, Line } from "./netparts";
 import type * as T from "./types";
 import { Card, Check, Choice, Dialog, Field, Menu, Note, Select, Sure, Tag, Text, useDo, useProof, Wrong } from "./ui";
@@ -32,15 +32,14 @@ export function Programs({ me }: { me: T.Me }) {
   const close = () => { if (location.search) history.replaceState(history.state, "", location.pathname); open(undefined); t.again(); };
   const edit = (k: T.AccessToken) => open({ id: k.id, name: k.name, says: k.description ?? "", can: Object.fromEntries(k.can.map(c => c.split(":") as [string, string])), expires: k.expires });
   return <><Card title="API" icon="script" right={x && <Tag kind={x.on ? "good" : ""}>{x.on ? "on" : "off"}</Tag>}><div class="stack"><Wrong error={v.error ?? d.error} />
-      <p>API keys for programs such as Home Assistant. Each can only do what you allow.</p>
-      {x && <p class="soft">{!x.on ? "No program gets in now. The keys stay, for when you switch it on again." : <>It runs since {when(x.since)}. {x.today ? <>Programs asked {number(x.today)} times today, {x.refused ? `and ${number(x.refused)} of that was refused` : "and nothing was refused"}. The last time was {ago(x.last)}.</> : "No program has asked for anything today."}</>}</p>}
-      {x && <Check on={x.on} disabled={!admin || d.busy} set={on => d.go(async () => v.set(await call<T.Programs>("PUT", "/auth/programs", { on })))} help="These pages don't need it.">Let programs in that have a key</Check>}
+      <p>API keys for programs such as Home Assistant.</p>
+      {x && <Check on={x.on} disabled={!admin || d.busy} set={on => d.go(async () => v.set(await call<T.Programs>("PUT", "/auth/programs", { on })))}>Enable API access</Check>}
       <Given label="Address for programs"><Line text={location.origin + "/api/v1"} /></Given>
 </div></Card>
-    <Card flat title="Keys" right={<button type="button" onClick={() => open({ name: "", says: "", can: {} })}>Make a key …</button>}><Wrong error={t.error} />{t.data?.length ? <div class="over"><table><thead><tr><th>Name</th>{admin && <th>Whose</th>}<th>What it may do</th><th>Last used</th><th>Ends</th><th /></tr></thead><tbody>{t.data.map(k => <tr key={k.id}>
+    <Card flat title="Keys" right={<button type="button" onClick={() => open({ name: "", says: "", can: {} })}>Make a key …</button>}><Wrong error={t.error} />{!t.data ? !t.error && <div class="in soft">Looking …</div> : t.data.length ? <div class="over"><table><thead><tr><th>Name</th>{admin && <th>Whose</th>}<th>What it may do</th><th>Last used</th><th>Ends</th><th /></tr></thead><tbody>{t.data.map(k => <tr key={k.id}>
       <td><strong>{k.name}</strong>{k.description && <div class="small soft">{k.description}</div>}</td>{admin && <td>{k.user}</td>}<td class="small"><Rights can={k.can} /></td><td>{k.used ? <>{ago(k.used)}<div class="small soft">from {k.from || "this server"}</div></> : <span class="soft">not since the server started</span>}</td>
       <td>{Date.parse(k.expires) < Date.now() ? <Tag kind="bad">ended</Tag> : Date.parse(k.expires) - Date.now() < 14 * 864e5 ? <Tag kind="warn">{when(k.expires)}</Tag> : when(k.expires)}</td>
-      <td class="act"><Menu label={`What to do with ${k.name}`} dots items={[k.user === me.user && ["Change …", () => edit(k), "note"], ["End it …", () => end(k), "cross"]]} /></td></tr>)}</tbody></table></div> : <div class="in soft">There are none.</div>}</Card>
+      <td class="act"><Menu label={`What to do with ${k.name}`} dots items={[k.user === me.user && ["Change …", () => edit(k), "note"], ["End it …", () => end(k), "cross"]]} /></td></tr>)}</tbody></table></div> : <div class="in soft">None</div>}</Card>
     {x && x.tries.length > 0 && <Card flat title="Refused" icon="shield"><div class="over"><table><thead><tr><th>When</th><th>Key</th><th>From</th><th>Asked for</th><th>Why not</th></tr></thead><tbody>{x.tries.slice(0, 20).map((r, i) => <tr key={i}><td>{ago(r.time)}</td><td>{r.name || <span class="soft">unknown</span>}</td><td class="mono small">{r.from}</td><td class="mono small wraps">{r.request}</td><td class="small">{sentence(r.problem)}</td></tr>)}</tbody></table></div></Card>}
     <Asking />
     {form && <Key me={me} was={form} close={close} />}
@@ -97,8 +96,8 @@ function Asking() {
   const g = useGet<Api>("/openapi.json"), [q, seek] = useState(""), [at, open] = useState("");
   const all = useMemo(() => Object.entries(g.data?.paths ?? {}).flatMap(([path, ops]) => Object.entries(ops).filter(([, o]) => o["x-right"] && o["x-right"] !== "person").map(([method, o]) => ({ path, method: method.toUpperCase(), o, right: o["x-right"]! }))), [g.data]);
   const w = q.toLowerCase().split(/\s+/).filter(Boolean), found = all.filter(x => w.every(v => `${x.method} ${x.path} ${x.o.summary}`.toLowerCase().includes(v)));
-  return <Card flat title="What can be asked" icon="book" right={<a href="/api/v1/openapi.json" target="_blank">As a file for programs (OpenAPI)</a>}><div class="in"><Wrong error={g.error} />
-      <p>“Look” only reads. “Change” does something. Each request says which right the key needs.</p><Field label="Look for"><Text type="search" value={q} set={seek} placeholder="containers, shares, restart …" /></Field></div>
+  return <Card flat title="API list" icon="book" right={<a href="/api/v1/openapi.json" target="_blank">As a file for programs (OpenAPI)</a>}><div class="in"><Wrong error={g.error} />
+      <Field label="Look for"><Text type="search" value={q} set={seek} placeholder="containers, shares, restart …" /></Field></div>
     {groups.map(([k, name]) => { const l = found.filter(x => x.right.startsWith(k + ":")); return l.length > 0 && <details class="netways" key={k + !!w.length} open={w.length > 0 && found.length < 40}><summary>{name} <span class="soft">({l.length})</span></summary><ul class="asks">{l.map(x => { const id = x.method + x.path, on = at === id; return <li key={id}>
       <button type="button" class="ask" aria-expanded={on} onClick={() => open(on ? "" : id)}><Tag kind={x.right.endsWith(":change") ? "warn" : "good"}>{x.right.endsWith(":change") ? "change" : "look"}</Tag><code>{x.method} {x.path}</code><span>{x.o.summary}</span></button>{on && g.data && <One {...x} types={g.data.components.schemas} />}</li>; })}</ul></details>; })}
     {g.data && !found.length && <p class="in soft">Nothing fits. Use other words.</p>}</Card>;

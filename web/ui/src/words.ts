@@ -28,6 +28,11 @@ export const one = (key: string, ...of: unknown[]): string => { const s = list[k
 
 /** Says that a small word is for people. */
 export const word = (s: string) => s;
+/** Things in a row, as the language writes them, such as "a, b and c", or with or "a, b or c". */
+const row = (or: boolean) => new Intl.ListFormat(language || "en", { type: or ? "disjunction" : "conjunction" });
+export const listed = (l: unknown[], or = false): string => row(or).format(l.map(String));
+/** The same with parts of a page in the row. */
+export const listedParts = <T,>(l: T[], or = false): (T | string)[] => row(or).formatToParts(l.map((_, i) => String(i))).map(p => p.type === "element" ? l[+p.value]! : p.value);
 
 /** One text with elements in it, as a list. */
 export const parts = (key: string, ...of: unknown[]): unknown[] => (list[key] || key).split(/(\{\d+\})/).map(s => { const m = /^\{(\d+)\}$/.exec(s); return m ? of[+m[1]!] : s; }).filter(s => s !== "");

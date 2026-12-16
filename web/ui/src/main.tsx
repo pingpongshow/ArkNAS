@@ -96,7 +96,7 @@ function Frame({ me, reload }: { me: T.Me; reload: () => void }) {
     <button type="button" class="past" onClick={() => document.getElementById("content")?.focus()}>Skip to the content</button>
     <div class="bar"><div class="wrap">
       <Link to="/" class="name"><span dangerouslySetInnerHTML={{ __html: icon }} /><span>ArkNAS<small>{me.version}</small></span></Link>
-      <div class="right"><small>{sys.data && `Uptime ${span((+new Date(sys.data.now) - +new Date(sys.data.booted)) / 1000)}`}</small><div><TopUse array={array.data} pools={pools.data} description={me.description} /><strong>{me.server}</strong><Bell open={() => ring(true)} />
+      <div class="right"><small>{sys.data && `Uptime ${span((+new Date(sys.data.now) - +new Date(sys.data.booted)) / 1000)}`}</small><div><TopUse array={array.data} pools={pools.data} description={me.description} /><Bell open={() => ring(true)} />
         {me.picture && <Face name={me.user!} stamp={me.picture} size={26} />}<Menu quiet label={me.user ?? ""} items={[
           ...(small ? [...quick.map(q => [q[1], q[2], q[0]] as [string, () => void, string]), "-" as const] : []),
           ["My account", () => to("/settings/account")], ["Display …", () => to("/settings/look")],
@@ -115,7 +115,7 @@ function Frame({ me, reload }: { me: T.Me; reload: () => void }) {
     </main>
     <div class="foot"><div class="wrap"><span class={"state " + kind}><Icon name={kind === "good" ? "start" : "stop"} size={15} thick={2.4} />{text}</span><Working array={array.data} pools={pools.data} />
       {!!array.data?.alerts.length && <Link to="/" class="small warn">{array.data.alerts.length === 1 ? "1 thing needs your attention" : `${array.data.alerts.length} things need your attention`}</Link>}
-      <span class="made"><span>ArkNAS {me.version}, free and open source</span><Link to="/tools/guides"><Icon name="book" size={15} thick={2} /> Manual</Link><Wire /></span></div></div>
+      <span class="made"><span>ArkNAS {me.version}</span><Link to="/tools/guides"><Icon name="book" size={15} thick={2} /> Manual</Link><Wire /></span></div></div>
     <div class="jump">{far.up && <button type="button" aria-label="To the top" title="To the top" onClick={() => scrollTo(0, 0)}><Icon name="up" thick={2.6} /></button>}{far.down && <button type="button" aria-label="To the end" title="To the end" onClick={() => scrollTo(0, document.body.scrollHeight)}><Icon name="down" thick={2.6} /></button>}</div>
     {bell && <Notifications me={me} close={() => ring(false)} />}
     <PopUps />

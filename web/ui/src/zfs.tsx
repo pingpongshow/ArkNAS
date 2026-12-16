@@ -81,12 +81,11 @@ const dayList = (now: string): [string, string][] => [["0", word("never")], ...[
 function General({ change }: { change: boolean }) {
   const g = useGet<T.ZFSView>("/zfs", 20), c = g.data?.choices, [mine, put] = useState<Partial<T.ZfsChoices>>({}), [saved, mark] = useState(false), x = useDo(), away = (g.data?.datasets ?? []).filter(d => d.hidden && !d.system);
   if (!c || !g.data?.datasets.length) return null;
-  const now = { ...c, ...mine }, set = (y: Partial<T.ZfsChoices>) => { put({ ...mine, ...y }); mark(false); }, changes = [now.names_begin !== c.names_begin && "Beginning of the name", now.remind_days !== c.remind_days && "Reminder"].filter(Boolean) as string[];
+  const now = { ...c, ...mine }, set = (y: Partial<T.ZfsChoices>) => { put({ ...mine, ...y }); mark(false); }, changes = [now.names_begin !== c.names_begin && "Beginning of the name", now.remind_days !== c.remind_days && "Show a reminder without a snapshot"].filter(Boolean) as string[];
   return <><Card title="Settings" icon="gear"><fieldset disabled={!change} class="stack">
     <Field label="Names of snapshots begin with" help={`The date and time follow, such as ${now.names_begin}2026-12-24-180000. A schedule has names of its own.`}><Text value={now.names_begin} set={names_begin => set({ names_begin })} placeholder="nothing" /></Field>
-    <Field label="Show a reminder without a snapshot" help="Shown as a clock in the list. Each dataset can have its own."><Select value={String(now.remind_days)} set={v => set({ remind_days: +v })} of={dayList(String(c.remind_days))} /></Field>
-    <div class="field" role="group" aria-label="Hidden datasets"><span>Hidden datasets</span><div>{away.length ? <ul class="plugnets">{away.map(d => <li key={d.name}><span class="mono">{d.name}</span><button type="button" disabled={x.busy} onClick={() => x.go(async () => g.set(await call<T.ZFSView>("PUT", "/zfs/datasets", { name: d.name, hidden: false })))}>Show it as usual</button></li>)}</ul> : <span class="soft">None. A dataset is hidden in its menu.</span>}</div></div>
-    <p class="small soft">The list is always up to date. Removing a dataset always asks for its name first.</p></fieldset></Card>
+    <Field label="Show a reminder without a snapshot"><Select value={String(now.remind_days)} set={v => set({ remind_days: +v })} of={dayList(String(c.remind_days))} /></Field>
+    <div class="field" role="group" aria-label="Hidden"><span>Hidden</span><div>{away.length ? <ul class="plugnets">{away.map(d => <li key={d.name}><span class="mono">{d.name}</span><button type="button" disabled={x.busy} onClick={() => x.go(async () => g.set(await call<T.ZFSView>("PUT", "/zfs/datasets", { name: d.name, hidden: false })))}>Show it as usual</button></li>)}</ul> : <span class="soft">None. A dataset is hidden in its menu.</span>}</div></div></fieldset></Card>
     {change && <SaveBar changes={changes} busy={x.busy} error={x.error} saved={saved} undo={() => put({})} save={() => x.go(async () => { g.set(await call<T.ZFSView>("PUT", "/zfs/choices", now)); put({}); mark(true); })} />}</>;
 }
 

@@ -13,8 +13,8 @@ export function Outgoing() {
   const save = (y: T.OutgoingConfig) => d.go(async () => { g.set(await call<T.OutgoingConfig>("PUT", "/system/proxy", clean(y))); set(undefined); mark(true); tell(undefined); });
   const test = () => t.go(async () => { tell(undefined); tell(await call<T.OutgoingTested>("POST", "/system/proxy/test", clean(x))); });
   const result = <><Wrong error={t.error} />{how && <Note kind={how.works ? "good" : "bad"}><span role="status">{how.works ? `The internet is reached. A page answered after ${how.milliseconds} ms.` : `The internet isn't reached. ${sentence(how.why ?? "")}`}</span></Note>}</>;
-  return <Card title="Way to the internet" icon="globe" right={<Tag kind={some ? "good" : ""}>{some ? "through a proxy" : "direct"}</Tag>}><form class="stack" onSubmit={e => { e.preventDefault(); save(x); }}><Wrong error={d.error} />
-    {!shown ? <><p>The server reaches the internet directly. That's right for nearly every home.</p><p class="soft">If your network uses a proxy for internet access.</p>{result}
+  return <Card title="Internet Connection" icon="globe" right={<Tag kind={some ? "good" : ""}>{some ? "through a proxy" : "direct"}</Tag>}><form class="stack" onSubmit={e => { e.preventDefault(); save(x); }}><Wrong error={d.error} />
+    {!shown ? <><p>The server reaches the internet directly.</p><p class="soft">Proxy Configuration</p>{result}
       <div class="row"><button type="button" onClick={() => put({})}>Use a proxy …</button><button type="button" disabled={t.busy} onClick={test}>{t.busy ? "Testing …" : "Test the internet"}</button>{saved && <span class="good" role="status">Saved</span>}</div></> : <>
       <p>Updates, apps, messages, Docker and Tailscale go through this proxy. Computers at home are always asked directly.</p>
       <Field label="Proxy" help="Its address and port."><Text value={x.server} set={server => put({ server })} placeholder="proxy.example.com:3128" required /></Field>

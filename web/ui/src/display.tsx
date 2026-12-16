@@ -34,7 +34,7 @@ function Own({ me, c, put, busy }: { me: T.Me; c: T.ThemeChoice; put: Put; busy:
   const yes = (k: "wwn" | "no_totals" | "top_full" | "top_description", text: string, help?: string) => <Check on={!!c[k]} disabled={busy} set={v => put({ [k]: v || undefined })} help={help}>{text}</Check>;
   const server = <Link to="/settings/time">How dates are written for everybody</Link>, all = c.everybody ?? {}, says = (of: [string, string][], k?: string) => of.find(x => x[0] === k)?.[1];
   return <div class="beside"><div>
-    <Card title="How things are written"><div class="stack">
+    <Card title="Format"><div class="stack">
       <Field label="Language" help={me.role === "admin" && <><Link to="/tools/language">The language of the whole server</Link></>}><Select value={c.language ?? ""} disabled={busy} set={v => put({ language: v || undefined })} of={[["", `As the server: ${languages.find(l => l[0] === (all.language || "en"))?.[1] ?? "English"}`], ...languages.map((l): [string, string] => [l[0], l[1]])]} /></Field>
       {sides("size", "Size of text", [["small", word("small")], ["", word("usual")], ["large", word("large")]])}
       {one("dates", "Dates", [["", says(dates, all.dates) ? `As the server: ${says(dates, all.dates)}` : "As in this browser"], ...dates], me.role === "admin" && server)}
@@ -45,10 +45,10 @@ function Own({ me, c, put, busy }: { me: T.Me; c: T.ThemeChoice; put: Put; busy:
     <Card title="What is shown"><div class="stack">
       {one("gauge", "Bars of use", [["", "the number, then the bar"], ["after", "the bar, then the number"], ["none", "only the bar"]])}
       {sides("devices", "Names of drives", [["", "Disk 1"], ["system", "disk1"]])}
-      {yes("wwn", "Show the worldwide name of each drive", "It's printed on many drives, and helps to find one in the case.")}
+      {yes("wwn", "Show the worldwide name of each drive")}
       <Check on={!c.no_totals} disabled={busy} set={v => put({ no_totals: !v || undefined })}>Show a line with totals in Main</Check>
       {yes("top_full", "Show how full storage is at the top of each page")}
-      {yes("top_description", "Show the description of the server at the top", me.description ? undefined : "It has none yet. An administrator can give one on the page Server.")}
+      {yes("top_description", "Show the description of the server at the top")}
       {sides("users_in", "The page Users is", [["", "at the top"], ["settings", "in Settings"]])}
       {one("start", "First page", [["", "Dashboard"], ["main", "Main"], ["shares", "Shares"], ["docker", "Docker"], ["vms", "VMs"]])}</div></Card>
   </div><Preview /></div>;
