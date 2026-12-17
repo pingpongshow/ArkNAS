@@ -80,7 +80,7 @@ func storeRoutes() []Route {
 			return s.Sources.Sources(), nil
 		}},
 		{rest.Route{Method: "POST", Path: "/docker/sources/{id}/file", Says: "Puts a .tar.gz file in place of what a list has, for a server without the internet. The request is the file itself.", Out: []appstore.SourceSeen{}}, Right{Group: "docker", Change: true}, func(s *Server, w http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
-			if err := s.Sources.Upload(q.PathValue("id"), http.MaxBytesReader(w, q.Body, 33<<20)); err != nil {
+			if err := s.Sources.Upload(q.PathValue("id"), http.MaxBytesReader(w, q.Body, appstore.SourceSize+1)); err != nil {
 				return nil, rest.Invalid("%v", err)
 			}
 			return s.Sources.Sources(), nil

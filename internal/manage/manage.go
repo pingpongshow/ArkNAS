@@ -378,6 +378,9 @@ func (s *Server) Handler() http.Handler {
 		if r.Path == "/files/upload" {
 			most = 1 << 50
 		}
+		if r.Path == "/docker/sources/{id}/file" { // a list of apps, brought without the internet
+			most = appstore.SourceSize + 1
+		}
 		m.HandleFunc(r.Method+" "+rest.Base+r.Path, func(w http.ResponseWriter, q *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
 			q.Body = http.MaxBytesReader(w, q.Body, most)

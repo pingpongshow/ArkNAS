@@ -5,8 +5,11 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/rand"
+	"fmt"
 	"image"
 	"image/png"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -127,7 +130,7 @@ func TestRead(t *testing.T) {
 	var b bytes.Buffer
 	z := gzip.NewWriter(&b)
 	w := tar.NewWriter(z)
-	for i := range 200 {
+	for i := range openedSize>>20 + 10 {
 		w.WriteHeader(&tar.Header{Name: "x/" + strings.Repeat("a", i%50+1), Mode: 0o644, Size: 1 << 20, Typeflag: tar.TypeReg})
 		w.Write(make([]byte, 1<<20))
 	}
@@ -253,3 +256,43 @@ func TestStore(t *testing.T) {
 		t.Error(v.Apps)
 	}
 }
+
+// A list many times as large as ArkNAS's own at the end of 2026 (2,261 programs, a 46 MB file
+// before its pictures were made smaller) is taken, from the internet and as a file.
+func TestLargeList(t *testing.T) {
+	defer current.Store(nil)
+	const n = 4*2261 + 200
+	files := map[string][]byte{"pad.bin": make([]byte, 40<<20)} // more than the old limit of 32 MB
+	rand.Read(files["pad.bin"])
+	pic := picture(t)
+	for i := range n {
+		name := fmt.Sprintf("app-%05d", i)
+		files["apps/"+name+".toml"] = []byte(sample)
+		files["apps/icons/"+name+".png"] = pic
+	}
+	file := archive(t, files)
+	if len(file) <= 32<<20 || len(file) > sourceSize {
+		t.Fatalf("the file has %d MB", len(file)>>20)
+	}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) { w.Write(file) }))
+	defer srv.Close()
+	s := &Store{File: filepath.Join(t.TempDir(), "sources.toml"), Dir: filepath.Join(t.TempDir(), "sources"), HTTP: srv.Client, Persist: func() error { return nil }}
+	s.Load()
+	if err := s.Set([]Source{{ID: Ours, Title: "ArkNAS", Address: UsualAddress, Off: true}, {ID: "big", Title: "Big", Address: srv.URL + "/x.tar.gz"}}); err != nil {
+		t.Fatal(err)
+	}
+	s.Refresh(context.Background(), "big")
+	if l := s.Sources(); l[1].Apps != n || l[1].Wrong != "" || len(l[1].Skipped) != 0 {
+		t.Fatalf("%d apps, %q, %d skipped", l[1].Apps, l[1].Wrong, len(l[1].Skipped))
+	}
+	if err := s.Upload("big", bytes.NewReader(file)); err != nil {
+		t.Error("as a file:", err)
+	}
+	if err := s.Upload("big", io.LimitReader(zeros{}, sourceSize+1)); err == nil || !strings.Contains(err.Error(), "128 MB") {
+		t.Error("a file that's too large:", err)
+	}
+}
+
+type zeros struct{}
+
+func (zeros) Read(p []byte) (int, error) { clear(p); return len(p), nil }

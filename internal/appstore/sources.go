@@ -70,15 +70,19 @@ type Listed struct {
 	iconData []byte
 }
 
-// Limits of a source's file.
+// Limits of a source's file. ArkNAS's own had 2,261 programs with their pictures at the end of
+// 2026, about 4,600 files and 50 MB opened; these leave room for many times that.
 const (
-	sourceSize = 32 << 20 // as it's downloaded
-	openedSize = 96 << 20 // all of it opened
-	fileSize   = 1 << 20  // one description
+	sourceSize = 128 << 20 // as it's downloaded
+	openedSize = 512 << 20 // all of it opened
+	fileSize   = 1 << 20   // one description
 	iconSize   = 512 << 10
 	maxSources = 20
-	maxFiles   = 5000
+	maxFiles   = 40000
 )
+
+// SourceSize is how large a list's file may be, as it's downloaded or brought.
+const SourceSize = sourceSize
 
 var (
 	sourceID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,30}$`)

@@ -60,7 +60,7 @@ export function Store(p: Page) {
   const kinds = all.data?.kinds.filter(x => all.data!.counts[x]) ?? [], n = (k.data?.apps.filter(x => !x.stack).length ?? 0) + (k.data?.stacks.length ?? 0), again = () => { k.again(); all.again(); };
   const places: [string, string, string, number | undefined][] = [["", "Discover", "globe", undefined], ["installed", "Installed", "box", n], ["attention", "Needs attention", "alert", wrong.data?.length], ["removed", "Removed before", "history", gone.data?.length]];
   const here = a === "kind" ? "kind/" + b : ["installed", "attention", "removed", "sources", "community"].includes(a) ? a : a ? "-" : "";
-  const body: ComponentChildren = a === "installed" ? <Installed v={k.data} change={change} again={again} wrong={wrong.data ?? []} /> : a === "attention" ? <Attention g={wrong} v={k.data} change={change} again={again} /> : a === "removed" ? <Removed g={gone} change={change} /> : a === "sources" ? <Sources view={all} {...p} /> : a === "community" ? <Community /> : a === "kind" && b ? <><Head title={b} icon="cubes" /><Some key={b} ask={"kind=" + encodeURIComponent(b)} v={k.data} change={change} again={again} /></> : a ? <About key={a} id={a} v={k.data} change={change} again={again} lists={all.data?.lists} /> : <Discover v={k.data} kinds={kinds} change={change} again={again} empty={!!all.data && !Object.keys(all.data.lists).length} />;
+  const body: ComponentChildren = a === "installed" ? <Installed v={k.data} change={change} again={again} wrong={wrong.data ?? []} /> : a === "attention" ? <Attention g={wrong} v={k.data} change={change} again={again} /> : a === "removed" ? <Removed g={gone} change={change} /> : a === "sources" ? <Sources view={all} {...p} /> : a === "community" ? <Community /> : a === "kind" && b ? <><Head title={b} icon="cubes">{change && <Refresh again={again} />}</Head><Some key={b} ask={"kind=" + encodeURIComponent(b)} v={k.data} change={change} again={again} /></> : a ? <About key={a} id={a} v={k.data} change={change} again={again} lists={all.data?.lists} /> : <Discover v={k.data} kinds={kinds} change={change} again={again} empty={!!all.data && !Object.keys(all.data.lists).length} />;
   return <div class="storepage"><aside>
     <nav aria-label="Parts of Apps"><ul>{places.map(([to, name, icon, n]) => <li key={to}><Link to={"/apps" + (to && "/" + to)} aria-current={here === to ? "page" : undefined}><Icon name={icon} size={18} />{name}{!!n && <span class={"n" + (to === "attention" ? " look" : "")}>{n}</span>}</Link></li>)}</ul>
       <h2 class="small">Kinds</h2><ul>{kinds.map(x => <li key={x}><Link to={kindAt(x)} aria-current={here === "kind/" + x ? "page" : undefined}>{x}<span class="n">{all.data!.counts[x]}</span></Link></li>)}</ul>
@@ -72,7 +72,7 @@ export function Store(p: Page) {
 function Discover({ v, kinds, change, again, empty }: { v?: T.DockerView; kinds: string[]; change: boolean; again: () => void; empty?: boolean }) {
   const [find, set] = useState(() => new URLSearchParams(location.search).get("find") ?? ""), [ask, put] = useState(find);
   useEffect(() => { const t = setTimeout(() => { put(find.trim()); history.replaceState(history.state, "", "/apps" + (find.trim() ? "?find=" + encodeURIComponent(find.trim()) : "")); }, 200); return () => clearTimeout(t); }, [find]);
-  return <><h1 class="unseen">Apps</h1><div class="seekbar"><Icon name="search" size={20} /><input type="search" value={find} onInput={e => set(e.currentTarget.value)} placeholder="Look for a program, or for what it should do" aria-label="Look for a program" /></div>
+  return <><h1 class="unseen">Apps</h1><div class="seekrow"><div class="seekbar"><Icon name="search" size={20} /><input type="search" value={find} onInput={e => set(e.currentTarget.value)} placeholder="Look for a program, or for what it should do" aria-label="Look for a program" /></div>{change && <Refresh again={again} />}</div>
     {empty && !ask && <Note>No list of programs is here yet. The server fetches ArkNAS's list from the internet a few minutes after it starts. <Link to="/apps/sources">The lists, and how to bring one without the internet</Link></Note>}
     {ask ? <Some ask={"find=" + encodeURIComponent(ask)} v={v} change={change} again={again} /> : <><Some ask="good=1" title="Good to begin with" v={v} change={change} again={again} />{kinds.map(k => <Some key={k} ask={"kind=" + encodeURIComponent(k)} title={k} all={kindAt(k)} most={6} v={v} change={change} again={again} />)}</>}
     <p class="small soft">The programs are made by others, and have licences of their own. They're loaded from the internet when you install them. They come from the lists under <Link to="/apps/sources">Sources</Link>.</p></>;
@@ -105,7 +105,7 @@ function Installed({ v, change, again, wrong }: { v?: T.DockerView; change: bool
   if (!v) return null;
   // Containers that somebody put together are still single ones here.
   const all = bunches(v.apps.map(a => ({ ...a, group: undefined })), v.stacks).filter(x => !w || x.name.toLowerCase().includes(w));
-  return <><Head title="Installed" icon="box">{v.apps.length > 6 && <Text class="short" value={find} set={set} placeholder="Look for …" aria-label="Look for something installed" />}</Head>
+  return <><Head title="Installed" icon="box">{v.apps.length > 6 && <Text class="short" value={find} set={set} placeholder="Look for …" aria-label="Look for something installed" />}{change && <Refresh again={again} />}</Head>
     {!v.apps.length && !v.stacks.length ? <p class="soft">Nothing is installed yet. <Link to="/apps">Look what there is</Link></p> : <div class="entries">{all.map(x => {
       const b = "key" in x ? x as Bunch : undefined, a = b ? undefined : x as T.DockerSeen, s = b?.stack, n = b ? howMany(b) : undefined, first = b ? face(b) : a, from = (a?.from ?? s?.from)?.startsWith(ours) ? (a?.from ?? s?.from)!.slice(ours.length) : undefined, q = wrong.filter(z => z.name === x.name && z.stack === !!b), open = b ? b.apps.find(o => o.page && o.state === "running")?.page : a!.state === "running" ? a!.page : undefined;
       return <article class="entry" key={b?.key ?? x.name}>{b ? <Faces of={b} /> : <Picture of={a!} />}<div class="what"><h3>{a && !a.app ? x.name : <Link to={b ? "/docker/group/" + encodeURIComponent(x.name) : page(x.name)}>{x.name}</Link>}</h3><div class="small"><State of={n?.of ?? (a!.state === "running" ? "started" : a!.state)} text={n?.text ?? says(a!.state === "running" ? "started" : a!.state)} /></div></div>
@@ -151,12 +151,26 @@ function Sources({ view, me }: { view: ReturnType<typeof useGet<T.AppstoreView>>
 /** A short name for a list, from its title. */
 const shortName = (title: string, taken: string[]) => { const b = title.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "list"; let n = b; for (let i = 2; taken.includes(n); i++) n = `${b}-${i}`; return n; };
 
+/** What a refresh brought, in a line: how many apps, how many entries couldn't be read, and the lists that couldn't be fetched. */
+const brought = (l: T.AppstoreSourceSeen[]) => {
+  const on = l.filter(x => !x.off), apps = on.reduce((n, x) => n + x.apps, 0), skipped = on.reduce((n, x) => n + x.skipped.length, 0), bad = on.filter(x => x.wrong);
+  const head = skipped ? `${apps.toLocaleString()} apps, ${skipped.toLocaleString()} skipped` : `${apps.toLocaleString()} apps`;
+  return [head, ...bad.map(x => `${x.title}: ${sentence(x.wrong!)}`)].join(". ");
+};
+
+/** Fetches the lists again, and says what came. done gets the lists as they are now. */
+export function Refresh({ again, done }: { again?: () => void; done?: (l: T.AppstoreSourceSeen[]) => void }) {
+  const d = useDo(), [said, say] = useState<{ text: string; bad: boolean }>();
+  return <span class="refresh">{d.error ? <span class="small bad" role="status">{d.error.message}</span> : said && <span class={"small " + (said.bad ? "bad" : "soft")} role="status">{said.text}</span>}
+    <button type="button" disabled={d.busy} onClick={() => d.go(async () => { say(undefined); const l = await call<T.AppstoreSourceSeen[]>("POST", "/docker/sources/refresh"); done?.(l); again?.(); say({ text: brought(l), bad: l.some(x => !x.off && x.wrong) }); })}><Icon name="restart" size={17} /> {d.busy ? "Refreshing …" : "Refresh"}</button></span>;
+}
+
 /** The lists of programs and plugins, where they come from, and how fresh they are. */
 export function Lists({ change, again }: { change: boolean; again?: () => void }) {
   const g = useGet<T.AppstoreSourceSeen[]>("/docker/sources"), d = useDo(), [adding, add] = useState(false), [gone, drop] = useState<T.AppstoreSourceSeen>(), [what, show] = useState<T.AppstoreSourceSeen>(), file = useRef<HTMLInputElement>(null), [into, aim] = useState("");
   const l = g.data, put = (n: T.AppstoreSource[]) => d.go(async () => { g.set(await call<T.AppstoreSourceSeen[]>("PUT", "/docker/sources", n)); again?.(); }), plain = (x: T.AppstoreSourceSeen): T.AppstoreSource => ({ id: x.id, title: x.title, address: x.address, off: x.off });
   const upload = (f?: File | null) => f && d.go(async () => { const r = await fetch(`/api/v1/docker/sources/${encodeURIComponent(into)}/file`, { method: "POST", headers: { "Content-Type": "application/gzip" }, body: f }); const p = await r.json().catch(() => ({ error: r.statusText, code: "failed" })); if (!r.ok) throw new Refused(sentence(p.error), p.code, r.status); g.set(p); again?.(); });
-  return <Card title="Lists of apps and plugins" icon="book" right={change && l && <div class="row tight"><button type="button" disabled={d.busy} onClick={() => d.go(async () => { g.set(await call<T.AppstoreSourceSeen[]>("POST", "/docker/sources/refresh")); again?.(); })}>{d.busy ? "Asking …" : "Look for news"}</button><button type="button" disabled={d.busy} onClick={() => add(true)}>Add a list …</button></div>}>
+  return <Card title="Lists of apps and plugins" icon="book" right={change && l && <div class="row tight"><Refresh again={again} done={l => g.set(l)} /><button type="button" disabled={d.busy} onClick={() => add(true)}>Add a list …</button></div>}>
     <div class="stack"><p class="soft">Apps and plugins come from these lists, checked once a day and kept for offline use.</p>
     <Wrong error={g.error ?? d.error} />
     {l && <div class="over"><table class="lists"><thead><tr><th>List</th><th>Has</th><th>Fresh</th>{change && <th class="act"><span class="unseen">Actions</span></th>}</tr></thead><tbody>

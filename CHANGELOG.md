@@ -10,6 +10,8 @@ Not for daily use yet. Tested in emulated PCs and on one real computer.
 - An app from a list can have an address of its own at home, checked to be free before it's installed.
 - Apps from lists that need a sign-in or setup at a command line before they run get a button that runs it once in a console.
 - Setup steps of apps from lists can wait until the app answers, and show what they print, such as a token, to the person.
+- Apps has a Refresh button on Discover, each kind and Installed, also on phones, which fetches the lists again and says how many apps came. It was "Look for news" on Sources only.
+- Lists of apps may be up to 128 MB as downloaded or brought as a file, with up to 40,000 files; ArkNAS's own had grown past the old 32 MB. Bringing a list as a file took only 1 MB before.
 - Apps from lists can have ports only at 127.0.0.1, PKCS #12 certificates, NaCl keys and PBKDF2 hashes made for them, and show the passwords made up for them after they're installed and on their page.
 - Keys made for apps also come as one public JWK, and with base64 padding for programs that need it.
 

@@ -20,7 +20,7 @@ The programs and plugins come from lists on the internet. A new server has ArkNA
 
 To add a program of your own to a list, or offer it to everybody, see [Adding a program or a plugin](add-an-app.md).
 
-Open Apps, Sources to see the lists, how fresh they are, and to look for news now. There you can also:
+Open Apps, Sources to see the lists and how fresh they are. **Refresh**, on Discover, each kind and Installed, fetches them all again now and says how many apps came. On Sources you can also:
 
 - **Add a list** of other people: a repository on GitHub, or an `https://` address of a `.tar.gz` file, with the folders `apps` and `plugins` in the same form. Each program shows which list it comes from. Only add lists of people you trust.
 - **Switch a list off**, also ArkNAS's own one. What was installed from it stays and keeps running.
