@@ -97,4 +97,4 @@ update-uefi f7e1c9a5de4d 2026-12-15
 storage-takeover ea145eb47366 2026-12-15
 storage-pages bf1f9740c7cb 2026-12-15
 storage-dockerparts c9e91fff4047 2026-12-16
-storage-appformat e4673f374309 2026-12-16
+storage-appformat ef9122652ab9 2026-12-17
