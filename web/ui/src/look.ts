@@ -2,10 +2,14 @@ import { call, style } from "./api";
 import type * as T from "./types";
 import { language, spoken } from "./words";
 import list from "./themes.json";
+import seasonal from "./holidays.json";
+import { today } from "./holidays";
 
 /** Themes that come with the system. */
 export const built = list as T.ThemeTheme[];
-export const usual: T.ThemeChoice = { mode: "auto", light: "ArkNAS light", dark: "ArkNAS dark", own: [], everybody: {} };
+/** Themes of the holidays and seasons, a light and a dark one of each. */
+export const festive = seasonal as (T.ThemeTheme & { holiday: string })[];
+export const usual: T.ThemeChoice = { mode: "auto", light: "ArkNAS light", dark: "ArkNAS dark", own: [], everybody: {}, holidays: { on: false, seasons: false, south: false } };
 const night = matchMedia("(prefers-color-scheme: dark)"), root = document.documentElement, calm = matchMedia("(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)");
 
 const kept = (box: () => Storage, k: string): string | null => { try { return box().getItem(k); } catch { return null; /* private window */ } };
@@ -24,7 +28,9 @@ try { now = { ...usual, ...JSON.parse(kept(() => localStorage, "look") ?? "{}") 
 export const choice = () => now;
 export const find = (c: T.ThemeChoice, name: string) => [...built, ...c.own].find(t => t.name === name);
 export const isDark = (c: T.ThemeChoice) => c.mode === "dark" || c.mode === "auto" && night.matches;
-export const current = (c: T.ThemeChoice): T.ThemeTheme => find(c, isDark(c) ? c.dark : c.light) ?? built[isDark(c) ? 1 : 0]!;
+/** The theme of a holiday or season today, if they're on. */
+export const festal = (c: T.ThemeChoice, day = new Date()) => { const h = today(day, c.holidays); return h && festive.find(t => t.holiday === h.day.id && t.dark === isDark(c)); };
+export const current = (c: T.ThemeChoice): T.ThemeTheme => festal(c) ?? find(c, isDark(c) ? c.dark : c.light) ?? built[isDark(c) ? 1 : 0]!;
 
 /** Only plain values are set, one by one, so a theme can't bring anything else into the page. */
 export function wear(t: T.ThemeTheme) {
@@ -44,7 +50,12 @@ export function wear(t: T.ThemeTheme) {
 
 const write = () => Object.assign(style, { dates: now.dates || now.everybody?.dates, clock: now.clock || now.everybody?.clock, numbers: now.numbers, degrees: now.degrees, units: now.units });
 write();
-export const show = () => wear(current(plain() ? usual : now));
+let midnight: ReturnType<typeof setTimeout> | undefined;
+/** Wears the theme, and again after midnight, when a holiday may begin. */
+export const show = () => {
+  wear(current(plain() ? usual : now));
+  const d = new Date(); clearTimeout(midnight); midnight = setTimeout(show, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - d.getTime() + 1000);
+};
 export function take(c: T.ThemeChoice) { now = c; write(); keep(() => localStorage, "look", JSON.stringify(c)); show(); dispatchEvent(new Event("look")); if (spoken(c) !== language && kept(() => localStorage, "look") === JSON.stringify(c) && !location.search.includes("english")) location.reload(); }
 export const learn = () => call<T.ThemeChoice>("GET", "/auth/look").then(take, () => {});
 /** What applies to the whole server, and to all who haven't chosen it themselves. */

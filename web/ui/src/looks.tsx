@@ -2,9 +2,10 @@ import { useEffect, useState } from "preact/hooks";
 import { call } from "./api";
 import type { Put } from "./display";
 import type * as T from "./types";
-import { built, choice, isDark, poor, save, show, wear } from "./look";
-import { Card, Choice, Field, Menu, Select, Text, useDo, Wrong } from "./ui";
-import { word } from "./words";
+import { days, today } from "./holidays";
+import { built, choice, festive, isDark, poor, save, show, usual, wear } from "./look";
+import { Card, Check, Choice, Field, Menu, Select, Text, useDo, Wrong } from "./ui";
+import { language, word } from "./words";
 
 const colours: [string, string][] = [["page", "Behind everything"], ["card", "Tiles and windows"], ["sunk", "Titles, lists and logs"], ["line", "Lines"], ["ink", "Text"], ["soft", "Quiet text"], ["bar", "The bar at the top"], ["bar-ink", "Text in it"], ["bar-soft", "Quiet text in it"], ["bar-accent", "Marks in it"], ["link", "Links"], ["accent", "Buttons"], ["accent-ink", "Text on main buttons"], ["accent-wash", "Chosen things"], ["good", "Good"], ["warn", "Warning"], ["bad", "Error"], ["good-wash", "Behind good"], ["warn-wash", "Behind warnings"], ["bad-wash", "Behind errors"]];
 
@@ -39,6 +40,7 @@ export function Looks({ me, c, put: keep, busy, editing }: { me: T.Me; c: T.Them
       <Choice label="Light or dark" value={c.mode} set={mode => put({ mode })} of={[["auto", "As on this device"], ["light", "Always light"], ["dark", "Always dark"]]} />
       <div class="two"><Field label="Theme when it's light"><Select value={c.light} set={light => put({ light })} of={names(false)} /></Field><Field label="Theme when it's dark"><Select value={c.dark} set={dark => put({ dark })} of={names(true)} /></Field></div>
       <p class="small soft">This is for you alone, on every device where you sign in.</p><Wrong error={d.error} />{said && <p class="good" role="status">{said}</p>}</div></Card>
+    <Festive c={c} put={put} />
     <Card title="Themes" right={<label class="button">Bring one from a file<input type="file" accept=".json,application/json" hidden onChange={e => { bring(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} /></label>}>
       <div class="themes">{all.map(t => { const mine = c.own.includes(t); return <div key={t.name}><Sample t={t} /><div class="row"><strong>{t.name}</strong><Menu quiet label="Actions" items={[
         ["Use it", () => put({ [t.dark ? "dark" : "light"]: t.name, mode: c.mode === "auto" && isDark(c) === t.dark ? "auto" : t.dark ? "dark" : "light" })],
@@ -49,6 +51,25 @@ export function Looks({ me, c, put: keep, busy, editing }: { me: T.Me; c: T.Them
       <p class="small soft">A theme is only a list of colours and sizes, so one from somebody else can't do any harm.</p></Card>
     {me.role === "admin" && <Card title="Global theme"><p>The page to sign in, and people who haven't chosen anything, can look like this too.</p><button disabled={d.busy || busy} onClick={() => d.go(async () => { await call("PUT", "/auth/look/everybody", c); await keep({}); say("Everybody gets this look now, until they choose their own."); })}>Use my choice for everybody</button></Card>}
   </>;
+}
+
+/** Themes that change with holidays and seasons. */
+function Festive({ c, put }: { c: T.ThemeChoice; put: (x: Partial<T.ThemeChoice>) => void }) {
+  const h = c.holidays ?? usual.holidays, off = h.off ?? [], set = (x: Partial<T.ThemeHolidays>) => put({ holidays: { ...h, ...x } });
+  const now = today(new Date(), h), span = (a: Date, b: Date) => new Intl.DateTimeFormat(language || "en", { month: "short", day: "numeric" }).formatRange(a, b);
+  const one = (x: (typeof days)[number]) => <Check key={x.id} on={!off.includes(x.id)} set={v => set({ off: v ? off.filter(o => o !== x.id) : [...off, x.id] })}>{x.name}</Check>;
+  const shown = festive.filter(t => t.dark === isDark(c) && !off.includes(t.holiday) && (h.seasons || days.find(x => x.id === t.holiday)?.window));
+  return <Card title="Holiday themes"><div class="stack">
+    <Check on={h.on} set={on => set(on && !h.on && !h.off ? { on, seasons: true } : { on })} help="The theme changes by the date. Light or dark stays as chosen.">Holiday themes</Check>
+    {h.on && <>
+      <div class="festive">{days.filter(x => x.window).map(one)}</div>
+      <Check on={h.seasons} set={seasons => set({ seasons })} help="Between the holidays. Otherwise your own themes.">Seasons</Check>
+      {h.seasons && <><div class="festive">{days.filter(x => !x.window).map(one)}</div>
+        <Choice label="Hemisphere" value={h.south ? "south" : "north"} set={v => set({ south: v === "south" })} of={[["north", "Northern"], ["south", "Southern"]]} /></>}
+      <p role="status">{now ? `Today: ${now.day.name} (${span(now.from, now.to)})` : "Today: your own themes"}</p>
+      {shown.length > 0 && <div class="themes small-themes">{shown.map(t => <div key={t.name}><Sample t={t} /><span class="small">{days.find(x => x.id === t.holiday)?.name}</span></div>)}</div>}
+    </>}
+  </div></Card>;
 }
 
 function Editor({ t, was, taken, close, done }: { t: T.ThemeTheme; was?: string; taken: string[]; close: () => void; done: (t: T.ThemeTheme) => Promise<void> }) {

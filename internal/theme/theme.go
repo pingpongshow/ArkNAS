@@ -56,6 +56,8 @@ type Choice struct {
 	Full    bool   `toml:"top_full,omitempty" json:"top_full,omitempty"`               // how full storage is, at the top of each page
 	Says    bool   `toml:"top_description,omitempty" json:"top_description,omitempty"` // and what the server is called
 	Users   string `toml:"users_in,omitempty" json:"users_in,omitempty"`               // "settings" has the page Users there, and not at the top
+	// Holidays are themes by the date, instead of Light and Dark.
+	Holidays Holidays `toml:"holidays,omitempty" json:"holidays"`
 	// Common is what applies to whoever has chosen nothing of it. It's the same for all.
 	Common Common `toml:"-" json:"everybody"`
 }
@@ -196,6 +198,9 @@ func (c Choice) valid(built []string) error {
 	if !tongue.MatchString(c.Language) {
 		return fmt.Errorf("%q isn't a language", c.Language)
 	}
+	if err := c.Holidays.valid(); err != nil {
+		return err
+	}
 	if len(c.Own) > 20 {
 		return errors.New("there can be at most 20 themes of your own")
 	}
@@ -216,7 +221,7 @@ func (c Choice) valid(built []string) error {
 }
 
 // Built are the names of those that come with the pages. They are in web/ui/src/themes.json.
-var Built = []string{"ArkNAS light", "ArkNAS dark", "High contrast light", "High contrast dark", "Black", "Compact light", "Compact dark"}
+var Built = []string{"ArkNAS light", "ArkNAS dark", "High contrast light", "High contrast dark", "Black", "Compact light", "Compact dark", "Ocean light", "Ocean dark", "Forest light", "Forest dark", "Slate light", "Slate dark", "Sand light", "Sand dark", "Violet light", "Violet dark", "Rose light", "Rose dark", "Night", "Paper"}
 
 // Usual is for those who have chosen nothing.
 var Usual = Choice{Mode: "auto", Light: "ArkNAS light", Dark: "ArkNAS dark", Own: []Theme{}}

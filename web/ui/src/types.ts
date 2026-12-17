@@ -4416,6 +4416,7 @@ export interface ThemeChoice {
   devices?: string;
   everybody: ThemeCommon;
   gauge?: string;
+  holidays: ThemeHolidays;
   language?: string;
   light: string;
   mode: string;
@@ -4435,6 +4436,13 @@ export interface ThemeCommon {
   clock?: string;
   dates?: string;
   language?: string;
+}
+
+export interface ThemeHolidays {
+  off?: string[];
+  on: boolean;
+  seasons: boolean;
+  south: boolean;
 }
 
 export interface ThemeTheme {

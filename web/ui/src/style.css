@@ -129,6 +129,7 @@ dialog::backdrop { background: #0008; } dialog > form, dialog > div { padding: 1
 
 /* themes */
 .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 1rem; margin-bottom: .8rem; } .themes .row { justify-content: space-between; flex-wrap: nowrap; margin-top: .3rem; } .sample { width: 100%; display: block; border: 1px solid var(--line); border-radius: var(--round); }
+.small-themes { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: .6rem; } .festive { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .3rem 1rem; }
 .colours { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .5rem 1rem; } .colours label { display: flex; align-items: center; gap: .6rem; } .colours input { width: 44px; height: 30px; padding: 1px; flex: none; } input[type="range"] { width: 100%; }
 .always { background: #fff3cd; color: #332400; border: 1px solid #332400; border-radius: var(--round); padding: .7rem .9rem; margin-bottom: 1rem; } .always ul { margin-bottom: 0; } /* readable whatever the theme is */
 input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
