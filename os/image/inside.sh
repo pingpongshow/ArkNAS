@@ -72,6 +72,8 @@ case "$1" in --socket*) exec $P "$@";; esac # it may only be there once
 exec $P --socket=/run/arknas/tailscale/tailscaled.sock "$@"
 X
 chmod 755 $R/usr/bin/tailscale
+# nvidia-smi comes with the Nvidia driver plugin, in a folder of its own.
+printf '#!/bin/sh\n# From the Nvidia driver plugin, when it is installed.\nN=/run/arknas/extra/nvidia/usr\n[ ! -x $N/bin/nvidia-smi ] || LD_LIBRARY_PATH=$N/lib/x86_64-linux-gnu exec $N/bin/nvidia-smi "$@"\necho "The Nvidia driver plugin is not installed. It is on the page Plugins, under Available." >&2; exit 127\n' > $R/usr/bin/nvidia-smi; chmod 755 $R/usr/bin/nvidia-smi
 # The same for the programs of the packages with graphics tools.
 for p in vainfo intel_gpu_top radeontop; do
   printf '#!/bin/sh\n# From the plugin for Intel or AMD graphics, when it is installed.\nfor d in intel amd; do [ ! -x /run/arknas/extra/$d/bin/%s ] || exec /run/arknas/extra/$d/bin/%s "$@"; done\necho "The plugin with %s is not installed. It is on the page Plugins, under Available." >&2; exit 127\n' $p $p $p > $R/usr/bin/$p; chmod 755 $R/usr/bin/$p

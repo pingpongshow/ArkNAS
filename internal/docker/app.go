@@ -78,6 +78,9 @@ type Port struct {
 	Inside   int    `toml:"inside" json:"inside"`
 	Protocol string `toml:"protocol" json:"protocol"`
 	Help
+	// Local puts it only at 127.0.0.1, for the server's own programs, such as one before
+	// which another program stands.
+	Local bool `toml:"local,omitempty" json:"local,omitempty"`
 }
 
 // Folder is one of the server's, or a file, that the container sees too.
@@ -449,7 +452,11 @@ func (a App) spec() (Spec, error) {
 	if a.Network != "host" && a.Network != "none" && !strings.HasPrefix(a.Network, "container:") {
 		for _, p := range a.Ports {
 			if p.Outside != 0 {
-				s.publish(Binding{HostPort: strconv.Itoa(p.Outside)}, p.Inside, p.Protocol)
+				b := Binding{HostPort: strconv.Itoa(p.Outside)}
+				if p.Local {
+					b.HostIp = "127.0.0.1"
+				}
+				s.publish(b, p.Inside, p.Protocol)
 			}
 		}
 	}

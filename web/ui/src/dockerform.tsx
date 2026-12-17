@@ -1,4 +1,5 @@
 // One container's settings, in parts. What isn't needed often is folded, and says what is in it.
+import { SetupNote } from "./appsetup";
 import type { Page } from "./main";
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
@@ -18,7 +19,7 @@ const hidden = "••••••••";
 
 type Kind = "path" | "port" | "variable" | "label" | "device" | "network";
 /** One line of the form: a folder, a port or the like, in the same words for all of them. */
-interface Entry { kind: Kind; usual?: string; title?: string; help?: string; required?: boolean; advanced?: boolean; secret?: boolean; inside: string; outside: string; mode?: string; choices?: string[]; at?: number }
+interface Entry { kind: Kind; usual?: string; title?: string; help?: string; required?: boolean; advanced?: boolean; secret?: boolean; inside: string; outside: string; mode?: string; choices?: string[]; at?: number; local?: boolean }
 const called: Record<Kind, [string, string, string]> = { // what it's called, and its two sides
   path: ["Folder", "Container path", "Path on the server"], port: ["Port", "Container port", "Port of the server"], variable: ["Variable", "Key", "Value"],
   label: ["Label", "Key", "Value"], device: ["Device", "In the container", "Device of the server"], network: ["Network", "Network", "Fixed address"],
@@ -38,7 +39,7 @@ function store(a: T.DockerApp, e: Entry, x?: Entry): T.DockerApp {
   const i = e.at ?? 1e9, words = x && { title: x.title || undefined, help: x.help || undefined, required: x.required || undefined, advanced: x.advanced || undefined, usual: x.usual || undefined };
   const put = <X,>(l: X[] | undefined, y?: X) => swap(l, Math.min(i, l?.length ?? 0), y);
   switch (e.kind) {
-    case "port": return { ...a, ports: put(a.ports, x && { ...words, inside: +x.inside, outside: +x.outside, protocol: x.mode ?? "tcp" }) };
+    case "port": return { ...a, ports: put(a.ports, x && { ...words, inside: +x.inside, outside: +x.outside, protocol: x.mode ?? "tcp", local: x.local || undefined }) };
     case "path": return { ...a, folders: put(a.folders, x && { ...words, inside: x.inside, outside: x.outside, read_only: x.mode?.startsWith("ro") || undefined, follow: x.mode?.endsWith("-slave") || undefined, share: x.mode?.endsWith("-shared") || undefined }) };
     case "variable": return { ...a, variables: put(a.variables, x && { ...words, name: x.inside, value: x.outside, secret: x.secret || undefined, choices: x.choices?.length ? x.choices : undefined }) };
     case "device": return { ...a, devices: put(a.devices, x && { ...words, outside: x.outside, inside: x.inside || undefined }) };
@@ -51,7 +52,7 @@ function store(a: T.DockerApp, e: Entry, x?: Entry): T.DockerApp {
 const modes: [string, string][] = [["rw", "Read and write"], ["ro", "Read only"], ["rw-slave", "Read and write, slave"], ["ro-slave", "Read only, slave"], ["rw-shared", "Read and write, shared"], ["ro-shared", "Read only, shared"]];
 const modeHelp = (m = "rw") => m.endsWith("-slave") ? "What is mounted below it on the server later is seen in the container too." : m.endsWith("-shared") ? "The same, and the server also sees what the container mounts there, as rclone does for example." : m === "ro" ? "It can't change or delete anything there." : "It can change and delete files there.";
 
-const hint = (e: Entry) => e.kind === "device" ? (e.inside ? `In the container: ${e.inside}` : "") : e.kind === "port" ? `Port ${e.inside} in the container${e.mode === "udp" ? ", UDP" : ""}` : e.kind === "path" ? `In the container: ${e.inside}${e.mode?.startsWith("ro") ? " (read only)" : ""}` : e.title ? e.inside : "";
+const hint = (e: Entry) => e.kind === "device" ? (e.inside ? `In the container: ${e.inside}` : "") : e.kind === "port" ? `Port ${e.inside} in the container${e.mode === "udp" ? ", UDP" : ""}${e.local ? ", only at 127.0.0.1" : ""}` : e.kind === "path" ? `In the container: ${e.inside}${e.mode?.startsWith("ro") ? " (read only)" : ""}` : e.title ? e.inside : "";
 
 /** Who has a port, and the next one that nobody has. */
 interface Ports { by: (port: number, mode: string) => string | undefined; free: (port: number, mode: string) => number }
@@ -156,6 +157,7 @@ export function Edit({ name, from, like, gone, newer, given, me }: Page & { name
     {differs && <Note><p>The list has a newer description. This is in the form below, and nothing is saved yet:</p><ul>{differs.map(n => <li key={n}>{n}</li>)}</ul></Note>}
     {gone && <Note>Its old settings and folders are used again. Passwords weren't kept, so please type them again.</Note>}
     {ready.data?.note && <Note>{ready.data.note}</Note>}
+    {name && !!x?.from && <SetupNote name={name} boxes={me_?.state === "running" ? [name] : []} me={me} />}
     {clashes.length > 0 && <Note kind="warn"><p><strong>{clashes.length === 1 ? "A port is in use." : "Ports are in use."}</strong> Choose another one below before you save.</p>{clashes.map(({ q, by }) => <p key={q.protocol + q.outside + q.inside}>{portName(q.outside, q.protocol || "tcp")} is used by {by === "this" ? "another of its ports" : by}. Free is {freeOf(q.outside, q.protocol || "tcp", a)}, for example.</p>)}</Note>}
     {a.needs && !name && <Note><strong>It needs:</strong> {a.needs}</Note>}<Risks of={risks} />
     <form class="container" onSubmit={e => { e.preventDefault(); save(); }}><fieldset disabled={!can} class="plain">

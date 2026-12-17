@@ -185,6 +185,8 @@ type Manager struct {
 	Driver func() bool
 	// Every is how long to wait before asking for updates again. 0 is never.
 	Every func() time.Duration
+	// Probe asks in the network of a connection whether a device answers to an address.
+	Probe func(ctx context.Context, parent string, ip netip.Addr) (bool, error)
 
 	mu       sync.Mutex
 	set      Daemon
@@ -204,6 +206,8 @@ type Manager struct {
 	found    map[string]found     // by image: since when there is a newer one
 	renewed  time.Time            // up to here the updates by themselves are done
 	aside    map[string]bool      // units that somebody holds, such as during their backup
+	asideFor map[string]string    // why, if not for a backup
+	onces    map[string]bool      // containers of setup steps that run now
 	making   map[string]int       // units that are being made or updated
 	last     string               // the last problem that was logged
 	fresh    map[string]bool      // groups that weren't started since Docker began
@@ -707,6 +711,7 @@ func (m *Manager) follow(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	m.leftOnce(ctx, bs)
 	if err := m.reach(bs); err != nil {
 		m.say(err.Error())
 	}
@@ -788,7 +793,7 @@ func (m *Manager) follow(ctx context.Context) error {
 		}
 		m.mu.Lock()
 		if m.aside[x.name] {
-			m.waits[x.name] = "it's being backed up or restored"
+			m.waits[x.name] = m.asideWhy(x.name)
 			m.mu.Unlock()
 			continue
 		}
@@ -1322,6 +1327,16 @@ func (m *Manager) App(name string) (App, bool) {
 	return a.hide(), ok
 }
 
+// Unhidden is a description with its secret values, for the server's own use; it's never
+// shown.
+func (m *Manager) Unhidden(name string) (App, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	a, ok := m.apps[name]
+	a.Vars = slices.Clone(a.Vars)
+	return a, ok
+}
+
 // SetApp saves a description, and makes the container like that. was is its name until now,
 // or "" for a new one.
 func (m *Manager) SetApp(was string, a App, by string) (task.Task, error) {
@@ -1399,8 +1414,11 @@ func (m *Manager) Do(ctx context.Context, name, what, by string) (t task.Task, e
 		m.mu.Unlock()
 		return t, errors.New("plugins don't run in safe mode")
 	}
-	up, held := m.state == "running", m.aside[name]
+	up, held, why, once := m.state == "running", m.aside[name], m.asideWhy(name), m.onces[name+"-setup"]
 	m.mu.Unlock()
+	if held && once {
+		return t, fmt.Errorf("%s: %s. Try again when it's done", name, why)
+	}
 	if held && what != "stop" && what != "update" {
 		return t, errAside
 	}

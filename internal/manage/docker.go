@@ -3,6 +3,7 @@ package manage
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"arrayinspect/internal/access"
+	"arrayinspect/internal/appstore"
 	"arrayinspect/internal/backup"
 	"arrayinspect/internal/docker"
 	"arrayinspect/internal/rest"
@@ -141,10 +143,35 @@ func dockerRoutes() []Route {
 				}
 			}
 			// Docker would make it and then fail to start it.
-			if err := refuseClashes(clashes(x.App, s.taken(q.Context(), x.App.Name, x.Was))); err != nil {
-				return nil, err
+			if !s.Docker.Own(x.App) {
+				if err := refuseClashes(clashes(x.App, s.taken(q.Context(), x.App.Name, x.Was))); err != nil {
+					return nil, err
+				}
 			}
-			return accept(s.Docker.SetApp(x.Was, x.App, who.Name))
+			if err := s.Docker.CheckAddress(q.Context(), x.App, x.Was); err != nil {
+				return nil, rest.Fail(http.StatusConflict, "taken", "%v", err)
+			}
+			if x.App.From != "" { // hashes of its passwords, as they are now
+				var was *docker.App
+				if a, ok := s.Docker.Unhidden(x.Was); ok {
+					was = &a
+				}
+				if err := appstore.HashApp(&x.App, was); err != nil {
+					return nil, refuse(err)
+				}
+			}
+			_, had := s.Docker.App(x.App.Name)
+			fresh := x.Was == "" && !had
+			if fresh && x.App.From != "" {
+				if err := appstore.Lay(x.App.From, x.App.Name, s.around(q), appstore.Values(x.App)); err != nil {
+					return nil, refuse(fmt.Errorf("its own files: %w", err))
+				}
+			}
+			t, err := s.Docker.SetApp(x.Was, x.App, who.Name)
+			if err == nil {
+				err = s.setup(q, x.App.Name, false, x.App.From, who.Name, fresh)
+			}
+			return accept(t, err)
 		}),
 		r("POST", "/docker/risks", "Says what a container with this description could do to the server, or what is wrong with it.", change, docker.App{}, AppSeen{}, func(_ *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
 			a := docker.New("")
@@ -197,6 +224,9 @@ func dockerRoutes() []Route {
 		r("DELETE", "/docker/apps/{name}", "Removes a container and its description. Its folders on the server stay.", change, nil, Accepted{}, func(s *Server, _ http.ResponseWriter, q *http.Request, who access.Who) (any, error) {
 			return accept(s.Docker.Do(context.WithoutCancel(q.Context()), q.PathValue("name"), "remove", who.Name))
 		}),
+		r("GET", "/docker/apps/{name}/setup", "The setup steps of a program from a list and how they went, what is done in its console afterwards, and the values that the person needs. ?stack=1 for a group.", read, nil, SetupSeen{}, func(s *Server, _ http.ResponseWriter, q *http.Request, who access.Who) (any, error) {
+			return s.setupSeenOf(q.PathValue("name"), q.URL.Query().Get("stack") == "1", who.May("docker", true))
+		}),
 		r("GET", "/docker/apps/{name}/log", "What a container has written. With ?follow=1 it goes on. ?lines= says how much of the past.", read, nil, nil, (*Server).boxLog),
 		r("GET", "/docker/apps/{name}/use", "How much of the processor and memory it uses now. This takes about a second.", read, nil, docker.Load{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
 			x, err := s.Docker.Engine.Use(q.Context(), q.PathValue("name"))
@@ -235,7 +265,23 @@ func dockerRoutes() []Route {
 					return nil, err
 				}
 			}
-			return accept(s.Docker.SetStack(context.WithoutCancel(q.Context()), x, who.Name))
+			if x.From != "" {
+				var err error
+				if x.Env, err = appstore.HashEnv(x.Env); err != nil {
+					return nil, refuse(err)
+				}
+			}
+			_, had := s.Docker.Stack(x.Name)
+			if !had && x.From != "" {
+				if err := appstore.Lay(x.From, x.Name, s.around(q), appstore.EnvValues(x.Env)); err != nil {
+					return nil, refuse(fmt.Errorf("its own files: %w", err))
+				}
+			}
+			t, err := s.Docker.SetStack(context.WithoutCancel(q.Context()), x, who.Name)
+			if err == nil {
+				err = s.setup(q, x.Name, true, x.From, who.Name, !had)
+			}
+			return accept(t, err)
 		}),
 		r("POST", "/docker/stacks/{name}/risks", "Says what the containers of such a group could do to the server, or what is wrong with its file. Nothing is saved.", change, docker.Stack{}, docker.Stack{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
 			var x docker.Stack

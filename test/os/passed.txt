@@ -63,7 +63,6 @@ storage-sources e1f4c6deef11 2026-12-14
 storage-icons 608ff9f3f25b 2026-12-14
 storage-bundle a2f8664f24be 2026-12-14
 storage-files 1bc6cbd2cec4 2026-12-14
-storage-dockerparts cd55e2525f38 2026-12-14
 storage-online 335120eb6cae 2026-12-14
 storage-shares 27fb5bf47536 2026-12-15
 storage-network 27fb5bf47536 2026-12-15
@@ -97,3 +96,5 @@ update-services 950af792ac0b 2026-12-15
 update-uefi f7e1c9a5de4d 2026-12-15
 storage-takeover ea145eb47366 2026-12-15
 storage-pages bf1f9740c7cb 2026-12-15
+storage-dockerparts c9e91fff4047 2026-12-16
+storage-appformat e4673f374309 2026-12-16

@@ -2,12 +2,12 @@ package appstore
 
 import (
 	"arrayinspect/internal/firewall"
-	"bytes"
-	"image/png"
+	"encoding/json"
 	"maps"
-	"regexp"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -27,68 +27,17 @@ func TestAll(t *testing.T) {
 	if err != nil || len(v.Apps) < 50 || len(v.Apps) != v.Total {
 		t.Fatal(len(v.Apps), err)
 	}
-	ports := map[string]string{}
 	for _, i := range v.Apps {
 		if i.Have != (i.ID == "komga" || i.ID == "immich") {
 			t.Error(i.ID, "is it there?", i.Have)
 		}
-		if !slices.Contains(Kinds, i.Kind) || i.About == "" || !strings.HasPrefix(i.Page, "https://") || !strings.HasPrefix(i.Source, "https://") || i.Recipe == "" || !i.Many && i.Image == "" {
+		if !slices.Contains(Kinds, i.Kind) || i.About == "" || i.Recipe == "" || !i.Many && i.Image == "" {
 			t.Errorf("%+v", i)
 		}
-		r, err := Prepare(i.ID, Around{Zone: "Europe/Berlin", Host: "10.0.0.5"})
-		if err != nil || (r.App == nil) == (r.Stack == nil) || len(r.Taken) != 0 {
-			t.Fatal(i.ID, err, r)
-		}
-		for _, q := range r.Asks {
-			if !strings.Contains("\n"+r.Stack.Env, "\n"+q.Name+"=") || q.Title == "" || q.Kind != "folder" && q.Kind != "text" {
-				t.Error(i.ID, q)
-			}
-		}
-		if _, err := png.Decode(bytes.NewReader(Picture(Ours+"/"+i.ID, ""))); err != nil {
-			t.Error(i.ID, "has no picture", err)
-		}
-		if i.Many {
-			if strings.ContainsAny(r.Stack.Env, "{}") || !strings.Contains(r.Stack.Env, "TZ=Europe/Berlin\n") || strings.Contains(r.Stack.Compose, "{data}") {
-				t.Error(i.ID, r.Stack.Env)
-			}
-			if !regexp.MustCompile(`org\.arknas\.webui: "http://\[IP\]:\[PORT:(\d+|\$\{PORT\})\]/"`).MatchString(r.Stack.Compose) {
-				t.Error(i.ID, "has no link to its page")
-			}
-			continue
-		}
-		a := *r.App
-		for k := range a.Folders {
-			if strings.Contains(a.Folders[k].Outside, "{") {
-				t.Error(i.ID, a.Folders[k])
-			}
-			if a.Folders[k].Outside == "" {
-				if !a.Folders[k].Required {
-					t.Error(i.ID, "a folder that is chosen has to be required")
-				}
-				a.Folders[k].Outside = "/mnt/user/Films"
-			}
-		}
-		for _, x := range a.Vars {
-			if strings.Contains(x.Value, "{") || x.Secret && x.Required && len(x.Value) < 20 {
-				t.Error(i.ID, x)
-			}
-		}
-		if err := a.Valid(); err != nil {
-			t.Error(i.ID, err)
-		}
-		// A program that needs more than usual says why in its note, which is shown first.
-		if n := a.Risks(); len(n) > 0 && a.Network != "host" && i.Note == "" {
-			t.Error(i.ID, "shouldn't need this:", n)
-		}
-		// Programs keep their usual ports, even if two of them have the same; whoever installs the
-		// second one is told. Only the server's own ports can't be taken by anybody.
-		for _, p := range a.Ports {
-			k := p.Protocol + " " + strconv.Itoa(p.Outside)
-			if by := kept[k]; by != "" {
-				t.Errorf("%s wants %s, which the server keeps for %s", i.ID, k, by)
-			}
-			ports[k] = i.ID
-		}
+	}
+	// The same rules as check.py in the list's repository.
+	for _, p := range Lint(kept) {
+		t.Errorf("%s: %s (%s)", p.ID, p.Text, p.Rule)
 	}
 }
 
@@ -142,25 +91,28 @@ func TestWant(t *testing.T) {
 		}
 		return strings.Join(out, " ")
 	}
+	// The list grows, so only some of what is found is named: these have to be among them.
 	for want, w := range map[string]Want{
 		"sonarr":          {Find: "SONARR"},
 		"emby immich":     {Find: "photos phones"},
 		"komga nextcloud": {IDs: []string{"nextcloud", "komga", "nothing"}},
-		"":                {Find: "nothing at all"},
-		"minecraft":       {Kind: "Games"},
+		"":                {Find: "qqxz nothing"},
+		"minecraft":       {Kind: "Games", Find: "minecraft"},
 	} {
-		got := ids(w)
-		if want == "sonarr" { // others name it too
-			got, _, _ = strings.Cut(got, " ")
+		got := strings.Fields(ids(w))
+		for _, x := range strings.Fields(want) {
+			if !slices.Contains(got, x) {
+				t.Errorf("%+v: %s", w, got)
+			}
 		}
-		if got != want {
+		if want == "" && len(got) > 0 || w.IDs != nil && len(got) != 2 {
 			t.Errorf("%+v: %s", w, got)
 		}
 	}
 	if n := len(strings.Fields(ids(Want{Good: true}))); n < 5 || n > 10 {
 		t.Error(n)
 	}
-	if ids(Want{From: 1000}) != "" || len(strings.Fields(ids(Want{From: 30}))) != len(entries())-30 {
+	if ids(Want{From: 100000}) != "" || len(strings.Fields(ids(Want{From: len(entries()) - 30}))) != 30 {
 		t.Error("its pages")
 	}
 }
@@ -203,3 +155,50 @@ func TestNewer(t *testing.T) {
 }
 
 func entries() []entry { es, _ := all(); return es }
+
+// check.py of the list's repository finds the same as Lint, and keeps the same ports.
+func TestCheckAgrees(t *testing.T) {
+	useProject(t)
+	script := filepath.Join(listFolder(), "check.py")
+	if _, err := os.Stat(script); err != nil {
+		t.Skip("check.py isn't here")
+	}
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("no python3")
+	}
+	out, _ := exec.Command("python3", script, "--reserved").Output()
+	var want []string
+	for k, what := range firewall.Reserved(firewall.World{}) {
+		want = append(want, k+"\t"+what)
+	}
+	slices.Sort(want)
+	if got := strings.Fields(strings.ReplaceAll(string(out), " ", "_")); !slices.Equal(got, strings.Fields(strings.ReplaceAll(strings.Join(want, "\n"), " ", "_"))) {
+		t.Error("check.py keeps other ports than the server")
+	}
+	out, _ = exec.Command("python3", script, "--json").Output()
+	var said []Problem
+	if err := json.Unmarshal(out, &said); err != nil {
+		t.Fatal(err)
+	}
+	set := func(l []Problem) []string {
+		var out []string
+		for _, p := range l {
+			if slices.Contains(Shared, p.Rule) {
+				out = append(out, p.ID+" "+p.Rule)
+			}
+		}
+		slices.Sort(out)
+		return slices.Compact(out)
+	}
+	py, gone := set(said), set(Lint(firewall.Reserved(firewall.World{})))
+	for _, x := range py {
+		if !slices.Contains(gone, x) {
+			t.Error("only check.py says", x)
+		}
+	}
+	for _, x := range gone {
+		if !slices.Contains(py, x) {
+			t.Error("only Lint says", x)
+		}
+	}
+}

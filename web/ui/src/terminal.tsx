@@ -7,12 +7,13 @@ import { choice, isDark } from "./look";
 import type * as T from "./types";
 import { Check, Link, Note, Wrong } from "./ui";
 
-/** Opens the window. A second click brings the one that is there to the front. */
-export const terminal = (box?: string) => {
-  const name = "arknas-terminal" + (box ? "-" + box : ""), w = open("", name, "popup,width=980,height=640");
-  if (!w) return void (location.href = "/terminal" + (box ? "/" + encodeURIComponent(box) : "")); // windows are blocked
+/** Opens the window. A second click brings the one that is there to the front. setup is a setup step of a program from a list that somebody does there. */
+export const terminal = (box?: string, setup?: { step: number; stack?: boolean }) => {
+  const name = "arknas-terminal" + (box ? "-" + box : "") + (setup ? "-setup" : ""), w = open("", name, "popup,width=980,height=640");
+  const to = "/terminal" + (box ? "/" + encodeURIComponent(box) : "") + (setup ? `?setup=${setup.step}${setup.stack ? "&stack=1" : ""}` : "");
+  if (!w) return void (location.href = to); // windows are blocked
   let at = ""; try { at = w.location.pathname; } catch { /* it went elsewhere */ }
-  if (!at.startsWith("/terminal")) w.location.href = "/terminal" + (box ? "/" + encodeURIComponent(box) : "");
+  if (!at.startsWith("/terminal") || setup) w.location.href = to;
   w.focus();
 };
 
@@ -75,7 +76,8 @@ export function TerminalWindow({ me, box }: { me: T.Me; box?: string }) {
       const old = mine(key);
       if (old) return connect(old);
       try {
-        const t = await call<T.TerminalSeen>("POST", box ? `/docker/apps/${encodeURIComponent(box)}/terminal` : "/terminals", { cols: x.cols, rows: x.rows });
+        const q = new URLSearchParams(location.search), step = q.get("setup");
+        const t = await call<T.TerminalSeen>("POST", box && step ? `/docker/apps/${encodeURIComponent(box)}/setup/${+step}${q.get("stack") ? "?stack=1" : ""}` : box ? `/docker/apps/${encodeURIComponent(box)}/terminal` : "/terminals", { cols: x.cols, rows: x.rows });
         if (gone) return;
         mine(key, t.id); connect(t.id);
       } catch (e) { fail(e as Error); be({ is: "refused" }); }

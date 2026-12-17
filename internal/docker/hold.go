@@ -117,8 +117,9 @@ func (m *Manager) enter(ctx context.Context, name string, step task.Step) (leave
 				}
 			}, nil
 		}
+		why := m.asideWhy(name)
 		m.mu.Unlock()
-		step("Waiting until its backup is done", 0, 0)
+		step("Waiting: "+why, 0, 0)
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()

@@ -679,3 +679,18 @@ func (m *Manager) stackUp(ctx context.Context, name string, bs []Box) (bool, err
 	}
 	return err == nil, err
 }
+
+// Box is the container of a service of a group, or of a single one if svc svc is empty. It's ""
+// while there is none.
+func (m *Manager) Box(ctx context.Context, group, svc string) (name string, running bool, err error) {
+	bs, err := m.Engine.Boxes(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	for _, b := range bs {
+		if svc == "" && b.Name() == group && b.Labels[project] == "" || svc != "" && b.Labels[project] == group && b.Labels[service] == svc {
+			return b.Name(), b.State == "running", nil
+		}
+	}
+	return "", false, nil
+}

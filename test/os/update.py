@@ -27,7 +27,7 @@ for arg in sys.argv[1:] or ["bios", "uefi"]:
         v = VM(stick, firmware=fw, name="update-" + fw)
         if not check(v.up(), "version 1 starts"):
             print(v.console()[-3000:]); v.kill(); continue
-        v.ssh("echo keep-me > /etc/arknas/hostname; sleep 6")
+        v.ssh("echo keep-me > /etc/arknas/hostname; sleep 20")
         first = build()
         v.put(one("good"), "/run/u", 1800)
         print(v.ssh("cd /run; head -c 400000000 u > short; cp u bad; printf XXXX | dd of=bad bs=1 seek=300000000 conv=notrunc 2>/dev/null; echo copied", timeout=600))

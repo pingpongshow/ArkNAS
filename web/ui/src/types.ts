@@ -213,12 +213,21 @@ export interface AppstoreAsk {
   help?: string;
   kind: string;
   name: string;
+  optional?: boolean;
   title: string;
+}
+
+export interface AppstoreHomeAt {
+  address?: string;
+  network?: string;
+  reach: boolean;
+  subnet?: string;
 }
 
 export interface AppstoreItem {
   about: string;
   docs?: string;
+  finish?: string;
   good?: boolean;
   group: boolean;
   have: boolean;
@@ -235,6 +244,7 @@ export interface AppstoreItem {
   packer?: string;
   page?: string;
   recipe: string;
+  show?: string[];
   source?: string;
   title: string;
 }
@@ -244,10 +254,12 @@ export interface AppstoreReady {
   app?: DockerApp;
   asks: AppstoreAsk[];
   docs?: string;
+  finish?: string;
   good?: boolean;
   group: boolean;
   have: boolean;
   help?: string;
+  home?: AppstoreHomeAt;
   id: string;
   image?: string;
   kind: string;
@@ -260,6 +272,7 @@ export interface AppstoreReady {
   packer?: string;
   page?: string;
   recipe: string;
+  show?: string[];
   source?: string;
   stack?: DockerStack;
   taken: DockerLookPort[];
@@ -1654,6 +1667,7 @@ export interface DockerPort {
   advanced?: boolean;
   help?: string;
   inside: number;
+  local?: boolean;
   outside: number;
   protocol: string;
   required?: boolean;
@@ -3830,6 +3844,12 @@ export interface Settings {
   writes: string;
 }
 
+export interface SetupSeen {
+  finish?: string;
+  steps: StepSeen[];
+  values: ShownValue[];
+}
+
 export interface Several {
   shares: ShareShare[];
 }
@@ -3988,6 +4008,12 @@ export interface Shown {
   template: string;
 }
 
+export interface ShownValue {
+  name: string;
+  title: string;
+  value: string;
+}
+
 export interface Sign {
   address?: string;
   program?: string;
@@ -4109,16 +4135,27 @@ export interface StartWork {
   spare?: boolean;
 }
 
+export interface StepSeen {
+  ended?: string;
+  error?: string;
+  interactive?: boolean;
+  output?: string;
+  state: string;
+  title: string;
+}
+
 export interface StoreAbout {
   about: string;
   app?: DockerApp;
   asks: AppstoreAsk[];
   containers?: DockerLookBox[];
   docs?: string;
+  finish?: string;
   good?: boolean;
   group: boolean;
   have: boolean;
   help?: string;
+  home?: AppstoreHomeAt;
   id: string;
   image?: string;
   kind: string;
@@ -4132,6 +4169,7 @@ export interface StoreAbout {
   page?: string;
   recipe: string;
   risks: string[];
+  show?: string[];
   source?: string;
   stack?: DockerStack;
   taken: DockerLookPort[];

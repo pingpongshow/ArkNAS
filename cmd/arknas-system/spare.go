@@ -152,7 +152,7 @@ func syncSpare() error {
 		tell(s)
 		return nil
 	}
-	if _, err = save(); err == nil {
+	if _, err = saveAll(); err == nil {
 		err = sameVersion(now, dev)
 	}
 	if err != nil {
@@ -301,7 +301,7 @@ func forgetSpare(stay bool) error {
 		return err
 	}
 	os.Remove(runDir + "/spare.json")
-	_, err := save()
+	_, err := saveAll()
 	return err
 }
 

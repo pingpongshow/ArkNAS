@@ -3,10 +3,13 @@ package docker
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -106,4 +109,86 @@ func (c *Console) Why() string {
 		return "the shell that this container's settings name isn't in it"
 	}
 	return "this container has no shell, so it can't have a command line. That's usual for small ones"
+}
+
+// Run runs a command in a container that runs, and gives what it writes, at most most bytes,
+// and how it ended. It's killed when ctx ends.
+func (e *Engine) Run(ctx context.Context, name string, argv []string, user string, out io.Writer) (int, error) {
+	var x struct {
+		ID string `json:"Id"`
+	}
+	body := map[string]any{"AttachStdout": true, "AttachStderr": true, "Tty": true, "Cmd": argv}
+	if user != "" {
+		body["User"] = user
+	}
+	if err := e.do(ctx, "POST", "/containers/"+url.PathEscape(name)+"/exec", body, &x); err != nil {
+		if strings.Contains(err.Error(), "is not running") {
+			return -1, fmt.Errorf("the container %s is not running", name)
+		}
+		return -1, err
+	}
+	c := &Console{e: e, id: x.ID}
+	r, err := e.open(ctx, "POST", "/exec/"+x.ID+"/start", map[string]any{"Detach": false, "Tty": true}, nil)
+	if err != nil {
+		return -1, err
+	}
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done(): // it took too long: what it started ends too
+			if s, err := c.look(); err == nil && s.Running && s.Pid > 1 {
+				syscall.Kill(s.Pid, syscall.SIGKILL)
+			}
+			r.Body.Close()
+		case <-done:
+		}
+	}()
+	_, err = io.Copy(out, r.Body)
+	close(done)
+	r.Body.Close()
+	if ctx.Err() != nil {
+		return -1, fmt.Errorf("it took longer than it may: %w", context.Cause(ctx))
+	}
+	for range 50 {
+		s, e2 := c.look()
+		if e2 != nil {
+			return -1, e2
+		}
+		if !s.Running && s.ExitCode != nil {
+			return *s.ExitCode, err
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return -1, errors.Join(err, errors.New("it didn't end"))
+}
+
+// Address is where the server reaches a container that runs: its address in its first network,
+// or the server's own for one in the server's network.
+func (e *Engine) Address(ctx context.Context, name string) (string, error) {
+	for range 3 {
+		var x struct {
+			HostConfig      struct{ NetworkMode string }
+			NetworkSettings struct {
+				Networks map[string]struct{ IPAddress string }
+			}
+		}
+		if err := e.do(ctx, "GET", "/containers/"+url.PathEscape(name)+"/json", nil, &x); err != nil {
+			return "", err
+		}
+		mode := x.HostConfig.NetworkMode
+		if mode == "host" {
+			return "127.0.0.1", nil
+		}
+		if other, ok := strings.CutPrefix(mode, "container:"); ok {
+			name = other
+			continue
+		}
+		for _, k := range slices.Sorted(maps.Keys(x.NetworkSettings.Networks)) {
+			if ip := x.NetworkSettings.Networks[k].IPAddress; ip != "" {
+				return ip, nil
+			}
+		}
+		return "", fmt.Errorf("%s has no address", name)
+	}
+	return "", fmt.Errorf("%s has no address", name)
 }

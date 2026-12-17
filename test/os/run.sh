@@ -100,6 +100,7 @@ covers() { case $1 in
   storage-icons) echo "internal/docker/pictures.go internal/manage/signs.go internal/appstore test/os/part_icons.py";;
   storage-links) echo "internal/mover test/os/part_links.py";;
   storage-dockerparts) echo "internal/docker test/os/part_docker.py";;
+  storage-appformat) echo "internal/docker internal/appstore internal/manage/steps.go internal/manage/terminals.go test/os/part_docker.py";;
   storage-vmmore|storage-startmenu) echo "internal/vm internal/bootopt os/image/grub.cfg test/os/part_vms.py";;
   storage-scripts) echo "internal/script internal/manage/scripts.go test/os/storage.py";;
   storage-takeover) echo "internal/takeover internal/unraidcfg internal/manage/takeover.go internal/vm/adopt.go internal/vm/nvram.go internal/docker/unraid.go internal/docker/bring.go test/os/storage.py";;

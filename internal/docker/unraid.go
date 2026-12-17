@@ -182,7 +182,7 @@ func FromUnraid(b []byte) (a App, notes []string, err error) {
 				if f, g, e := ports(target); e == nil {
 					if x, y, e := ports(value); e == nil && y-x == g-f && g-f < 200 {
 						for n := 0; n <= g-f; n++ {
-							a.Ports = append(a.Ports, Port{x + n, f + n, cmp.Or(strings.ToLower(trim(c.Mode)), "tcp"), h})
+							a.Ports = append(a.Ports, Port{x + n, f + n, cmp.Or(strings.ToLower(trim(c.Mode)), "tcp"), h, false})
 						}
 						continue
 					}
@@ -192,7 +192,7 @@ func FromUnraid(b []byte) (a App, notes []string, err error) {
 				}
 				continue
 			}
-			a.Ports = append(a.Ports, Port{out, in, cmp.Or(strings.ToLower(trim(c.Mode)), "tcp"), h})
+			a.Ports = append(a.Ports, Port{out, in, cmp.Or(strings.ToLower(trim(c.Mode)), "tcp"), h, false})
 		case "path":
 			if value == "" || target == "" {
 				if h.Required {
@@ -227,7 +227,7 @@ func FromUnraid(b []byte) (a App, notes []string, err error) {
 			in, e := strconv.Atoi(trim(p.ContainerPort))
 			out, _ := strconv.Atoi(trim(p.HostPort))
 			if e == nil {
-				a.Ports = append(a.Ports, Port{out, in, cmp.Or(strings.ToLower(trim(p.Protocol)), "tcp"), Help{}})
+				a.Ports = append(a.Ports, Port{out, in, cmp.Or(strings.ToLower(trim(p.Protocol)), "tcp"), Help{}, false})
 			}
 		}
 		for _, v := range t.Data.Volume {

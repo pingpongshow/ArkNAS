@@ -132,7 +132,7 @@ func NewerStack(x docker.Stack, now docker.Stack) (docker.Stack, []string) {
 // Raw is a program's description as it's in the list, to read about it. What has to be chosen
 // is empty.
 func Raw(id string, a Around) (*Ready, error) {
-	a.Ports, a.Names = nil, nil
+	a.Ports, a.Names, a.Dry = nil, nil, true
 	r, err := Prepare(id, a)
 	if err != nil {
 		return nil, err

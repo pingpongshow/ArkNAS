@@ -494,6 +494,9 @@ func (p *Pool) groups(open []Device) {
 	var newest *fsprobe.ZFSLabel
 	for _, d := range open {
 		z := d.Info.ZFS
+		if z == nil {
+			continue // no ZFS label could be read, as from a drive that went away while it was read; it was reported above
+		}
 		have[z.GUID] = true
 		if z.Role != "" {
 			continue // spares and caches aren't needed

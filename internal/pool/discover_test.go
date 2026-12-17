@@ -186,3 +186,14 @@ func TestArrange(t *testing.T) {
 		t.Error("partition names")
 	}
 }
+
+// A drive of a ZFS pool whose label can't be read, as when it goes away while it is read,
+// is reported and left out, and doesn't stop the storage service.
+func TestGroupsWithoutLabel(t *testing.T) {
+	m := fsprobe.Vdev{Type: "mirror", GUID: 10, Children: leaves(1, 2)}
+	p := &Pool{FS: "zfs"}
+	p.groups([]Device{{ID: "gone", Info: fsprobe.Info{Type: "zfs", State: fsprobe.Damaged}}, {ID: "here", Info: zfs(1, 10, m, 1, "")}})
+	if !p.Degraded {
+		t.Error("one of two in a mirror is there, so the pool should be degraded:", p.Problems, p.Missing)
+	}
+}

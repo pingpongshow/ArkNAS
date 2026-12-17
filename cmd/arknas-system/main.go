@@ -45,6 +45,8 @@ func usage() {
 
   status                   Show the running system, the two copies and the settings
   settings save            Save the settings to the stick now
+  settings save --soon     Leave it to the watcher, which saves a few changes together, if
+                           it runs and the stick is there. Else save now
   settings watch           Save the settings whenever they change (runs as a service)
   update status            Show both copies, for programs
   update install FILE      Install a signed update; it starts on trial at the next restart
@@ -88,7 +90,13 @@ func main() {
 	case "settings":
 		switch arg(1) {
 		case "save":
-			_, err = save()
+			if len(a) > 2 && a[2] == "--soon" {
+				err = saveSoon()
+			} else if len(a) > 2 {
+				usage()
+			} else {
+				_, err = save()
+			}
 		case "watch":
 			watch()
 		default:
@@ -458,7 +466,13 @@ func otherFormat(disk string) int {
 	return n
 }
 
-func save() (uint64, error) {
+// save writes the settings to the stick, unless the last save wrote the same already.
+func save() (uint64, error) { return saving(false) }
+
+// saveAll writes them also if they are the same, as for a spare stick or another copy's format.
+func saveAll() (uint64, error) { return saving(true) }
+
+func saving(always bool) (uint64, error) {
 	// The watcher and the storage daemon may both save. Two saves at once could
 	// choose the same copy and leave neither whole.
 	l, err := os.OpenFile(runDir+"/settings.lock", os.O_CREATE|os.O_RDWR, 0o600)
@@ -473,8 +487,14 @@ func save() (uint64, error) {
 	if err != nil {
 		return 0, err
 	}
+	packed, packErr := settings.Pack(configDir) // before the copy is made, so that a change meanwhile is saved again
+	format := otherFormat(disk)
+	mark := settings.Mark(packed, format, disk)
+	if old, e := os.ReadFile(savedSum); !always && packErr == nil && e == nil && string(old) == mark {
+		return 0, nil // the stick has these already
+	}
 	// In the format of the other copy on the stick, if that is older, so that it can start with them.
-	b, err := settings.ForStick(configDir, otherFormat(disk), runDir)
+	b, err := settings.ForStick(configDir, format, runDir)
 	if err != nil {
 		return 0, err
 	}
@@ -507,8 +527,32 @@ func save() (uint64, error) {
 			fmt.Println("the spare doesn't have the newest settings:", e)
 		}
 	}
+	if err == nil && packErr == nil {
+		os.WriteFile(savedSum, []byte(mark), 0o600) // so that the same isn't saved again
+	}
 	return n, err
 }
+
+// watching holds the process ID of the watcher while it runs.
+const watching = runDir + "/settings.watcher"
+
+// saveSoon leaves a change to the watcher, so that a burst of them, such as containers made
+// one after another, is one save. A crash loses at most 2 minutes of them. Without a watcher,
+// or without the stick, it saves at once, so that the caller hears of a failure.
+func saveSoon() error {
+	if b, err := os.ReadFile(watching); err == nil {
+		if _, err := os.Stat("/proc/" + strings.TrimSpace(string(b))); err == nil {
+			if _, err := stick.Find(option("id")); err == nil {
+				return nil
+			}
+		}
+	}
+	_, err := save()
+	return err
+}
+
+// savedSum is the checksum of the settings that were saved last, by anyone.
+const savedSum = runDir + "/settings.saved"
 
 // keepLog writes the log of this run to the stick. It's called when the server is shut down,
 // after all services have ended.
@@ -642,7 +686,7 @@ func startCopy(disk, how string) error {
 	if err := os.WriteFile(configDir+"/former-start", []byte(id+"\n"), 0o600); err != nil {
 		return err
 	}
-	if _, err := save(); err != nil {
+	if _, err := saveAll(); err != nil {
 		return err
 	}
 	if how == "first" && uefi() {
@@ -728,24 +772,33 @@ func note(saved bool, text string) {
 	}
 }
 
-// watch saves changes within a few seconds. If the stick is missing, changes
-// stay in memory and are saved when it returns.
+// watch saves changes, a few together to spare the stick: once nothing has changed for
+// 15 s, and at most 2 minutes after the first change. When the server shuts down it saves
+// at once. If the stick is missing, changes stay in memory and are saved when it returns.
+// "arknas-system settings save" saves at once, without the watcher.
 func watch() {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
-	var last []byte
 	said := ""
-	try := func() {
-		b, err := settings.Pack(configDir)
-		if err != nil || (last != nil && bytes.Equal(b, last)) {
+	var n uint64
+	b := &settings.Batch{Quiet: 15 * time.Second, Most: 2 * time.Minute,
+		Pack: func() ([]byte, error) { return settings.Pack(configDir) },
+		Save: func() (err error) {
+			n, err = save()
+			return err
+		},
+		Saved: func(p []byte) bool {
+			s, err := os.ReadFile(savedSum)
+			return err == nil && settings.Unchanged(string(s), p)
+		},
+	}
+	tell := func(did bool, err error) {
+		if !did && err == nil {
 			return
 		}
-		n, err := save()
 		msg := fmt.Sprintf("settings saved (save %d)", n)
 		if err != nil {
 			msg = "SETTINGS NOT SAVED: " + err.Error()
-		} else {
-			last = b
 		}
 		note(err == nil, msg)
 		if msg != said {
@@ -753,13 +806,18 @@ func watch() {
 			said = msg
 		}
 	}
+	os.WriteFile(watching, []byte(strconv.Itoa(os.Getpid())), 0o644)
+	defer os.Remove(watching)
+	t := time.NewTicker(2 * time.Second)
+	defer t.Stop()
 	for {
-		try()
+		tell(b.Look(time.Now()))
 		select {
 		case <-stop:
-			try()
+			os.Remove(watching) // from now on, others save at once
+			tell(b.Now())
 			return
-		case <-time.After(2 * time.Second):
+		case <-t.C:
 		}
 	}
 }
@@ -915,7 +973,7 @@ func install(file string, older bool) error {
 		return fmt.Errorf("the update didn't read back correctly, so it won't be used: %w", err)
 	}
 	if max(r.Manifest.Settings, 1) < settings.Current() { // an older version: the stick gets settings that it reads
-		if _, err := save(); err != nil {
+		if _, err := saveAll(); err != nil {
 			return fmt.Errorf("the settings couldn't be saved for the older version, so it isn't used: %w", err)
 		}
 	}
@@ -1198,7 +1256,7 @@ func health() error {
 		if m, e := current(); e == nil {
 			b, _ := json.Marshal(update.Failure{Build: m.Build, Why: err.Error(), At: time.Now().UTC()})
 			if e = os.WriteFile(configDir+"/"+update.FailedFile, b, 0o600); e == nil {
-				_, e = save()
+				_, e = saveAll()
 			}
 			if e != nil {
 				announce("the reason can't be kept: " + e.Error())

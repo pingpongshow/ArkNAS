@@ -278,7 +278,7 @@ func link(s string) bool {
 
 // readApp reads the description of a program.
 func readApp(id string, b []byte) (entry, error) {
-	e := entry{App: docker.New("")}
+	e := entry{App: appEntry{App: docker.New("")}}
 	m, err := toml.Decode(string(b), &e)
 	if err == nil && len(m.Undecoded()) > 0 {
 		err = fmt.Errorf("%v isn't known", m.Undecoded())
@@ -299,6 +299,9 @@ func readApp(id string, b []byte) (entry, error) {
 	case !e.Many && e.Image == "":
 		return e, errors.New("it needs an image, or a Compose file")
 	}
+	if err := e.check(); err != nil {
+		return e, err
+	}
 	// Only addresses on the web become links.
 	for _, s := range []*string{&e.Page, &e.Source, &e.Docs, &e.Help, &e.App.Pages.Project, &e.App.Pages.Support, &e.App.Pages.More, &e.App.Pages.Donate} {
 		if *s != "" && !link(*s) {
@@ -316,8 +319,13 @@ func readApp(id string, b []byte) (entry, error) {
 
 // Store keeps the sources and their files.
 type Store struct {
-	File string // "/etc/arknas/sources.toml"
-	Dir  string // "/etc/arknas/sources", with a file <id>.tar.gz of each
+	File string // "/etc/arknas/sources.toml", in the settings
+	// Dir has a file <id>.tar.gz of each: "/var/cache/arknas/sources", in memory. The lists are
+	// large, so they aren't part of the settings on the stick; they're fetched again after a start.
+	Dir string
+	// Old is where versions up to 0.3.2 kept them, in the settings: "/etc/arknas/sources". What
+	// is there is moved to Dir. Older versions find the folder missing and make it again.
+	Old string
 	// Seed is a file of the project's list that a new server begins with, if it's there:
 	// "/run/arknas/setup/apps.tar.gz", from the stick's setup folder.
 	Seed    string
@@ -353,6 +361,7 @@ func (s *Store) Load() error {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		s.say(fmt.Sprintf("the list of sources can't be read, so only the usual one is used: %v", cmp.Or(err, valid(f.Sources))))
 	}
+	moved := s.moveOld()
 	for _, x := range s.sources {
 		st := &state{}
 		s.state[x.ID] = st
@@ -376,7 +385,40 @@ func (s *Store) Load() error {
 		}
 	}
 	s.build()
+	if moved {
+		s.mu.Unlock()
+		if err := s.persist(); err != nil { // the stick loses them
+			s.say(err.Error())
+		}
+		s.mu.Lock()
+	}
 	return nil
+}
+
+// moveOld takes the files out of the settings. It says whether there were any.
+func (s *Store) moveOld() bool {
+	if s.Old == "" || s.Old == s.Dir {
+		return false
+	}
+	fs, err := os.ReadDir(s.Old)
+	if err != nil {
+		return false
+	}
+	if os.MkdirAll(s.Dir, 0o755) == nil {
+		for _, f := range fs {
+			to := filepath.Join(s.Dir, f.Name())
+			if _, err := os.Stat(to); err == nil || !strings.HasSuffix(f.Name(), ".tar.gz") {
+				continue
+			}
+			if b, err := os.ReadFile(filepath.Join(s.Old, f.Name())); err == nil {
+				put(to, b)
+			}
+		}
+	}
+	if err := os.RemoveAll(s.Old); err != nil {
+		s.say(fmt.Sprintf("the lists of apps can't be taken out of the settings: %v", err))
+	}
+	return true
 }
 
 func (s *Store) say(t string) {
@@ -560,10 +602,7 @@ func (s *Store) Upload(id string, r io.Reader) error {
 	if err != nil {
 		return err
 	}
-	changed, err := s.keep(id, b, c, "")
-	if err == nil && changed {
-		err = s.persist()
-	}
+	_, err = s.keep(id, b, c, "")
 	return err
 }
 
@@ -574,13 +613,11 @@ func (s *Store) Refresh(ctx context.Context, only string) {
 	s.mu.Lock()
 	l := slices.Clone(s.sources)
 	s.mu.Unlock()
-	changed := false
 	for _, x := range l {
 		if x.Off || only != "" && x.ID != only {
 			continue
 		}
-		c, err := s.fetch(ctx, x)
-		changed = changed || c
+		_, err := s.fetch(ctx, x)
 		s.mu.Lock()
 		if st := s.state[x.ID]; st != nil {
 			st.looked = time.Now()
@@ -591,11 +628,6 @@ func (s *Store) Refresh(ctx context.Context, only string) {
 		s.mu.Unlock()
 		if err != nil {
 			s.say(fmt.Sprintf("the list %s can't be fetched: %v", x.Title, err))
-		}
-	}
-	if changed {
-		if err := s.persist(); err != nil {
-			s.say(err.Error())
 		}
 	}
 }

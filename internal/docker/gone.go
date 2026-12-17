@@ -25,6 +25,9 @@ type Gone struct {
 
 const year = 365 * 24 * time.Hour
 
+// keptGone is how many are kept at most. Older ones go first.
+const keptGone = 200
+
 var (
 	private = regexp.MustCompile(`(?i)(pass(word|wd|phrase)?|pwd|secret|token|api_?key|private_?key|credential|auth_?key|salt|encryption_?key|_key)s?$|^key$`)
 	setting = regexp.MustCompile(`^(\s*(?:-\s+)?["']?)([A-Za-z_][A-Za-z0-9_]*)(["']?\s*[:=]\s*)(.+?)(\s*)$`)
@@ -128,6 +131,23 @@ func (m *Manager) loadGone() {
 		}
 		m.gone[goneKey(g.Name, g.Stack != nil)] = g
 	}
+	for _, k := range m.surplus() {
+		os.Remove(m.goneFile(k))
+		delete(m.gone, k)
+	}
+}
+
+// surplus says which are more than keptGone, the oldest. The lock is held.
+func (m *Manager) surplus() []string {
+	if len(m.gone) <= keptGone {
+		return nil
+	}
+	ks := make([]string, 0, len(m.gone))
+	for k := range m.gone {
+		ks = append(ks, k)
+	}
+	slices.SortFunc(ks, func(a, b string) int { return cmp.Or(m.gone[b].When.Compare(m.gone[a].When), cmp.Compare(a, b)) })
+	return ks[keptGone:]
 }
 
 // bury keeps the description of something that was removed.
@@ -139,12 +159,25 @@ func (m *Manager) bury(g Gone) error {
 		return err
 	}
 	k := goneKey(g.Name, g.Stack != nil)
+	m.mu.Lock()
+	prev, had := m.gone[k]
+	m.gone[k] = g
+	old := m.surplus()
+	for _, o := range old {
+		delete(m.gone, o)
+	}
+	m.mu.Unlock()
+	for _, o := range old { // saved together with the new one
+		os.Remove(m.goneFile(o))
+	}
 	if err := m.store(m.goneFile(k), b); err != nil {
+		m.mu.Lock()
+		if delete(m.gone, k); had {
+			m.gone[k] = prev
+		}
+		m.mu.Unlock()
 		return err
 	}
-	m.mu.Lock()
-	m.gone[k] = g
-	m.mu.Unlock()
 	return nil
 }
 

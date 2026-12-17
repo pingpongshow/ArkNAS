@@ -50,6 +50,10 @@ def dockerparts():
     # A network for each connection, and the way between the server and its containers
     s, o = b("GET", "/docker/offers"); n = (o or [{}])[0].get("network", {}); check(s == 200 and o and n.get("subnet") == "10.0.2.0/24" and n.get("gateway") == "10.0.2.2" and n.get("range") and n["parent"] == o[0]["name"], f"a network at home is offered, with everything filled in {o}")
     s, r = b("PUT", "/docker/settings", {"networks": [n], "reach": False}); s2, ns = b("GET", "/docker/networks"); check(s == 200 and any(x["name"] == n["name"] and x["kind"] == "own" and x["there"] for x in ns), f"and made {s} {r if s != 200 else ''}")
+    me, gw = o[0]["address"].split("/")[0], n["gateway"]
+    bad = {x: b("PUT", "/docker/apps", {"app": app("own", network=n["name"], address=x)}) for x in (me, gw, "10.9.9.9", "10.0.2.255")}; check(all(400 <= s < 500 for s, _ in bad.values()) and "the server" in str(bad[me][1]), f"an address of its own is in the network, and nobody else's {bad}")
+    r = done(b("PUT", "/docker/apps", {"app": app("own", network=n["name"], address="10.0.2.200", ports=[{"outside": 22, "inside": 80, "protocol": "tcp"}])})); d = look(runs("own")); s, r2 = b("PUT", "/docker/apps", {"app": app("own-2", network=n["name"], address="10.0.2.200")}); check(not r and of(d, "own").get("address") == "10.0.2.200" and s == 409 and "own" in str(r2), f"one gets it, with ports that the server keeps for itself, and then nobody else {r} {s} {r2}")
+    b("DELETE", "/docker/apps/own"); ok = poll(lambda: "own" not in v("docker network inspect -f '{{range .Containers}}{{.Name}} {{end}}' " + n["name"]).split(), 20); check(ok, "and gives it back when it's removed")
     r = done(b("PUT", "/docker/apps", {"app": app("lone", network=n["name"], mac="02:42:ac:11:00:42")})); d = look(runs("lone")); at = of(d, "lone").get("address", ""); check(not r and at.startswith("10.0.2.") and "02:42:ac:11:00:42" in v("docker inspect lone"), f"a container with an address and a hardware address of its own {r} {at}")
     far = lambda: v(f"curl -s -m 3 http://{at}/version"); check(far() == "", "the server can't reach it by itself"); s, r = b("PUT", "/docker/settings", {"reach": True}); ok = poll(lambda: far() == "one", 30); check(ok, f"but does if that's wanted {s} " + v("ip -br link | grep docker-way; ip route | grep docker-way"))
     b("PUT", "/docker/settings", {"reach": False}); ok = poll(lambda: "docker-way" not in v("ip -br link"), 20); check(ok and far() == "", "and no longer afterwards, with nothing left over"); b("DELETE", "/docker/apps/lone"); b("PUT", "/docker/settings", {"networks": []})
@@ -109,4 +113,192 @@ def dockerparts():
         nonlocal b
         b = Browser(p); return b("POST", "/auth/login", {"name": "anna", "password": pw})[0] == 200
     poll(again, 90); d = look(runs("web", "lone"), 180); at = of(d, "lone").get("address", "-"); check(runs("web", "lone")(d) and poll(lambda: far() != "", 40), f"after a restart everything is back, also the way to {at}")
+    r = v("systemctl --failed --no-legend; " + FAULTS); check(not r.strip(), "nothing failed " + r); p.v.off()
+
+
+FORMAT = {
+    "steps": """title = "Steps"
+kind = "Server"
+about = "Setup steps, keys and values for the person."
+source = "https://example.org"
+finish = "Sign in with ADMIN."
+show = ["ADMIN"]
+[app]
+image = "127.0.0.1:5000/web:latest"
+command = "httpd -f -p 80 -h /config"
+[[app.ports]]
+outside = 8131
+inside = 80
+protocol = "tcp"
+local = true
+[[app.folders]]
+outside = "{data}"
+inside = "/config"
+[[app.variables]]
+name = "ADMIN"
+value = "{secret:len20#admin}"
+secret = true
+[[app.variables]]
+name = "ADMIN_HASH"
+value = "{hash:bcrypt:ADMIN}"
+[[app.variables]]
+name = "NACL"
+value = "{secret:nacl#n}"
+secret = true
+[[app.variables]]
+name = "PUB"
+value = "{secret#n.public}"
+[[files]]
+path = "keys/key.pem"
+text = "{secret:cert:{host}#tls}"
+mode = "0600"
+[[files]]
+path = "keys/cert.pem"
+text = "{secret#tls.cert}"
+[[files]]
+path = "keys/hash"
+text = "{hash:sha512crypt:ADMIN} {hash:argon2id:ADMIN} {hash:pbkdf2:ADMIN}"
+[[setup]]
+title = "Token"
+command = ["sh", "-c", "sleep 3; echo tok-$(cat /proc/sys/kernel/random/uuid)"]
+show = "Its token"
+wait_port = 80
+wait_path = "/"
+[[setup]]
+title = "Argv"
+command = ["touch", "/config/argv-done"]
+[[setup]]
+title = "Shell"
+command = ["sh", "-c", 'echo "$ADMIN" > /config/fromenv; echo said {env:PUB}']
+[[setup]]
+title = "Once"
+interactive = true
+command = ["sh", "-c", "echo once > /config/once"]
+""",
+    "pair": """title = "Pair"
+kind = "Server"
+about = "A group with setup steps."
+source = "https://example.org"
+show = ["TOKEN"]
+[group]
+no_page = true
+env = '''
+TOKEN={secret:hex32#token}
+DATA={data}
+'''
+compose = '''
+services:
+  app:
+    image: 127.0.0.1:5000/web:latest
+    command: httpd -f -p 80 -h /data
+    ports: ["127.0.0.1:8132:80"]
+    environment:
+      TOKEN: ${TOKEN}
+    volumes: ["${DATA}:/data"]
+  side:
+    image: 127.0.0.1:5000/web:latest
+'''
+[[setup]]
+title = "Token"
+service = "app"
+command = ["sh", "-c", 'echo "$TOKEN" > /data/token']
+[[setup]]
+title = "Once"
+service = "app"
+interactive = true
+command = ["sh", "-c", "sleep 10; test -s /data/token && echo once > /data/once"]
+""",
+    "home": """title = "Home"
+kind = "Server"
+about = "An address of its own at home."
+source = "https://example.org"
+[app]
+image = "127.0.0.1:5000/web:latest"
+command = "httpd -f -p 80 -h /"
+home = true
+[[app.ports]]
+outside = 80
+inside = 80
+protocol = "tcp"
+""",
+}
+
+
+def appformat():
+    """The format of a list's programs against Docker itself: setup steps with and without a shell, one at a command line in a container that runs once, ports only at 127.0.0.1, values shown to the person, keys and hashes in starting files, and an address of its own at home."""
+    import io, tarfile
+    p, v, b, pw = start_("appformat", [("DRIVEA", 4000)])
+    sh(f"tar -C {p.dir} -cf /tmp/fmt-{os.getpid()}.tar config"); p.v.put(f"/tmp/fmt-{os.getpid()}.tar", "/run/config.tar"); v("tar -C /run -xf /run/config.tar"); must(p.do("array import --from /run/config")); must(p.do("array start")); must(p.do("pool create cache --disk DRIVEA --erase DRIVEA --fs btrfs"))
+    reg = Images(p); reg.make("web", "one")
+    v(f"systemd-run -q --unit reg systemd-socket-activate -l 127.0.0.1:5000 /usr/lib/systemd/systemd-socket-proxyd 10.0.2.2:{reg.port}; sleep 1")
+    for n in ("appdata", "system"): b("PUT", "/shares/" + n, {"name": n, "placement": {"primary": "pool:cache"}})
+    b("PUT", "/docker/settings", {"enabled": True, "pool": "cache"}); b("PUT", "/system/settings", {"terminal": True})
+    check(poll(lambda: b("GET", "/docker")[1].get("state") == "running", 120), "Docker runs")
+    of = lambda d, n: next((a for a in d.get("apps", []) if a["name"] == n), {"state": "gone"})
+    def done(r, seconds=240):
+        s, x = r
+        if s != 200: return f"{s} {x}"
+        if not (x or {}).get("task"): return ""
+        t = poll(lambda: (lambda s, t: t if s == 200 and t["state"] not in ("waiting", "running") else None)(*b("GET", "/tasks/" + x["task"]["id"])), seconds, .5)
+        return "it takes too long" if not t else t.get("error", "") if t["state"] != "cancelled" else "cancelled"
+    def seen(name, stack=False, test=lambda x: True, seconds=180):
+        q = f"/docker/apps/{name}/setup" + ("?stack=1" if stack else "")
+        return poll(lambda: (lambda s, x: x if s == 200 and test(x) else None)(*b("GET", q)), seconds) or b("GET", q)[1]
+    states = lambda x: [s["state"] for s in x.get("steps", [])]
+
+    # The list, from a file
+    raw = io.BytesIO()
+    with tarfile.open(fileobj=raw, mode="w:gz") as t:
+        for n, text in FORMAT.items():
+            i = tarfile.TarInfo(f"apps/{n}.toml"); d = text.encode(); i.size = len(d); t.addfile(i, io.BytesIO(d))
+    s, l = b("GET", "/docker/sources"); o = next((x for x in l if x["id"] == "arknas"), {})
+    plain = lambda x, **k: {**{n: x[n] for n in ("id", "title", "address", "off")}, **k}
+    b("PUT", "/docker/sources", [plain(o), {"id": "fmt", "title": "Format", "address": "https://example.org/fmt.tar.gz", "off": False}], 150)
+    s, l = b("POST", "/docker/sources/fmt/file", raw.getvalue(), 60); x = next((x for x in l if x["id"] == "fmt"), {}) if s == 200 else {}
+    check(s == 200 and x.get("apps") == 3 and not x.get("skipped"), f"the list with the new format is read {s} {str(l)[:400]}")
+
+    # A single one: steps, keys, hashes, a port at 127.0.0.1, values for the person
+    s, r = b("GET", "/docker/store/fmt.steps"); a = (r or {}).get("app", {}); check(s == 200 and a.get("ports", [{}])[0].get("local"), f"its port is only at 127.0.0.1 {s} {str(r)[:300]}")
+    r = done(b("PUT", "/docker/apps", {"app": a})); check(not r, f"it's installed {r}")
+    x = seen("steps", test=lambda x: states(x)[:3] == ["done"] * 3 or "failed" in states(x)); check(states(x) == ["done", "done", "done", "yours"] and x.get("finish"), f"the steps run in the container after it answers, and one waits for the person {x}")
+    admin = next((y["value"] for y in x.get("values", []) if y["name"] == "ADMIN"), ""); d = "/mnt/user/appdata/steps"
+    token = next((y["value"] for y in x.get("values", []) if y["title"] == "Its token"), ""); check(re.fullmatch(r"tok-[0-9a-f-]{36}", token) and not x["steps"][0].get("output"), f"what a step writes is shown as a value {x.get('values')}")
+    check(len(admin) == 20 and v(f"cat {d}/fromenv") == admin and v(f"test -e {d}/argv-done && echo yes") == "yes", f"a command as it is, and one with the image's shell and its values {admin!r} " + v(f"ls {d}"))
+    check("said" in x["steps"][2].get("output", "") and admin not in json.dumps(x["steps"]), f"what a step writes is shown, without secrets {x['steps'][2]}")
+    env = v("docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' steps"); e = dict(l.split("=", 1) for l in env.splitlines() if "=" in l)
+    check(e.get("ADMIN_HASH", "").startswith("$2a$12$") and re.fullmatch(r"[0-9a-f]{64}", e.get("PUB", "")) and re.fullmatch(r"[0-9a-f]{64}", e.get("NACL", "")) and e["PUB"] != e["NACL"], f"a hash and a NaCl key pair among its values {env[:300]}")
+    k = v(f"stat -c %a {d}/keys/key.pem; grep -c 'BEGIN PRIVATE KEY' {d}/keys/key.pem; grep -c 'BEGIN CERTIFICATE' {d}/keys/cert.pem; cat {d}/keys/hash").split("\n")
+    check(k[:3] == ["600", "1", "1"] and re.fullmatch(r"\$6\$\S+ \$argon2id\$v=19\$m=65536,t=3,p=4\$\S+ pbkdf2:sha256:600000\$\S+", k[3] if len(k) > 3 else ""), f"a key, its certificate and hashes in starting files {k}")
+    if v("command -v openssl"):
+        check(v(f"openssl x509 -noout -pubkey -in {d}/keys/cert.pem") == v(f"openssl pkey -pubout -in {d}/keys/key.pem") and "IP Address:" in v(f"openssl x509 -noout -ext subjectAltName -in {d}/keys/cert.pem"), "the certificate is of its key, for the server's address")
+    ports = v("ss -ltnH 'sport = :8131'"); check("127.0.0.1:8131" in ports and "0.0.0.0:8131" not in ports and "*:8131" not in ports and v("curl -s -o /dev/null -w %{http_code} http://127.0.0.1:8131/") != "000", f"its port is only at 127.0.0.1 {ports}")
+    # The step at a command line: in a container that runs once, after which it runs again
+    at = time.time(); s, t = b("POST", "/docker/apps/steps/setup/3", {"cols": 80, "rows": 24}); check(s == 200 and t.get("id") and time.time() - at < 5, f"the step at a command line opens at once {s} {t} {time.time() - at:.1f} s")
+    x = seen("steps", test=lambda x: states(x)[3:] == ["earlier"] or "failed" in states(x), seconds=90)
+    check(v(f"cat {d}/once") == "once" and states(x)[3:] == ["earlier"], f"it ran with its folders, and counts as done {x}")
+    check(poll(lambda: v("docker inspect -f '{{.State.Running}}' steps") == "true" and not v("docker ps -aq --filter name=steps-setup"), 60), "it runs again, and the one for the step is gone")
+    s, r = b("PUT", "/docker/apps", {"app": {**b("GET", "/docker/apps/steps")[1]["app"]}, "was": "steps"}); done((s, r)); time.sleep(5)
+    check(v(f"cat {d}/fromenv") == admin and seen("steps")["steps"][1]["state"] == "earlier", "a change doesn't run the steps again")
+
+    # A group: a step in one service, the one at a command line while the others run on
+    s, r = b("GET", "/docker/store/fmt.pair"); g = {**(r or {}).get("stack", {}), "go": True}; r = done(b("PUT", "/docker/stacks/pair", g)); check(s == 200 and not r, f"the group is installed {s} {r}")
+    x = seen("pair", True, test=lambda x: states(x)[:1] == ["done"] or "failed" in states(x)); token = next((y["value"] for y in x.get("values", []) if y["name"] == "TOKEN"), "")
+    check(states(x) == ["done", "yours"] and len(token) == 32 and v("cat /mnt/user/appdata/pair/token") == token, f"its step ran in its service, and its token is shown {x}")
+    ports = v("ss -ltnH 'sport = :8132'"); check("127.0.0.1:8132" in ports and "0.0.0.0:8132" not in ports, f"a port of a group at 127.0.0.1 {ports}")
+    box = lambda n: v(f"docker ps -a --filter label=com.docker.compose.project=pair --filter label=com.docker.compose.service={n} --format '{{{{.State}}}}'")
+    s, t = b("POST", "/docker/apps/pair/setup/1?stack=1", {"cols": 80, "rows": 24}); poll(lambda: v("docker ps -q --filter label=org.arknas.setup-of"), 30)
+    during = (box("app"), box("side"), v("docker ps -q --filter label=org.arknas.setup-of"))
+    check(s == 200 and during[0] == "exited" and during[1] == "running" and during[2], f"while it runs, its service is stopped and the others run on {s} {during}")
+    time.sleep(4); check(box("app") == "exited" and v("docker ps -q --filter label=org.arknas.setup-of"), "nothing starts the service meanwhile")
+    x = seen("pair", True, test=lambda x: states(x)[1:] == ["earlier"], seconds=60)
+    check(states(x)[1:] == ["earlier"] and v("cat /mnt/user/appdata/pair/once") == "once" and poll(lambda: box("app") == "running", 60), f"then it's done, and the service runs again {x}")
+
+    # An address of its own at home: ports that the server keeps for itself are free there
+    s, o = b("GET", "/docker/offers"); n = (o or [{}])[0].get("network", {}); b("PUT", "/docker/settings", {"networks": [n]})
+    s, r = b("GET", "/docker/store/fmt.home"); a = (r or {}).get("app", {}); h = (r or {}).get("home") or {}
+    check(s == 200 and h.get("network") == n.get("name") and a.get("network") == n.get("name") and a.get("address"), f"it gets the home network and a free address {s} {h} {a.get('network')} {a.get('address')}")
+    r = done(b("PUT", "/docker/apps", {"app": a})); at = v("docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' home")
+    check(not r and at == a.get("address"), f"it has that address, with port 80 there {r} {at}")
+    s, r = b("PUT", "/docker/apps", {"app": {**a, "name": "home-2"}}); check(s == 409, f"nobody else gets it {s} {r}")
+    b("DELETE", "/docker/apps/home"); check(poll(lambda: "home" not in v(f"docker network inspect -f '{{{{range .Containers}}}}{{{{.Name}}}} {{{{end}}}}' {n['name']}").split(), 30), "and it's given back when it's removed")
     r = v("systemctl --failed --no-legend; " + FAULTS); check(not r.strip(), "nothing failed " + r); p.v.off()

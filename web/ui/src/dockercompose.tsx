@@ -1,4 +1,5 @@
 // Groups of containers that are described in a Compose file: a new one, and the page of each.
+import { SetupNote } from "./appsetup";
 import { portName } from "./dockerform";
 import type { Page } from "./main";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -197,6 +198,7 @@ function One({ name, tab, me }: Page & { name: string; tab?: string }) {
       <Menu label="More" items={[can && up && runs > 0 && runs < boxes.length && ["Start the others", () => act("start"), "start"], can && up && runs > 0 && ["Restart", () => act("restart"), "restart"], can && up && ["Load new versions", () => act("update"), "arrive"], can && up && !!said.data?.made.length && ["Build again", () => act("build"), "tools"], "-",
         can && ["Make a copy …", () => go("/docker/group/copy/" + encodeURIComponent(name)), "add"], ["Download the file", () => keep("compose.yaml", was.compose), "arrive"], !!was.override?.trim() && ["Download the changes", () => keep("compose.override.yaml", was.override!), "arrive"], !!was.env?.trim() && ["Download the values", () => keep(name + ".env", was.env!), "arrive"], "-", can && !!s && ["Remove …", () => drop(true), "trash"]]} /></div></div>
     {was.comment && <p class="soft">{was.comment}</p>}{s?.why && <Note kind="warn">{sentence(s.why)}</Note>}
+    {!!was.from && <SetupNote name={name} stack boxes={boxes.filter(a => a.state === "running").map(a => a.name)} me={me} />}
     <div class="subtabs inner"><nav aria-label="Parts of the group">{parts.map(([k, n]) => k === "said" && !said.data?.lines.length && !goes ? null : <a key={k} href={"/docker/group/" + encodeURIComponent(name) + "/" + k} aria-current={now === k ? "page" : undefined} onClick={e => { e.preventDefault(); show(k); }}>{n}{k === "containers" && boxes.length > 0 && <span class="soft"> {boxes.length}</span>}{k === "said" && said.data?.goes && <span class="soft"> …</span>}</a>)}</nav></div>
     {differs && <Note><p>The list has a newer description. It's in the file below, and nothing is saved yet:</p><ul>{differs.map(l => <li key={l}>{l}</li>)}</ul><details><summary>What changes in the file</summary><Differ was={was.compose} now={x.compose} /></details></Note>}
     <form class="compose" onSubmit={e => { e.preventDefault(); }}><fieldset disabled={!can} class="plain">

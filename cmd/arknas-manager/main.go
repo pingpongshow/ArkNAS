@@ -207,8 +207,14 @@ func door(config string) *sshd.Manager {
 	return &sshd.Manager{File: filepath.Join(config, "ssh.toml"), Dir: filepath.Join(config, "ssh"), Host: sshd.Linux{Conf: sshConf}, Persist: persist, Log: func(s string) { log.Print(s) }}
 }
 
-func persist() error {
-	out, err := exec.Command("arknas-system", "settings", "save").CombinedOutput()
+func persist() error { return saveSettings() }
+
+// persistSoon is for changes that come in bursts, such as containers and notices: the
+// watcher saves a few together, within 2 minutes.
+func persistSoon() error { return saveSettings("--soon") }
+
+func saveSettings(how ...string) error {
+	out, err := exec.Command("arknas-system", append([]string{"settings", "save"}, how...)...).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("the settings can't be saved on the boot stick: %s", strings.TrimSpace(string(out)))
 	}
@@ -285,7 +291,7 @@ func run() error {
 	}
 
 	tasks := &task.Runner{File: filepath.Join(private, "tasks")}
-	boxes := &docker.Manager{Safe: s.IsSafe, Dir: filepath.Join(config, "docker"), Run: filepath.Join(private, "docker"), Persist: persist, Engine: docker.Dial(docker.Socket), Tasks: tasks,
+	boxes := &docker.Manager{Probe: docker.Probe, Safe: s.IsSafe, Dir: filepath.Join(config, "docker"), Run: filepath.Join(private, "docker"), Persist: persistSoon, Engine: docker.Dial(docker.Socket), Tasks: tasks,
 		Host: &docker.Linux{Storage: patient(), Run: "/run/arknas/docker"}, Log: func(s string) { log.Print(s) }}
 	boxes.Shipped = appstore.Picture
 	boxes.Home = func() (out []string) {
@@ -321,6 +327,7 @@ func run() error {
 	})
 	tasks.Handle("docker renew", func(ctx context.Context, _ task.Task, step task.Step) error { return s.Renew(ctx, step) })
 	tasks.Handle(manage.SaveApps, s.SaveTask)
+	tasks.Handle(manage.SetupTask, s.SetupWork)
 	tasks.Handle(manage.BringApps, s.SaveTask)
 	s.Saves = &appsave.Manager{File: filepath.Join(config, "appsave.toml"), Persist: persist, Boxes: boxes, Tar: appsave.GNU{}, Log: func(s string) { log.Print(s) }, Told: s.Saved,
 		Server: func() (string, []byte, error) { n, b, _, err := s.Packed(""); return n, b, err }}
@@ -335,7 +342,7 @@ func run() error {
 	machines.Load()
 	nets := &network.Manager{File: filepath.Join(config, "network.toml"), Files: "/run/systemd/network", Air: "/run/arknas-wifi", Run: private, Persist: persist, Host: network.Linux{}, Time: 2 * time.Minute}
 	nets.Load()
-	notices := &notify.Manager{File: filepath.Join(config, "notify.toml"), Run: filepath.Join(private, "notices"), Stick: filepath.Join(config, "notices.json"), Persist: persist, Server: host.Name, Log: func(s string) { log.Print(s) }}
+	notices := &notify.Manager{File: filepath.Join(config, "notify.toml"), Run: filepath.Join(private, "notices"), Stick: filepath.Join(config, "notices.json"), Persist: persistSoon, Server: host.Name, Log: func(s string) { log.Print(s) }}
 	if err := notices.Load(); err != nil {
 		log.Print(err)
 	}
@@ -620,7 +627,7 @@ func run() error {
 	handler := s.Handler()
 	s.Plugins = &plugin.Manager{Safe: s.IsSafe, Dir: filepath.Join(config, "plugins"), Run: "/run/arknas-plugins", Data: func() (string, error) { return s.Docker.Settings().Data, nil }, Persist: persist, Boxes: manage.Boxes{Docker: s.Docker}, Serve: s.ForPlugin,
 		HTTP: func() *http.Client { return &http.Client{} }, Listed: func(from string) (string, bool) { _, t, ok := appstore.Plugin(from); return t, ok }}
-	s.Sources = &appstore.Store{File: filepath.Join(config, "sources.toml"), Dir: filepath.Join(config, "sources"), Seed: "/run/arknas/setup/apps.tar.gz", Persist: persist, HTTP: func() *http.Client { return &http.Client{} }, Log: func(t string) { log.Print(t) }}
+	s.Sources = &appstore.Store{File: filepath.Join(config, "sources.toml"), Dir: "/var/cache/arknas/sources", Old: filepath.Join(config, "sources"), Seed: "/run/arknas/setup/apps.tar.gz", Persist: persist, HTTP: func() *http.Client { return &http.Client{} }, Log: func(t string) { log.Print(t) }}
 	s.Sources.Load()
 	if err := s.Plugins.Load(); err != nil {
 		log.Print(err)

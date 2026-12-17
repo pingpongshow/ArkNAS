@@ -187,7 +187,8 @@ func TestStore(t *testing.T) {
 	}
 	s.Refresh(context.Background(), "friend")
 	l := s.Sources()
-	if l[1].Apps != 1 || !l[1].Here || l[1].Wrong != "" || saved != 2 {
+	if l[1].Apps != 1 || !l[1].Here || l[1].Wrong != "" || saved != 1 { // the lists aren't settings
+
 		t.Fatal(l, saved)
 	}
 	v, _ := List(Around{}, Want{})
@@ -202,7 +203,7 @@ func TestStore(t *testing.T) {
 	}
 	// Nothing new: nothing is written.
 	s.Refresh(context.Background(), "")
-	if asked != 2 || saved != 2 {
+	if asked != 2 || saved != 1 {
 		t.Error(asked, saved)
 	}
 	// After a start, it's still there, also without the internet.
@@ -224,6 +225,21 @@ func TestStore(t *testing.T) {
 	s3.Load()
 	if l := s3.Sources(); !l[0].Here || l[0].Apps != 1 {
 		t.Error("the file of the stick wasn't taken", l)
+	}
+	// Up to 0.3.2 they were in the settings. They're moved out, and the settings are saved once.
+	old, cache, n := filepath.Join(t.TempDir(), "sources"), filepath.Join(t.TempDir(), "cache"), 0
+	os.MkdirAll(old, 0o755)
+	os.WriteFile(filepath.Join(old, "friend.tar.gz"), file, 0o644)
+	s4 := &Store{File: s.File, Dir: cache, Old: old, Persist: func() error { n++; return nil }}
+	s4.Load()
+	if _, err := os.Stat(old); err == nil || n != 1 {
+		t.Error("the old folder stays in the settings, or they aren't saved", n)
+	}
+	if l := s4.Sources(); !l[1].Here || l[1].Apps != 1 {
+		t.Error("what was in the settings is lost", l)
+	}
+	if s4.Load(); n != 1 {
+		t.Error("saved again without a reason")
 	}
 	s2.Load()
 	// Taken away, its file is gone.

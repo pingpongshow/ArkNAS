@@ -107,6 +107,16 @@ func accessRoutes() []Route {
 				return c, nil
 			})
 		}),
+		r("POST", "/docker/apps/{name}/setup/{step}", "Opens a command line in which a setup step of a program from a list is done: in a container like its own, which is stopped meanwhile and started again afterwards. ?stack=1 is for a group. The step is counted from 0.", commander, Terminal{}, TerminalSeen{}, func(s *Server, _ http.ResponseWriter, q *http.Request, w access.Who) (any, error) {
+			n, stack := q.PathValue("name"), q.URL.Query().Get("stack") != ""
+			step, err := strconv.Atoi(q.PathValue("step"))
+			if err != nil {
+				return nil, rest.Fail(http.StatusBadRequest, "step", "the step is a number")
+			}
+			return s.terminal(q, w, n+" setup", func(_ string, x Terminal) (terminal.Line, error) {
+				return s.runOnce(q, n, stack, step, x.Cols, x.Rows)
+			})
+		}),
 		r("GET", "/terminals/{id}", "An open one, over a WebSocket. The first byte of each message is its kind. To the server: 0 is what is typed, 1 is the size of the screen as {\"cols\", \"rows\"}, 2 is how many bytes were shown, and 3 ends it. From the server: 0 is something to show, 1 is what was shown before, 2 means that it has ended, with the reason, and 3 that another window shows it now.", commander, nil, nil, (*Server).line),
 	}
 }

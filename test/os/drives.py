@@ -60,14 +60,14 @@ for fw in ("bios", "uefi"):
     check(r.count("locked") == 7 and r.endswith("0"), f"{fw}: a drive plugged in while running is locked at once")
     if fw == "bios":
         print("--- Pulling the stick out while running")
-        v.ssh("echo before > /etc/arknas/hostname; sleep 8")
+        v.ssh("echo before > /etc/arknas/hostname; sleep 20")
         v.qmp("device_del", id="stickdev"); time.sleep(5)
         check("isn't plugged in" in v.ssh("arknas-system status"), "the system notices that the stick is gone")
         r = v.ssh("docker --version && smbd --version && qemu-system-x86_64 --version | head -1 && zpool version | head -1 && btrfs --version | head -1 && "
                   "find /usr -type f -newermt 2000-01-01 -size -200k -print0 | xargs -0 cat | wc -c", timeout=900)
         print(r)
         check("Docker" in r and "QEMU" in r and "error" not in r.lower(), "programs never used before still start, and every system file can be read")
-        v.ssh("echo while-out > /etc/arknas/hostname; sleep 8")
+        v.ssh("echo while-out > /etc/arknas/hostname; sleep 20")
         check('"saved":false' in v.ssh("cat /run/arknas/settings.json"), "it says that settings aren't saved")
         v.qmp("device_add", driver="usb-storage", bus="x.0", port="1", drive="stick", id="stickdev", removable=True)
         time.sleep(20)

@@ -211,7 +211,7 @@ func (a *App) publish(v string, keep *[]string, note func(string, ...any)) {
 	}
 	for _, k := range slices.Sorted(maps.Keys(s.HostConfig.PortBindings)) {
 		for _, b := range s.HostConfig.PortBindings[k] {
-			if b.HostIp != "" && b.HostIp != "0.0.0.0" && b.HostIp != "::" { // only at one address
+			if b.HostIp != "" && b.HostIp != "0.0.0.0" && b.HostIp != "::" && b.HostIp != "127.0.0.1" { // only at one address
 				*keep = append(*keep, "--publish="+v)
 				return
 			}
@@ -222,7 +222,7 @@ func (a *App) publish(v string, keep *[]string, note func(string, ...any)) {
 		for _, b := range s.HostConfig.PortBindings[k] {
 			i, _ := strconv.Atoi(in)
 			o, _ := strconv.Atoi(b.HostPort)
-			a.Ports = append(a.Ports, Port{Outside: o, Inside: i, Protocol: proto})
+			a.Ports = append(a.Ports, Port{Outside: o, Inside: i, Protocol: proto, Local: b.HostIp == "127.0.0.1"})
 		}
 	}
 }
@@ -309,7 +309,7 @@ func (a App) Line() string {
 	if !a.alone() {
 		for _, p := range a.Ports {
 			if p.Outside != 0 {
-				out = append(out, fmt.Sprintf("-p %d:%d%s", p.Outside, p.Inside, map[bool]string{true: "/udp"}[p.Protocol == "udp"]))
+				out = append(out, fmt.Sprintf("-p %s%d:%d%s", map[bool]string{true: "127.0.0.1:"}[p.Local], p.Outside, p.Inside, map[bool]string{true: "/udp"}[p.Protocol == "udp"]))
 			}
 		}
 	}

@@ -4,7 +4,6 @@ package appstore
 
 import (
 	"cmp"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -28,10 +27,15 @@ type Item struct {
 	Kind  string `toml:"kind" json:"kind"`
 	About string `toml:"about" json:"about"`
 	Note  string `toml:"note,omitempty" json:"note,omitempty"` // what one should know before
-	Image string `toml:"-" json:"image,omitempty"`
-	Page  string `toml:"-" json:"page,omitempty"` // of the people who make it
-	Many  bool   `toml:"-" json:"group"`          // several containers that belong together
-	Have  bool   `toml:"-" json:"have"`           // there is one already
+	// Finish is what one does in its console afterwards, such as signing in.
+	Finish string `toml:"finish,omitempty" json:"finish,omitempty"`
+	// Show are the values that the person needs, such as a password that was made up for its
+	// administrator: they're shown after it's installed, and on its page.
+	Show  []string `toml:"show,omitempty" json:"show,omitempty"`
+	Image string   `toml:"-" json:"image,omitempty"`
+	Page  string   `toml:"-" json:"page,omitempty"` // of the people who make it
+	Many  bool     `toml:"-" json:"group"`          // several containers that belong together
+	Have  bool     `toml:"-" json:"have"`           // there is one already
 
 	Maker   string   `toml:"maker,omitempty" json:"maker,omitempty"`   // of the program
 	Packer  string   `toml:"packer,omitempty" json:"packer,omitempty"` // of the image
@@ -51,8 +55,15 @@ const Ours = "arknas"
 
 type entry struct {
 	Item
-	App   docker.App `toml:"app"`
-	Group group      `toml:"group"`
+	App   appEntry `toml:"app"`
+	Group group    `toml:"group"`
+	// Files are put into its own folder when it's installed, if they aren't there.
+	Files []File `toml:"files"`
+	// Owners are of its own folder (".") and those below it, such as "db" = "999:999". They're
+	// set when a folder is made.
+	Owners map[string]string `toml:"owners"`
+	// Setup is run once in its container after it has started for the first time.
+	Setup []Step `toml:"setup"`
 }
 
 type group struct {
@@ -60,6 +71,9 @@ type group struct {
 	Env     string `toml:"env"`
 	Compose string `toml:"compose"`
 	Asks    []Ask  `toml:"asks"`
+	// NoPage says that it has no web page, such as a database or a sync server, so that it needs
+	// no org.arknas.webui label.
+	NoPage bool `toml:"no_page"`
 	// Icons are the pictures of single containers, if they have others than the group.
 	Icons map[string]string `toml:"icons"`
 }
@@ -69,8 +83,13 @@ type Ask struct {
 	Name  string `toml:"name" json:"name"`
 	Title string `toml:"title" json:"title"`
 	Help  string `toml:"help,omitempty" json:"help,omitempty"`
-	Kind  string `toml:"kind" json:"kind"` // "folder" or "text"
+	Kind  string `toml:"kind" json:"kind"` // "folder", "text" or "secret", which isn't shown
+	// Optional ones may stay empty.
+	Optional bool `toml:"optional,omitempty" json:"optional,omitempty"`
 }
+
+// AskKinds are the kinds of values that a group can ask for.
+var AskKinds = []string{"folder", "text", "secret"}
 
 // Ready is a program that only needs the owner's choices. One of both is there.
 type Ready struct {
@@ -81,6 +100,7 @@ type Ready struct {
 	// installed before they're changed.
 	Taken []docker.LookPort `json:"taken"`
 	Asks  []Ask             `json:"asks"` // of a group
+	Home  *HomeAt           `json:"home,omitempty"`
 }
 
 // View is a part of the list.
@@ -106,6 +126,25 @@ type Around struct {
 	Ports  map[string]bool   // in use, such as "tcp 80"
 	By     map[string]string // who has them, if that is known
 	Data   string            // where programs keep their settings
+	// Self is the name of one that is installed already, and Was its description, when a newer
+	// one is looked for. Its own folder and the secrets that it has stay the same.
+	Self string
+	Was  *docker.App
+	// Dry is for one that is only looked at: keys aren't made, only named.
+	Dry bool
+	// Home is the network in which containers get an address of their own at home, if there
+	// is one, with a free address in it, its addresses, and whether the server reaches them.
+	Home, HomeAddress, HomeSubnet string
+	HomeReach                     bool
+}
+
+// HomeAt is the address of its own that a program wants at home. Without a Network, there is no
+// such network yet.
+type HomeAt struct {
+	Network string `json:"network,omitempty"`
+	Address string `json:"address,omitempty"`
+	Subnet  string `json:"subnet,omitempty"`
+	Reach   bool   `json:"reach"` // the server reaches it
 }
 
 // Want is what somebody looks for.
@@ -129,9 +168,17 @@ const dns = 53
 // version changes when the description does in a way that counts.
 func (e entry) version() string {
 	if !e.Many {
-		return e.App.Version()
+		v := e.App.Version()
+		if e.App.User != "" || len(e.App.Ranges) > 0 || len(e.Files) > 0 || len(e.Owners) > 0 || len(e.Setup) > 0 {
+			s := sha256.Sum256(fmt.Appendf(nil, "%s %q %v %v %v%s", v, e.App.User, e.App.Ranges, e.Files, e.Owners, steps(e.Setup)))
+			v = hex.EncodeToString(s[:8])
+		}
+		return v
 	}
 	s := sha256.Sum256([]byte(e.Group.Compose + "\x00" + e.Group.Env))
+	if len(e.Files) > 0 || len(e.Owners) > 0 || len(e.Setup) > 0 {
+		s = sha256.Sum256(fmt.Appendf(s[:], "%v %v%s", e.Files, e.Owners, steps(e.Setup)))
+	}
 	return hex.EncodeToString(s[:8])
 }
 
@@ -232,17 +279,26 @@ func Prepare(id string, a Around) (*Ready, error) {
 		return nil, fmt.Errorf("there is no program %s in this list", id)
 	}
 	e := es[i]
-	name := e.Name
-	for n := 2; slices.Contains(a.Names, name); n++ {
+	name := cmp.Or(a.Self, e.Name)
+	for n := 2; a.Self == "" && slices.Contains(a.Names, name); n++ {
 		name = e.Name + "-" + strconv.Itoa(n)
 	}
 	r := &Ready{Item: e.Item, Taken: []docker.LookPort{}, Asks: append([]Ask{}, e.Group.Asks...)}
+	// A secret with a name that stands alone in a value is kept from the one installed.
+	forms, _ := e.forms()
+	made := &secrets{named: map[string]string{}, forms: forms, dry: a.Dry}
+	if a.Was != nil {
+		for _, v := range e.App.Vars {
+			if n := alone(v.Value); n != "" {
+				if i := slices.IndexFunc(a.Was.Vars, func(w docker.Variable) bool { return w.Name == v.Name }); i >= 0 && a.Was.Vars[i].Value != "" {
+					made.named[n] = a.Was.Vars[i].Value
+				}
+			}
+		}
+	}
 	fill := func(s string) string {
 		s = strings.NewReplacer("{data}", path.Join(a.data(), name), "{zone}", a.Zone, "{host}", cmp.Or(a.Host, "127.0.0.1")).Replace(s)
-		for strings.Contains(s, "{secret}") {
-			s = strings.Replace(s, "{secret}", rand.Text(), 1)
-		}
-		return s
+		return made.fill(s)
 	}
 	used := maps.Clone(a.Ports)
 	if used == nil {
@@ -280,14 +336,31 @@ func Prepare(id string, a Around) (*Ready, error) {
 			s.Env += fill(l)
 		}
 		r.Stack = &s
-		return r, nil
+		return r, made.err
 	}
-	x := e.App
+	x := e.App.App
+	more, err := ranges(e.App.Ranges)
+	if err != nil {
+		return nil, err
+	}
+	x.Ports = append(slices.Clone(x.Ports), more...)
+	if e.App.User != "" {
+		x.Options = strings.TrimSpace("--user " + e.App.User + " " + x.Options)
+	}
 	x.Name, x.Comment, x.Start = name, e.About, true
 	x.From, x.Recipe = e.From(), e.Recipe
-	x.Ports, x.Folders, x.Vars, x.Devices = slices.Clone(x.Ports), slices.Clone(x.Folders), slices.Clone(x.Vars), slices.Clone(x.Devices)
+	x.Folders, x.Vars, x.Devices = slices.Clone(x.Folders), slices.Clone(x.Vars), slices.Clone(x.Devices)
+	if e.App.Home {
+		r.Home = &HomeAt{Network: a.Home, Address: a.HomeAddress, Subnet: a.HomeSubnet, Reach: a.HomeReach}
+		if a.Home != "" {
+			x.Network, x.Address = a.Home, a.HomeAddress
+		}
+	}
 	moved := map[int]int{}
 	for i, p := range x.Ports {
+		if e.App.Home { // its ports are on its own address
+			break
+		}
 		if _, done := moved[p.Outside]; !done {
 			var ps []string
 			for _, q := range x.Ports {
@@ -305,6 +378,7 @@ func Prepare(id string, a Around) (*Ready, error) {
 	for i := range x.Vars {
 		x.Vars[i].Value = fill(x.Vars[i].Value)
 	}
+	x.Command, x.Options = fill(x.Command), fill(x.Options)
 	r.App = &x
-	return r, nil
+	return r, made.err
 }

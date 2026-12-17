@@ -1,5 +1,37 @@
 # Changes
 
+## 0.3.4
+
+Not for daily use yet. Tested in emulated PCs and on one real computer.
+
+- Starting files of apps from lists can be made executable or readable only by their owner.
+- Apps from lists can run setup steps once in their container after it first starts, shown while they're installed, and say what is left to do in their console.
+- Apps from lists can have keys made for them when they're installed: RSA and EC keys (PEM and JWKS), self-signed certificates, VAPID and WireGuard keys, and bcrypt, Argon2id and SHA-512 crypt hashes of their passwords.
+- An app from a list can have an address of its own at home, checked to be free before it's installed.
+- Apps from lists that need a sign-in or setup at a command line before they run get a button that runs it once in a console.
+- Setup steps of apps from lists can wait until the app answers, and show what they print, such as a token, to the person.
+- Apps from lists can have ports only at 127.0.0.1, PKCS #12 certificates, NaCl keys and PBKDF2 hashes made for them, and show the passwords made up for them after they're installed and on their page.
+- Keys made for apps also come as one public JWK, and with base64 padding for programs that need it.
+
+## 0.3.3
+
+Not for daily use yet. Tested in emulated PCs and on one real computer.
+
+- Fewer writes to the stick: the lists of apps are no longer part of the settings. They are kept in memory, start from the copy on the stick, and are fetched again as before. A list uploaded by hand is gone after a restart. Going back to an older version still works.
+- A save that would write the same settings again is left out.
+- Apps from lists can bring starting files and folder owners, run as a set user, and have rows of ports. Made-up passwords come in set forms (hex, digits, base64 and others), and one can be used in several places.
+- When installing a group, asked passwords are hidden as they're typed, and some values may stay empty. Groups without a web page are allowed.
+- Fixed: the storage service could stop when a drive of a ZFS pool went away while it was being read.
+
+## 0.3.2
+
+Not for daily use yet. Tested in emulated PCs and on one real computer.
+
+- Fewer writes to the stick: settings changed by Docker and notices are saved after 15 seconds of quiet, at most 2 minutes later, and at once on shutdown. Before, each container change saved all settings.
+- Docker keeps the newest 200 records of removed apps.
+- `nvidia-smi` works at the command line when the Nvidia driver plugin is installed.
+- Fixed: after NFS was turned off, a helper program kept running at full speed and flooded the log.
+
 ## 0.3.1
 
 Not for daily use yet. Tested in emulated PCs and on one real computer.

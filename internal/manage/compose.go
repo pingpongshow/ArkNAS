@@ -275,7 +275,7 @@ func (s *Server) ports(ctx context.Context) []PortUse {
 				put(p.Outside, p.Protocol, x.Name, true)
 			}
 			// One that is stopped says nothing, but has them again when it starts.
-			if a, ok := s.Docker.App(x.Name); ok && len(x.Ports) == 0 && a.Network != "host" && !strings.HasPrefix(a.Network, "container:") {
+			if a, ok := s.Docker.App(x.Name); ok && len(x.Ports) == 0 && !s.Docker.Own(a) && a.Network != "host" && !strings.HasPrefix(a.Network, "container:") {
 				for _, p := range a.Ports {
 					put(p.Outside, cmp.Or(p.Protocol, "tcp"), x.Name, true)
 				}
@@ -460,7 +460,12 @@ func (s *Server) newer(q *http.Request, x Which) (any, error) {
 	if !ok {
 		return nil, rest.Fail(http.StatusNotFound, "unknown", "%s isn't from the list", x.Name)
 	}
-	r, err := appstore.Prepare(i.ID, s.around(q))
+	around := s.around(q)
+	around.Self = x.Name
+	if a, ok := s.Docker.App(x.Name); ok && !x.Stack {
+		around.Was = &a
+	}
+	r, err := appstore.Prepare(i.ID, around)
 	if err != nil {
 		return nil, refuse(err)
 	}

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -29,13 +30,13 @@ func TestLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.Name != "films" || a.Image != "jellyfin/jellyfin:10" || a.Restart != "always" || a.Memory != 2048 || a.Pids != 500 || len(a.Ports) != 2 || len(a.Folders) != 3 || len(a.Devices) != 1 {
+	if a.Name != "films" || a.Image != "jellyfin/jellyfin:10" || a.Restart != "always" || a.Memory != 2048 || a.Pids != 500 || len(a.Folders) != 3 || len(a.Devices) != 1 {
 		t.Errorf("%+v", a)
 	}
 	if a.Folders[0].Outside != "/mnt/user/appdata/films/config" || !a.Folders[1].ReadOnly || !a.Folders[2].ReadOnly {
 		t.Errorf("%+v", a.Folders)
 	}
-	if a.Options != "--publish=127.0.0.1:99:99 --cap-add=NET_ADMIN --shm-size=64m" || a.Command != "--flag 'a b'" {
+	if a.Options != "--cap-add=NET_ADMIN --shm-size=64m" || len(a.Ports) != 3 || !a.Ports[2].Local || a.Command != "--flag 'a b'" {
 		t.Errorf("%s | %s", a.Options, a.Command)
 	}
 	if !a.Vars[2].Secret || a.Vars[1].Value != "two words" {
@@ -443,6 +444,36 @@ func TestGoneYear(t *testing.T) {
 	m.gone["old"] = Gone{Name: "old", When: time.Now().Add(-2 * year), App: &a}
 	if len(m.Removed()) != 0 {
 		t.Error("it's kept for too long")
+	}
+}
+
+func TestGoneKeepsTheNewest(t *testing.T) {
+	m, _ := start(t)
+	os.MkdirAll(filepath.Join(m.Dir, "gone"), 0o755)
+	for i := range keptGone + 5 {
+		a := app(fmt.Sprintf("app%03d", i))
+		if err := m.bury(Gone{Name: a.Name, App: &a}); err != nil {
+			t.Fatal(err)
+		}
+		m.mu.Lock() // one second apart, the first one oldest
+		g := m.gone[a.Name]
+		g.When = time.Now().Add(time.Duration(i-1000) * time.Second)
+		m.gone[a.Name] = g
+		m.mu.Unlock()
+	}
+	r := m.Removed()
+	fs, _ := filepath.Glob(filepath.Join(m.Dir, "gone", "*.json"))
+	if len(r) != keptGone || len(fs) != keptGone || r[0].Name != fmt.Sprintf("app%03d", keptGone+4) || r[len(r)-1].Name != "app005" {
+		t.Fatalf("%d kept, %d files, newest %s, oldest %s", len(r), len(fs), r[0].Name, r[len(r)-1].Name)
+	}
+	a := app("app100") // again: it replaces its own, and nothing else goes
+	if m.bury(Gone{Name: a.Name, App: &a}); len(m.Removed()) != keptGone || m.Removed()[0].Name != "app100" {
+		t.Fatal("burying one that is there took another one away")
+	}
+	n := &Manager{Dir: m.Dir}
+	n.loadGone()
+	if len(n.gone) != keptGone {
+		t.Fatalf("loaded %d", len(n.gone))
 	}
 }
 
