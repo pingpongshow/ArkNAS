@@ -13,7 +13,13 @@ type Holidays struct {
 	Seasons bool     `toml:"seasons,omitempty" json:"seasons"` // between the holidays
 	South   bool     `toml:"south,omitempty" json:"south"`     // the seasons of the southern half of the earth
 	Off     []string `toml:"off,omitempty" json:"off,omitempty"`         // holidays and seasons that are left out
+	// Bare has no faint shapes of the holiday behind the pages. Those are drawn in the accent
+	// over the page, with PatternShare of it (patterns.ts).
+	Bare bool `toml:"no_backgrounds,omitempty" json:"no_backgrounds"`
 }
+
+// PatternShare is how much of the accent is in the shapes behind the page, in light and dark themes.
+var PatternShare = [2]float64{.07, .1}
 
 // Days are the holidays and seasons, by what holidays.ts calls them. A holiday comes before a season.
 var Days = []string{"newyear", "valentine", "stpatrick", "easter", "halloween", "thanksgiving", "winterholidays", "spring", "summer", "autumn", "winter"}

@@ -274,6 +274,9 @@ func looks(s string) bool {
 // text says whether it's one, and gives it without the space around it.
 func (f *finder) is(s string, loose bool) (string, bool) {
 	s = strings.Trim(s, " \n")
+	if strings.HasPrefix(s, "<") && strings.HasSuffix(s, ">") { // markup, such as pictures in patterns.ts
+		return "", false
+	}
 	if !letters.MatchString(holes.ReplaceAllString(s, "")) || loose && (!nature.MatchString(s) || internal.MatchString(s) || looks(s)) || slices.Contains(never, s) {
 		return "", false
 	}

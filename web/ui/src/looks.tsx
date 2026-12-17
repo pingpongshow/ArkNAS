@@ -3,13 +3,14 @@ import { call } from "./api";
 import type { Put } from "./display";
 import type * as T from "./types";
 import { days, today } from "./holidays";
-import { built, choice, festive, isDark, poor, save, show, usual, wear } from "./look";
+import { built, choice, festive, isDark, patternColour, poor, save, show, usual, wear } from "./look";
+import { tileOf } from "./patterns";
 import { Card, Check, Choice, Field, Menu, Select, Text, useDo, Wrong } from "./ui";
 import { language, word } from "./words";
 
 const colours: [string, string][] = [["page", "Behind everything"], ["card", "Tiles and windows"], ["sunk", "Titles, lists and logs"], ["line", "Lines"], ["ink", "Text"], ["soft", "Quiet text"], ["bar", "The bar at the top"], ["bar-ink", "Text in it"], ["bar-soft", "Quiet text in it"], ["bar-accent", "Marks in it"], ["link", "Links"], ["accent", "Buttons"], ["accent-ink", "Text on main buttons"], ["accent-wash", "Chosen things"], ["good", "Good"], ["warn", "Warning"], ["bad", "Error"], ["good-wash", "Behind good"], ["warn-wash", "Behind warnings"], ["bad-wash", "Behind errors"]];
 
-const Sample = ({ t }: { t: T.ThemeTheme }) => <svg class="sample" viewBox="0 0 80 46" role="img" aria-label={`A sample of ${t.name}`}><rect width="80" height="46" fill={t.colours.page} /><rect width="80" height="9" fill={t.colours.bar} /><rect x="5" y="7" width="12" height="2" fill={t.colours["bar-accent"]} /><rect x="5" y="14" width="70" height="27" rx={t.round / 3} fill={t.colours.card} stroke={t.colours.line} stroke-width=".7" /><rect x="10" y="19" width="32" height="3" fill={t.colours.ink} /><rect x="10" y="25" width="44" height="2" fill={t.colours.soft} /><rect x="10" y="31" width="16" height="6" rx={t.round / 4} fill={t.colours.accent} /><circle cx="64" cy="20" r="2.5" fill={t.colours.good} /><circle cx="64" cy="27" r="2.5" fill={t.colours.warn} /><circle cx="64" cy="34" r="2.5" fill={t.colours.bad} /></svg>;
+const Sample = ({ t, shapes }: { t: T.ThemeTheme; shapes?: string }) => <svg class="sample" viewBox="0 0 80 46" role="img" aria-label={`A sample of ${t.name}`}><rect width="80" height="46" fill={t.colours.page} />{shapes && <><defs><pattern id={"shapes-" + shapes + +t.dark} width="40" height="40" patternUnits="userSpaceOnUse"><image href={tileOf(shapes, patternColour(t))} width="40" height="40" /></pattern></defs><rect width="80" height="46" fill={`url(#shapes-${shapes}${+t.dark})`} /></>}<rect width="80" height="9" fill={t.colours.bar} /><rect x="5" y="7" width="12" height="2" fill={t.colours["bar-accent"]} /><rect x="5" y="14" width="70" height="27" rx={t.round / 3} fill={t.colours.card} stroke={t.colours.line} stroke-width=".7" /><rect x="10" y="19" width="32" height="3" fill={t.colours.ink} /><rect x="10" y="25" width="44" height="2" fill={t.colours.soft} /><rect x="10" y="31" width="16" height="6" rx={t.round / 4} fill={t.colours.accent} /><circle cx="64" cy="20" r="2.5" fill={t.colours.good} /><circle cx="64" cy="27" r="2.5" fill={t.colours.warn} /><circle cx="64" cy="34" r="2.5" fill={t.colours.bad} /></svg>;
 
 /** The part of "Display" about themes, for each person. */
 export function Looks({ me, c, put: keep, busy, editing }: { me: T.Me; c: T.ThemeChoice; put: Put; busy: boolean; editing: (on: boolean) => void }) {
@@ -66,8 +67,9 @@ function Festive({ c, put }: { c: T.ThemeChoice; put: (x: Partial<T.ThemeChoice>
       <Check on={h.seasons} set={seasons => set({ seasons })} help="Between the holidays. Otherwise your own themes.">Seasons</Check>
       {h.seasons && <><div class="festive">{days.filter(x => !x.window).map(one)}</div>
         <Choice label="Hemisphere" value={h.south ? "south" : "north"} set={v => set({ south: v === "south" })} of={[["north", "Northern"], ["south", "Southern"]]} /></>}
+      <Check on={!h.no_backgrounds} set={v => set({ no_backgrounds: !v })} help="Faint shapes behind the pages and the home page, if it has no background of its own.">Backgrounds</Check>
       <p role="status">{now ? `Today: ${now.day.name} (${span(now.from, now.to)})` : "Today: your own themes"}</p>
-      {shown.length > 0 && <div class="themes small-themes">{shown.map(t => <div key={t.name}><Sample t={t} /><span class="small">{days.find(x => x.id === t.holiday)?.name}</span></div>)}</div>}
+      {shown.length > 0 && <div class="themes small-themes">{shown.map(t => <div key={t.name}><Sample t={t} shapes={h.no_backgrounds ? undefined : t.holiday} /><span class="small">{days.find(x => x.id === t.holiday)?.name}</span></div>)}</div>}
     </>}
   </div></Card>;
 }

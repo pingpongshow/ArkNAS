@@ -3,6 +3,7 @@ package theme
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -39,6 +40,10 @@ func TestHolidayThemes(t *testing.T) {
 		}
 		if p := x.Poor(4.5); len(p) > 0 {
 			t.Error(x.Name, p)
+		}
+		// Text stays readable where the shapes behind the page are, also through glass.
+		if p := shapes(x.Theme); len(p) > 0 {
+			t.Error(x.Name, "with its shapes:", p)
 		}
 	}
 }
@@ -124,7 +129,7 @@ func TestHolidayChoice(t *testing.T) {
 		}
 	}
 	mine, all := Usual, Usual
-	mine.Holidays = Holidays{On: true, Seasons: true, South: true, Off: []string{"thanksgiving"}}
+	mine.Holidays = Holidays{On: true, Seasons: true, South: true, Off: []string{"thanksgiving"}, Bare: true}
 	all.Holidays = Holidays{On: true}
 	if err := errors.Join(b.Set("anna", mine), b.Set("", all)); err != nil {
 		t.Fatal(err)
@@ -133,15 +138,15 @@ func TestHolidayChoice(t *testing.T) {
 	if err := o.Load(); err != nil {
 		t.Fatal(err)
 	}
-	if h := o.Of("anna").Holidays; !h.On || !h.Seasons || !h.South || !slices.Equal(h.Off, []string{"thanksgiving"}) {
+	if h := o.Of("anna").Holidays; !h.On || !h.Seasons || !h.South || !slices.Equal(h.Off, []string{"thanksgiving"}) || !h.Bare {
 		t.Error(h)
 	}
-	if h := o.Of("ben").Holidays; !h.On || h.Seasons {
+	if h := o.Of("ben").Holidays; !h.On || h.Seasons || h.Bare {
 		t.Error(h)
 	}
 	// What was kept before there were holidays has them off.
 	os.WriteFile(b.File, []byte("[people.carl]\nmode = \"auto\"\nlight = \"ArkNAS light\"\ndark = \"ArkNAS dark\"\n"), 0o600)
-	if err := o.Load(); err != nil || o.Of("carl").Holidays.On || o.Of("carl").Light != "ArkNAS light" {
+	if err := o.Load(); err != nil || o.Of("carl").Holidays.On || o.Of("carl").Holidays.Bare || o.Of("carl").Light != "ArkNAS light" {
 		t.Error(err, o.Of("carl"))
 	}
 }
@@ -177,4 +182,32 @@ console.log(out.join(","));`}, Bundle: true, Format: api.FormatIIFE, Platform: a
 			i++
 		}
 	}
+}
+
+// shapes are the pairs that are hard to read where a shape is behind them: on the page it's
+// the colour of the shapes, and under glass that shines through.
+func shapes(x Theme) (out []string) {
+	share := PatternShare[0]
+	if x.Dark {
+		share = PatternShare[1]
+	}
+	c, g := mix(x.Colours["page"], x.Colours["accent"], share), float64(x.Glass)/100
+	for _, p := range Pairs {
+		var on []string
+		switch p[1] {
+		case "page":
+			on = []string{c}
+		case "card", "sunk":
+			if g > 0 {
+				m := mix(x.Colours[p[1]], c, .5*g)
+				on = []string{m, mix(m, "#ffffff", .06*g)}
+			}
+		}
+		for _, b := range on {
+			if n := Contrast(x.Colours[p[0]], b); n < 4.5 {
+				out = append(out, fmt.Sprintf("%s on %s: %.2f", p[0], p[1], n))
+			}
+		}
+	}
+	return out
 }

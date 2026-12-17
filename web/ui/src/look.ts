@@ -4,12 +4,14 @@ import { language, spoken } from "./words";
 import list from "./themes.json";
 import seasonal from "./holidays.json";
 import { today } from "./holidays";
+import { share, tileOf } from "./patterns";
 
 /** Themes that come with the system. */
 export const built = list as T.ThemeTheme[];
 /** Themes of the holidays and seasons, a light and a dark one of each. */
 export const festive = seasonal as (T.ThemeTheme & { holiday: string })[];
-export const usual: T.ThemeChoice = { mode: "auto", light: "ArkNAS light", dark: "ArkNAS dark", own: [], everybody: {}, holidays: { on: false, seasons: false, south: false } };
+export const usual: T.ThemeChoice = { mode: "auto", light: "ArkNAS light", dark: "ArkNAS dark", own: [], everybody: {}, holidays: { on: false, seasons: false, south: false, no_backgrounds: false } };
+const still = matchMedia("(prefers-reduced-motion: reduce), (prefers-contrast: more), (forced-colors: active)");
 const night = matchMedia("(prefers-color-scheme: dark)"), root = document.documentElement, calm = matchMedia("(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)");
 
 const kept = (box: () => Storage, k: string): string | null => { try { return box().getItem(k); } catch { return null; /* private window */ } };
@@ -32,6 +34,11 @@ export const isDark = (c: T.ThemeChoice) => c.mode === "dark" || c.mode === "aut
 export const festal = (c: T.ThemeChoice, day = new Date()) => { const h = today(day, c.holidays); return h && festive.find(t => t.holiday === h.day.id && t.dark === isDark(c)); };
 export const current = (c: T.ThemeChoice): T.ThemeTheme => festal(c) ?? find(c, isDark(c) ? c.dark : c.light) ?? built[isDark(c) ? 1 : 0]!;
 
+/** The colour of the shapes behind the page of a holiday's theme. */
+export const patternColour = (t: T.ThemeTheme) => mix(t.colours.page!, t.colours.accent!, t.dark ? share.dark : share.light);
+/** Windows of their own, such as the terminal, have no picture behind them. */
+const bare = () => /^\/(screen\/|log$|terminal)/.test(location.pathname);
+
 /** Only plain values are set, one by one, so a theme can't bring anything else into the page. */
 export function wear(t: T.ThemeTheme) {
   for (const [k, v] of Object.entries(t.colours)) if (/^[a-z-]+$/.test(k) && /^#[0-9a-f]{6}$/.test(v)) root.style.setProperty("--" + k, v);
@@ -46,6 +53,9 @@ export function wear(t: T.ThemeTheme) {
   root.dataset.bars = t.bars || "full";
   root.dataset.gauge = now.gauge || "before";
   root.style.setProperty("color-scheme", t.dark ? "dark" : "light");
+  const id = (t as { holiday?: string }).holiday, on = !!id && !now.holidays?.no_backgrounds && !still.matches && !bare() && /^#[0-9a-f]{6}$/.test(t.colours.page ?? "") && /^#[0-9a-f]{6}$/.test(t.colours.accent ?? "");
+  root.style.setProperty("--pattern", on ? `url("${tileOf(id!, patternColour(t))}")` : "none");
+  root.toggleAttribute("data-pattern", on);
 }
 
 const write = () => Object.assign(style, { dates: now.dates || now.everybody?.dates, clock: now.clock || now.everybody?.clock, numbers: now.numbers, degrees: now.degrees, units: now.units });
@@ -78,7 +88,7 @@ const behind = (t: T.ThemeTheme, name: string): string[] => {
 };
 export const poor = (t: T.ThemeTheme) => pairs.filter(([a, b]) => behind(t, b).some(x => contrast(t.colours[a]!, x) < 4.5));
 
-night.addEventListener("change", show); calm.addEventListener("change", show);
+night.addEventListener("change", show); calm.addEventListener("change", show); still.addEventListener("change", show);
 show();
 
 /** Programs' icons that are nearly black or nearly white, and see-through around it, get a ground on which they can be seen. */

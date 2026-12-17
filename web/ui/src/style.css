@@ -5,6 +5,9 @@
 }
 * { box-sizing: border-box; }
 html { font: var(--text)/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--page); color: var(--ink); }
+/* The faint shapes of a holiday's theme, from look.ts: on a layer of its own that doesn't move, so scrolling doesn't paint it again. */
+:root { --pattern: none; } @media print { :root { --pattern: none !important; } }
+[data-pattern]:not([data-glass]) body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--pattern); }
 body { margin: 0; min-height: 100vh; }
 h1, h2, h3 { line-height: 1.25; margin: 0; font-weight: 600; } .icon { flex: none; vertical-align: -.2em; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -152,7 +155,7 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
 /* glass: what is behind a surface shines through it, softly. The shares are checked for contrast in internal/theme */
 [data-glass] body { --shine: 16%; --sheen: linear-gradient(165deg, color-mix(in srgb, #fff calc(6% * var(--glass)), transparent), transparent 45%); --card: color-mix(in srgb, var(--solid-card) calc(100% - 50% * var(--glass)), transparent); --sunk: color-mix(in srgb, var(--solid-sunk) calc(100% - 50% * var(--glass)), transparent); --rim: color-mix(in srgb, #fff calc(50% * var(--glass)), transparent); --edge-line: color-mix(in srgb, var(--line) 75%, transparent); --lift: 0 6px 22px #0000001c, inset 0 1px 0 var(--rim); background: none; }
 [data-glass][style*="color-scheme: dark"] body { --shine: 28%; --rim: color-mix(in srgb, #fff calc(13% * var(--glass)), transparent); --lift: 0 6px 24px #00000059, inset 0 1px 0 var(--rim); }
-[data-glass] body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; --a: color-mix(in srgb, var(--accent) calc(var(--shine) * var(--glass)), var(--page)); --b: color-mix(in srgb, var(--link) calc(var(--shine) * var(--glass)), var(--page)); background: radial-gradient(60vw 55vh at 8% 12%, var(--a), transparent 72%), radial-gradient(55vw 60vh at 96% 38%, var(--b), transparent 72%), radial-gradient(60vw 50vh at 38% 104%, var(--a), transparent 72%), var(--page); }
+[data-glass] body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; --a: color-mix(in srgb, var(--accent) calc(var(--shine) * var(--glass)), var(--page)); --b: color-mix(in srgb, var(--link) calc(var(--shine) * var(--glass)), var(--page)); background: var(--pattern), radial-gradient(60vw 55vh at 8% 12%, var(--a), transparent 72%), radial-gradient(55vw 60vh at 96% 38%, var(--b), transparent 72%), radial-gradient(60vw 50vh at 38% 104%, var(--a), transparent 72%), var(--page); }
 [data-glass] :is(.tile, .shelf, .sign .card) { background-image: var(--sheen); border-color: var(--edge-line); border-radius: max(var(--round), 10px); box-shadow: var(--lift); }
 [data-glass] .card > header { background-image: var(--sheen); border: 1px solid var(--edge-line); border-radius: max(var(--round), 8px); box-shadow: var(--lift); }
 [data-glass] .doors li { border-color: var(--edge-line); box-shadow: inset 0 1px 0 var(--rim); }

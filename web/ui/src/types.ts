@@ -4439,6 +4439,7 @@ export interface ThemeCommon {
 }
 
 export interface ThemeHolidays {
+  no_backgrounds: boolean;
   off?: string[];
   on: boolean;
   seasons: boolean;
