@@ -35,7 +35,7 @@ Its pages say which networks this server offers to your devices, and what can be
 
 ## A page for everybody
 
-Set up a container with a proxy, such as Caddy, Traefik or Nginx Proxy Manager. Only its two ports are opened in your router. Then:
+Set up a container with a proxy, such as Caddy, Traefik or Nginx Proxy Manager. Only for pages strangers must reach. Opening its two ports in your router is at your own risk; for your own people, use Tailscale. Then:
 
 - Offer only pages that have a sign-in of their own, with long passwords and a second factor.
 - Never offer the server's own pages that way.

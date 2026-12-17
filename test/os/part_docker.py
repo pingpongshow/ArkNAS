@@ -255,7 +255,7 @@ def appformat():
     plain = lambda x, **k: {**{n: x[n] for n in ("id", "title", "address", "off")}, **k}
     b("PUT", "/docker/sources", [plain(o), {"id": "fmt", "title": "Format", "address": "https://example.org/fmt.tar.gz", "off": False}], 150)
     s, l = b("POST", "/docker/sources/fmt/file", raw.getvalue(), 60); x = next((x for x in l if x["id"] == "fmt"), {}) if s == 200 else {}
-    check(s == 200 and x.get("apps") == 3 and not x.get("skipped"), f"the list with the new format is read {s} {str(l)[:400]}")
+    check(s == 200 and x.get("apps") == 3 and not x.get("skipped") and not x.get("newer"), f"the list with the new format is read {s} {str(l)[:400]}")
 
     # A single one: steps, keys, hashes, a port at 127.0.0.1, values for the person
     s, r = b("GET", "/docker/store/fmt.steps"); a = (r or {}).get("app", {}); check(s == 200 and a.get("ports", [{}])[0].get("local"), f"its port is only at 127.0.0.1 {s} {str(r)[:300]}")

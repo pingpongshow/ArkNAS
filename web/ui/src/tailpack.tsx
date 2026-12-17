@@ -7,7 +7,7 @@ import { Card, Link } from "./ui";
 export function TailscalePackage({ me, reload }: Page) {
   const p = usePack("tailscale", v => { if (!!v.package !== !!me.tailscale) reload(); }), v = p.v, change = me.role === "admin" && me.can.includes("system:change");
   if (!v) return <PackWrong p={p} />;
-  return <>{!v.package && <p class="soft">Tailscale connects this server with your phone and computers from anywhere, also if your router can't be changed. You need an account with the company Tailscale, or a server of your own with Headscale. If you can open a port in your router, the <Link to="/settings/vpn">VPN</Link> does much the same without anybody else.</p>}
+  return <>{!v.package && <p class="soft">Tailscale connects this server with your phone and computers from anywhere, with nothing opened in your router. You need an account with the company Tailscale, or a server of your own with Headscale. The built-in <Link to="/settings/vpn">VPN</Link> does much the same without a company in between, but needs one UDP port open in your router.</p>}
     <PackWrong p={p} /><PackNotes v={v} next="The new one is used after the next restart of Tailscale or of the server." />
     <div class="plugtwo"><Card title="Package" icon="box" right={<PackState v={v} />}><div class="stack">
       {v.package ? <dl class="plugfacts"><dt>Version</dt><dd>{v.package.version}</dd><dt>Licence</dt><dd>{v.package.licence}</dd></dl> : <p>Signed for ArkNAS and kept on the boot drive, so it works while the array is stopped. Without telemetry.</p>}

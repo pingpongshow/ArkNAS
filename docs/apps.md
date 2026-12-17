@@ -26,6 +26,8 @@ Open Apps, Sources to see the lists and how fresh they are. **Refresh**, on Disc
 - **Switch a list off**, also ArkNAS's own one. What was installed from it stays and keeps running.
 - **Bring a file** for a server without the internet: download the list on another computer (for ArkNAS's own: https://codeload.github.com/pingpongshow/arknas-apps/tar.gz/HEAD) and choose it there.
 
+Under each list, Sources counts what it leaves out: entries that need a newer ArkNAS (they have fields this version doesn't know, or ask for a higher version with `arknas`), and entries that can't be read. Click either to see them. Updating ArkNAS brings the first kind; only whoever looks after the list can correct the second.
+
 How a list is written is described in the README of ArkNAS's own list.
 
 ## Any other program

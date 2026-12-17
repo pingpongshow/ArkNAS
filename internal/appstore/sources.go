@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -52,6 +53,7 @@ type SourceSeen struct {
 	Looked  time.Time `json:"looked,omitzero"` // the last time it was asked
 	Wrong   string    `json:"wrong,omitempty"` // why the last time failed
 	Skipped []string  `json:"skipped"`         // what of it can't be read
+	Newer   []string  `json:"newer"`           // what needs a newer ArkNAS than this one
 }
 
 // UsualAddress is where the list of the project is.
@@ -174,12 +176,44 @@ type content struct {
 	plugins []Listed
 	icons   map[string][]byte // name
 	skipped []string
+	newer   []string // what needs a newer ArkNAS
 }
 
-// read opens a source's file. Single descriptions that are wrong are skipped and named; only
-// a file that can't be opened at all is an error.
-func read(source string, b []byte) (content, error) {
-	c := content{icons: map[string][]byte{}, skipped: []string{}}
+// errNewer is what needs a newer ArkNAS than the one that reads it.
+type errNewer string
+
+func (e errNewer) Error() string { return string(e) }
+
+// older says whether the version have is lower than need, comparing numbers such as 0.3.10 >
+// 0.3.9. A version without numbers, as on a build that wasn't made into a system, isn't below.
+func older(have, need string) bool {
+	if !strings.ContainsAny(have, "0123456789") {
+		return false
+	}
+	x, y := strings.Split(have, "."), strings.Split(need, ".")
+	for i := range max(len(x), len(y)) {
+		n := func(v []string) int {
+			if i >= len(v) {
+				return 0
+			}
+			d, _ := strconv.Atoi(strings.TrimFunc(v[i], func(r rune) bool { return r < '0' || r > '9' }))
+			return d
+		}
+		if n(x) != n(y) {
+			return n(x) < n(y)
+		}
+	}
+	return false
+}
+
+// versionForm is that of the field arknas.
+var versionForm = regexp.MustCompile(`^[0-9]{1,4}(\.[0-9]{1,4}){0,3}$`)
+
+// read opens a source's file for ArkNAS version have. Single descriptions that are wrong are
+// skipped and named, as are those that need a newer ArkNAS, apart; only a file that can't be
+// opened at all is an error.
+func read(source, have string, b []byte) (content, error) {
+	c := content{icons: map[string][]byte{}, skipped: []string{}, newer: []string{}}
 	z, err := gzip.NewReader(bytes.NewReader(b))
 	if err != nil {
 		return c, errors.New("it isn't a .tar.gz file")
@@ -234,7 +268,11 @@ func read(source string, b []byte) (content, error) {
 		}
 		switch kind {
 		case "app":
-			e, err := readApp(id, data)
+			e, err := readApp(id, have, data)
+			if n := errNewer(""); errors.As(err, &n) {
+				c.newer = append(c.newer, name+": "+err.Error())
+				continue
+			}
 			if err != nil {
 				c.skipped = append(c.skipped, name+": "+err.Error())
 				continue
@@ -245,6 +283,10 @@ func read(source string, b []byte) (content, error) {
 			m, err := plugin.Parse(string(data))
 			if err == nil && m.ID != id {
 				err = fmt.Errorf("its id is %q, not that of the file", m.ID)
+			}
+			if errors.Is(err, plugin.ErrNewer) {
+				c.newer = append(c.newer, name+": "+err.Error())
+				continue
 			}
 			if err != nil {
 				c.skipped = append(c.skipped, name+": "+err.Error())
@@ -280,15 +322,21 @@ func link(s string) bool {
 	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" && u.User == nil
 }
 
-// readApp reads the description of a program.
-func readApp(id string, b []byte) (entry, error) {
+// readApp reads the description of a program for ArkNAS version have. What has fields this
+// version doesn't know, or asks for a higher one with arknas, is an errNewer.
+func readApp(id, have string, b []byte) (entry, error) {
 	e := entry{App: appEntry{App: docker.New("")}}
 	m, err := toml.Decode(string(b), &e)
-	if err == nil && len(m.Undecoded()) > 0 {
-		err = fmt.Errorf("%v isn't known", m.Undecoded())
-	}
 	if err != nil {
 		return e, err
+	}
+	switch {
+	case e.ArkNAS != "" && !versionForm.MatchString(e.ArkNAS):
+		return e, errors.New("arknas is a version such as 0.3.5")
+	case e.ArkNAS != "" && older(have, e.ArkNAS):
+		return e, errNewer("needs ArkNAS " + e.ArkNAS)
+	case len(m.Undecoded()) > 0:
+		return e, errNewer(fmt.Sprintf("needs a newer ArkNAS (%v isn't known)", m.Undecoded()))
 	}
 	e.ID, e.Name = id, id
 	e.Image, e.Page, e.Many = e.App.Image, e.App.Pages.Project, e.Group.Compose != ""
@@ -335,6 +383,7 @@ type Store struct {
 	Seed    string
 	Persist func() error
 	HTTP    func() *http.Client
+	Version string // of ArkNAS, such as "0.3.4": what needs a higher one isn't offered
 	Log     func(string)
 
 	mu       sync.Mutex
@@ -379,7 +428,7 @@ func (s *Store) Load() error {
 		if err != nil {
 			continue
 		}
-		if st.got, err = read(x.ID, b); err != nil {
+		if st.got, err = read(x.ID, s.Version, b); err != nil {
 			st.wrong = err.Error()
 			continue
 		}
@@ -491,11 +540,12 @@ func (s *Store) Sources() []SourceSeen {
 	defer s.mu.Unlock()
 	out := []SourceSeen{}
 	for _, x := range s.sources {
-		v := SourceSeen{Source: x, Usual: x.ID == Ours, Skipped: []string{}}
+		v := SourceSeen{Source: x, Usual: x.ID == Ours, Skipped: []string{}, Newer: []string{}}
 		if st := s.state[x.ID]; st != nil {
 			v.Here, v.When, v.Looked, v.Wrong = st.here, st.when, st.looked, st.wrong
 			v.Apps, v.Plugins = len(st.got.apps), len(st.got.plugins)
 			v.Skipped = append(v.Skipped, st.got.skipped...)
+			v.Newer = append(v.Newer, st.got.newer...)
 		}
 		out = append(out, v)
 	}
@@ -599,7 +649,7 @@ func (s *Store) Upload(id string, r io.Reader) error {
 	if len(b) > sourceSize {
 		return fmt.Errorf("the file is larger than %d MB", sourceSize>>20)
 	}
-	c, err := read(id, b)
+	c, err := read(id, s.Version, b)
 	if err == nil && len(c.apps)+len(c.plugins) == 0 {
 		err = errors.New("there is nothing in it: programs are in the folder apps, plugins in plugins")
 	}
@@ -682,7 +732,7 @@ func (s *Store) fetch(ctx context.Context, x Source) (bool, error) {
 	if len(b) > sourceSize {
 		return false, fmt.Errorf("it's larger than %d MB", sourceSize>>20)
 	}
-	got, err := read(x.ID, b)
+	got, err := read(x.ID, s.Version, b)
 	if err != nil {
 		return false, err
 	}

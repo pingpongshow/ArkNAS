@@ -168,7 +168,7 @@ function Change({ v, set: show, change }: Part) {
     <Card title="Sign in with SSH" icon="script"><Check on={x.ssh} set={ssh => set({ ssh })} help="Controlled by your Tailscale access rules. Those allowed get full root access.">Tailscale signs people in</Check></Card>
     <Card title="Files that are sent to this server" icon="arrive"><Folder label="Folder" help="Other devices can send files with Taildrop. Empty means that none are taken." value={x.files ?? ""} set={files => set({ files })} of="system" /></Card>
     <Card title="Ports" icon="link"><details open={!!x.port || !!x.relay}><summary>{x.port || x.relay ? "Own ports" : "The usual ones"}</summary><div class="stack">
-      <Field label="Fixed port" help="Empty for 41641. Forward it in your router for more direct connections."><input type="number" class="short" min={1024} max={65535} aria-label="Fixed port" value={x.port || ""} onInput={e => set({ port: +e.currentTarget.value || undefined })} /></Field>
+      <Field label="Fixed port" help="Empty for 41641. Tailscale works without forwarding it."><input type="number" class="short" min={1024} max={65535} aria-label="Fixed port" value={x.port || ""} onInput={e => set({ port: +e.currentTarget.value || undefined })} /></Field>
       <Field label="Port as a relay" help="A relay for your devices when they can't connect directly. Empty for none."><input type="number" class="short" min={1024} max={65535} aria-label="Port as a relay" value={x.relay || ""} onInput={e => set({ relay: +e.currentTarget.value || undefined })} /></Field></div></details></Card></div></div>
     </fieldset>
     {change && <><SaveBar changes={changes} busy={d.busy} error={d.error} save={save} undo={() => put({})} saved={saved} />

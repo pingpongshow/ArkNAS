@@ -627,7 +627,7 @@ func run() error {
 	handler := s.Handler()
 	s.Plugins = &plugin.Manager{Safe: s.IsSafe, Dir: filepath.Join(config, "plugins"), Run: "/run/arknas-plugins", Data: func() (string, error) { return s.Docker.Settings().Data, nil }, Persist: persist, Boxes: manage.Boxes{Docker: s.Docker}, Serve: s.ForPlugin,
 		HTTP: func() *http.Client { return &http.Client{} }, Listed: func(from string) (string, bool) { _, t, ok := appstore.Plugin(from); return t, ok }}
-	s.Sources = &appstore.Store{File: filepath.Join(config, "sources.toml"), Dir: "/var/cache/arknas/sources", Old: filepath.Join(config, "sources"), Seed: "/run/arknas/setup/apps.tar.gz", Persist: persist, HTTP: func() *http.Client { return &http.Client{} }, Log: func(t string) { log.Print(t) }}
+	s.Sources = &appstore.Store{Version: version(), File: filepath.Join(config, "sources.toml"), Dir: "/var/cache/arknas/sources", Old: filepath.Join(config, "sources"), Seed: "/run/arknas/setup/apps.tar.gz", Persist: persist, HTTP: func() *http.Client { return &http.Client{} }, Log: func(t string) { log.Print(t) }}
 	s.Sources.Load()
 	if err := s.Plugins.Load(); err != nil {
 		log.Print(err)

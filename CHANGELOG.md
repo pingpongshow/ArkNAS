@@ -12,6 +12,7 @@ Not for daily use yet. Tested in emulated PCs and on one real computer.
 - Setup steps of apps from lists can wait until the app answers, and show what they print, such as a token, to the person.
 - Apps has a Refresh button on Discover, each kind and Installed, also on phones, which fetches the lists again and says how many apps came. It was "Look for news" on Sources only.
 - Lists of apps may be up to 128 MB as downloaded or brought as a file, with up to 40,000 files; ArkNAS's own had grown past the old 32 MB. Bringing a list as a file took only 1 MB before.
+- Apps in a list that use fields a version doesn't know show as "needs a newer ArkNAS", counted apart from entries that can't be read, on Sources and after Refresh. An app may name the lowest version it needs with `arknas = "0.3.5"`.
 - Apps from lists can have ports only at 127.0.0.1, PKCS #12 certificates, NaCl keys and PBKDF2 hashes made for them, and show the passwords made up for them after they're installed and on their page.
 - Keys made for apps also come as one public JWK, and with base64 padding for programs that need it.
 

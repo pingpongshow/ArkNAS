@@ -151,10 +151,10 @@ function Sources({ view, me }: { view: ReturnType<typeof useGet<T.AppstoreView>>
 /** A short name for a list, from its title. */
 const shortName = (title: string, taken: string[]) => { const b = title.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "list"; let n = b; for (let i = 2; taken.includes(n); i++) n = `${b}-${i}`; return n; };
 
-/** What a refresh brought, in a line: how many apps, how many entries couldn't be read, and the lists that couldn't be fetched. */
+/** What a refresh brought, in a line: how many apps, how many need a newer ArkNAS, how many entries couldn't be read, and the lists that couldn't be fetched. */
 const brought = (l: T.AppstoreSourceSeen[]) => {
-  const on = l.filter(x => !x.off), apps = on.reduce((n, x) => n + x.apps, 0), skipped = on.reduce((n, x) => n + x.skipped.length, 0), bad = on.filter(x => x.wrong);
-  const head = skipped ? `${apps.toLocaleString()} apps, ${skipped.toLocaleString()} skipped` : `${apps.toLocaleString()} apps`;
+  const on = l.filter(x => !x.off), apps = on.reduce((n, x) => n + x.apps, 0), newer = on.reduce((n, x) => n + x.newer.length, 0), skipped = on.reduce((n, x) => n + x.skipped.length, 0), bad = on.filter(x => x.wrong);
+  const head = [`${apps.toLocaleString()} apps`, newer ? `${newer.toLocaleString()} need a newer ArkNAS` : "", skipped ? `${skipped.toLocaleString()} skipped` : ""].filter(Boolean).join(", ");
   return [head, ...bad.map(x => `${x.title}: ${sentence(x.wrong!)}`)].join(". ");
 };
 
@@ -175,14 +175,17 @@ export function Lists({ change, again }: { change: boolean; again?: () => void }
     <Wrong error={g.error ?? d.error} />
     {l && <div class="over"><table class="lists"><thead><tr><th>List</th><th>Has</th><th>Fresh</th>{change && <th class="act"><span class="unseen">Actions</span></th>}</tr></thead><tbody>
       {l.map(x => <tr key={x.id} class={x.off ? "soft" : ""}><td><strong>{x.title}</strong>{x.usual && <> <Tag>ArkNAS</Tag></>}{x.off && <> <Tag>off</Tag></>}<div class="small soft"><a href={x.address} target="_blank" rel="noreferrer">{x.address.replace(/^https:\/\//, "")}</a></div>
-        {x.wrong && <div class="small bad">{sentence(x.wrong)}</div>}{x.skipped.length > 0 && <div class="small"><button type="button" class="link" onClick={() => show(x)}>{x.skipped.length === 1 ? "1 entry can't be read" : `${x.skipped.length} entries can't be read`}</button></div>}</td>
+        {x.wrong && <div class="small bad">{sentence(x.wrong)}</div>}{x.newer.length > 0 && <div class="small"><button type="button" class="link" onClick={() => show(x)}>{`${x.newer.length.toLocaleString()} need a newer ArkNAS`}</button></div>}{x.skipped.length > 0 && <div class="small"><button type="button" class="link" onClick={() => show(x)}>{x.skipped.length === 1 ? "1 entry can't be read" : `${x.skipped.length} entries can't be read`}</button></div>}</td>
         <td>{x.here ? <>{x.apps === 1 ? "1 app" : `${x.apps} apps`}{x.plugins > 0 && <>, {x.plugins === 1 ? "1 plugin" : `${x.plugins} plugins`}</>}</> : <span class="soft">{x.off ? "–" : "Not fetched yet"}</span>}</td>
         <td>{x.when ? <span title={new Date(x.when).toLocaleString()}>{ago(x.when)}</span> : <span class="soft">–</span>}{x.looked && <div class="small soft">Asked {ago(x.looked)}</div>}</td>
         {change && <td class="act"><Menu label="More" items={[[x.off ? "Switch on" : "Switch off", () => put(l.map(y => y.id === x.id ? { ...plain(y), off: !y.off } : plain(y))), x.off ? "check" : "pause"], ["Bring a file …", () => { aim(x.id); file.current?.click(); }, "arrive"], !x.usual && ["Remove …", () => drop(x), "trash"]]} /></td>}</tr>)}</tbody></table></div>}</div>
     <input ref={file} type="file" hidden accept=".tar.gz,.tgz,application/gzip" aria-label="File of the list" onChange={e => { upload(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
     {adding && l && <AddList taken={l.map(x => x.id)} close={() => add(false)} done={n => { add(false); put([...l.map(plain), n]); }} />}
     {gone && l && <Sure title={`Remove ${gone.title}?`} yes="Remove" danger go={async () => { put(l.filter(y => y.id !== gone.id).map(plain)); }} close={() => drop(undefined)}><p>Its programs and plugins aren't offered any more. What was installed from it stays, and keeps running.</p></Sure>}
-    {what && <Dialog title={`What can't be read in ${what.title}`} close={() => show(undefined)}><ul class="small">{what.skipped.map(s => <li key={s} class="mono">{s}</li>)}</ul><p class="small soft">Whoever looks after the list can correct these. The rest of it can be used.</p></Dialog>}
+    {what && <Dialog title={`Left out of ${what.title}`} close={() => show(undefined)}>
+      {what.newer.length > 0 && <><h3>Needs a newer ArkNAS</h3><ul class="small">{what.newer.map(s => <li key={s} class="mono">{s}</li>)}</ul><p class="small soft">Update ArkNAS to use these.</p></>}
+      {what.skipped.length > 0 && <><h3>Can't be read</h3><ul class="small">{what.skipped.map(s => <li key={s} class="mono">{s}</li>)}</ul><p class="small soft">Whoever looks after the list can correct these. The rest of it can be used.</p></>}
+    </Dialog>}
   </Card>;
 }
 

@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -68,7 +69,7 @@ func project(t testing.TB) []byte {
 
 // useProject makes the project's list the one that is used.
 func useProject(t testing.TB) {
-	c, err := read(Ours, project(t))
+	c, err := read(Ours, "", project(t))
 	if err != nil || len(c.skipped) > 0 {
 		t.Fatal(err, c.skipped)
 	}
@@ -95,7 +96,7 @@ image = "example/sample:1"
 `
 
 func TestRead(t *testing.T) {
-	c, err := read("x", archive(t, map[string][]byte{
+	c, err := read("x", "", archive(t, map[string][]byte{
 		"apps/sample.toml":         []byte(sample),
 		"apps/icons/sample.png":    picture(t),
 		"apps/icons/fake.png":      []byte("<svg>"),
@@ -122,7 +123,7 @@ func TestRead(t *testing.T) {
 		t.Error(c.skipped)
 	}
 	for _, b := range [][]byte{[]byte("no"), {0x1f, 0x8b, 0, 0}} {
-		if _, err := read("x", b); err == nil {
+		if _, err := read("x", "", b); err == nil {
 			t.Error("a broken file was taken")
 		}
 	}
@@ -136,7 +137,7 @@ func TestRead(t *testing.T) {
 	}
 	w.Close()
 	z.Close()
-	if _, err := read("x", b.Bytes()); err == nil {
+	if _, err := read("x", "", b.Bytes()); err == nil {
 		t.Error("it was opened without an end")
 	}
 }
@@ -296,3 +297,42 @@ func TestLargeList(t *testing.T) {
 type zeros struct{}
 
 func (zeros) Read(p []byte) (int, error) { clear(p); return len(p), nil }
+
+func TestNeedsNewer(t *testing.T) {
+	files := map[string][]byte{
+		"apps/sample.toml":   []byte(sample),
+		"apps/future.toml":   []byte("brandnew = 1\n" + sample),
+		"apps/later.toml":    []byte("arknas = \"0.3.10\"\n" + sample),
+		"apps/now.toml":      []byte("arknas = \"0.3.4\"\n" + sample),
+		"apps/odd.toml":      []byte("arknas = \"soon\"\n" + sample),
+		"apps/broken.toml":   []byte("title = "),
+		"plugins/watch.toml": []byte("schema = 1\nid = \"watch\"\nname = \"Watch\"\nversion = \"1\"\nauthor = \"A\"\nabout = \"B\"\nimage = \"x/y:1\"\nbrandnew = 2\n"),
+	}
+	c, err := read("x", "0.3.4", archive(t, files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.apps) != 2 || len(c.plugins) != 0 {
+		t.Errorf("%d apps, %d plugins", len(c.apps), len(c.plugins))
+	}
+	slices.Sort(c.newer)
+	slices.Sort(c.skipped)
+	if len(c.newer) != 3 || !strings.HasPrefix(c.newer[0], "apps/future.toml: needs a newer ArkNAS") || c.newer[1] != "apps/later.toml: needs ArkNAS 0.3.10" || !strings.HasPrefix(c.newer[2], "plugins/watch.toml: needs a newer ArkNAS") {
+		t.Errorf("%q", c.newer)
+	}
+	if len(c.skipped) != 2 || !strings.HasPrefix(c.skipped[0], "apps/broken.toml") || !strings.HasPrefix(c.skipped[1], "apps/odd.toml: arknas is") {
+		t.Errorf("%q", c.skipped)
+	}
+	// A build that isn't a system holds nothing back for its version.
+	if c, _ := read("x", "unknown", archive(t, files)); len(c.apps) != 3 || len(c.newer) != 2 {
+		t.Errorf("%d apps, %q", len(c.apps), c.newer)
+	}
+	for _, v := range []struct {
+		have, need string
+		below      bool
+	}{{"0.3.4", "0.3.5", true}, {"0.3.9", "0.3.10", true}, {"0.3.10", "0.3.9", false}, {"0.3.4", "0.3.4", false}, {"0.3", "0.3.0.1", true}, {"1.0", "0.9.9", false}, {"", "9", false}} {
+		if older(v.have, v.need) != v.below {
+			t.Errorf("older(%q, %q)", v.have, v.need)
+		}
+	}
+}

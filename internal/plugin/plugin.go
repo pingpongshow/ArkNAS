@@ -83,6 +83,9 @@ var (
 	devs = regexp.MustCompile(`^/dev/[A-Za-z0-9][A-Za-z0-9/_.-]{0,100}$`)
 )
 
+// ErrNewer is in the error of a manifest with fields this version doesn't know.
+var ErrNewer = errors.New("needs a newer ArkNAS")
+
 // Parse reads a manifest. What it doesn't know is a mistake, because it might be a need.
 func Parse(text string) (Manifest, error) {
 	var x Manifest
@@ -94,7 +97,7 @@ func Parse(text string) (Manifest, error) {
 		return x, fmt.Errorf("this isn't the description of a plugin: %w", err)
 	}
 	if u := m.Undecoded(); len(u) > 0 {
-		return x, fmt.Errorf("the description has %q, which this version of ArkNAS doesn't know", u[0].String())
+		return x, fmt.Errorf("%w: the description has %q, which this version doesn't know", ErrNewer, u[0].String())
 	}
 	return x, x.Valid()
 }

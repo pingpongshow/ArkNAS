@@ -20,7 +20,7 @@ func useApps(t *testing.T, apps map[string]string) content {
 	for n, s := range apps {
 		files["apps/"+n+".toml"] = []byte(s)
 	}
-	c, err := read(Ours, archive(t, files))
+	c, err := read(Ours, "", archive(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}

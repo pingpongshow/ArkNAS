@@ -292,6 +292,7 @@ export interface AppstoreSourceSeen {
   here: boolean;
   id: string;
   looked?: string;
+  newer: string[];
   off: boolean;
   plugins: number;
   skipped: string[];
