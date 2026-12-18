@@ -52,7 +52,7 @@ Choose a container on the page Docker, then "Edit" in its menu.
 | Program | Name, image, icon, description, the address of its page |
 | Network and ports | How it's connected, which port of the server leads to which one in the container, a fixed address, Tailscale |
 | Paths | Which folders it sees. "Read only" if it needn't change them |
-| Variables | Values that the program reads. Secret ones are hidden from people who may only look |
+| Variables | Values that the program reads. Secret ones are hidden from people who may only look. In a container or group from a list, an empty one isn't passed at all, unless the list says that empty means something |
 | Hardware | Graphics cards and other devices, processor cores, the most memory |
 | Start and updates | Whether it starts with the server, in which order, and whether it's updated by itself |
 | More settings | Host name, who it runs as, extra parameters, labels |

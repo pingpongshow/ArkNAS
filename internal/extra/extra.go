@@ -106,6 +106,9 @@ type View struct {
 	Newer   string          `json:"newer,omitempty"`  // a newer one that fits the choice
 	Loaded  string          `json:"loaded,omitempty"` // the version that is used now
 	Ahead   *Ahead          `json:"ahead,omitempty"`  // for the system that starts next
+	// Nouveau are the cards that the free driver has although this one is installed, such as
+	// "0000:01:00.0". It isn't loaded after the next restart.
+	Nouveau []string `json:"nouveau,omitempty"`
 }
 
 // Nvidia is the name of the package with the driver for graphics cards.
@@ -131,6 +134,8 @@ type Manager struct {
 	Client  *http.Client
 	Log     func(string)
 	Safe    bool // nothing is loaded this time
+	// Away is for Nvidia's driver: the free one isn't loaded while it's installed.
+	Away *Away
 
 	mu     sync.Mutex
 	now    *bundle.Package // loaded
@@ -189,6 +194,9 @@ func (m *Manager) View() View {
 	}
 	if v.State == "" {
 		v.State = "none"
+	}
+	if m.Away != nil && m.seen != nil {
+		v.Nouveau = Held(m.Away.Sys)
 	}
 	return v
 }
@@ -256,9 +264,11 @@ func (m *Manager) tick() {
 	}
 	if _, err := os.Stat(f); os.IsNotExist(err) {
 		m.seen = nil
+		m.away(false)
 		m.be("none", "")
 		return
 	}
+	m.away(true)
 	if err := m.load(f); err != nil {
 		if m.state != "other" && exists(f+".old") && os.Rename(f+".old", f) == nil { // the one before still works
 			why := fmt.Sprintf("Version %s can't be used, so the one before is used again: %v", m.seen.Version, err)
@@ -397,6 +407,7 @@ func (m *Manager) install(r io.Reader, kernel string) error {
 		m.be(was, why)
 		return err
 	}
+	m.away(true)
 	if kernel != m.Host.Kernel() { // for later
 		m.be(was, why)
 		return nil
@@ -466,6 +477,7 @@ func (m *Manager) Remove() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.seen, m.ahead = nil, nil
+	m.away(false)
 	if m.now == nil {
 		m.be("none", "")
 		return nil

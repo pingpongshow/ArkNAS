@@ -286,6 +286,11 @@ func (e entry) check() error {
 	if err := checkSteps(e.Setup, e.Many); err != nil {
 		return err
 	}
+	for _, v := range e.App.Vars {
+		if v.Empty && v.Required {
+			return fmt.Errorf("the value %s can't be required and passed when empty", v.Name)
+		}
+	}
 	for _, n := range e.Show {
 		if !slices.ContainsFunc(e.App.Vars, func(v docker.Variable) bool { return v.Name == n }) && !slices.Contains(envNames(e.Group.Env), n) {
 			return fmt.Errorf("it shows %s, which isn't one of its values", n)

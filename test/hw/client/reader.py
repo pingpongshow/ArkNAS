@@ -4,6 +4,8 @@ with its checksum, or writes, reads back and removes files (soak). Prints one li
 
   reader.py read  smb|nfs SECONDS MANIFEST SOURCE      SOURCE: //127.0.0.1/Share or 127.0.0.1:/export
   reader.py cycle smb SHARE FOLDER MB                  writes MB in files, reads them back, says what differs
+  reader.py big smb SHARE FOLDER MB                    MB of random data in 256 MB files: written, read back,
+                                                       compared, deleted; with MB/s each way
 Work files are in /work, which is tmpfs.
 """
 import hashlib, json, os, random, subprocess, sys, time
@@ -84,6 +86,38 @@ def cycle(share, folder, mb):
     return 1 if out["bad"] or out["errors"] else 0
 
 
+def big(share, folder, mb, part=256):
+    """Writes about MB of random data in files of `part` MB, reads them back and compares, then deletes them.
+    Only the time of put and get counts for the speeds."""
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    sizes = [min(part, int(mb) - i) << 20 for i in range(0, int(mb), part)]
+    sums, out, put_s, get_s = {}, {"files": len(sizes), "bytes": sum(sizes), "bad": [], "errors": []}, 0.0, 0.0
+    smb(share, f'mkdir "{folder}"; mkdir "{folder}\\{stamp}"')
+    p = os.path.join(W, "x")
+    for i, n in enumerate(sizes):
+        h = hashlib.sha256()
+        with open(p, "wb") as f:
+            left = n
+            while left:
+                b = os.urandom(min(left, 4 << 20)); f.write(b); h.update(b); left -= len(b)
+        sums[f"b{i}"] = h.hexdigest()
+        t0 = time.time(); c, o = smb(share, f'cd "{folder}\\{stamp}"; put {p} b{i}'); put_s += time.time() - t0
+        os.remove(p)
+        if c: out["errors"].append(f"put b{i}: {o[-200:]}")
+    for n, want in sums.items():
+        t0 = time.time(); c, o = smb(share, f'cd "{folder}\\{stamp}"; get {n} {p}'); get_s += time.time() - t0
+        if c: out["errors"].append(f"get {n}: {o[-200:]}"); continue
+        if sha(p) != want: out["bad"].append(n)
+        os.remove(p)
+    c, o = smb(share, f'cd "{folder}\\{stamp}"; del b*; cd ..; rmdir {stamp}')
+    if c: out["errors"].append(f"delete: {o[-200:]}")
+    mbs = lambda secs: round(out["bytes"] / (1 << 20) / secs, 1) if secs else None
+    out.update(write_mbs=mbs(put_s), read_mbs=mbs(get_s))
+    out["errors"] = out["errors"][:20]
+    print(json.dumps(out))
+    return 1 if out["bad"] or out["errors"] else 0
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
-    sys.exit(read(*a[1:5]) if a[0] == "read" else cycle(*a[2:5]))
+    sys.exit(read(*a[1:5]) if a[0] == "read" else big(*a[2:5]) if a[0] == "big" else cycle(*a[2:5]))

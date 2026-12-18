@@ -50,6 +50,7 @@ export const PackState = ({ v }: { v: T.ExtraView }) => <Tag kind={states[v.stat
 export function PackNotes({ v, next }: { v: T.ExtraView; next: string }) {
   return <>{v.why && <Note kind={v.state === "failed" || v.state === "other" ? "bad" : v.state === "loaded" ? "" : "warn"}>{sentence(v.why)}</Note>}
     {v.package && v.loaded && v.loaded !== v.package.version && <Note>Version {v.loaded} is still in use. {next}</Note>}
+    {!!v.nouveau?.length && <Note kind="warn">The free driver nouveau has {v.nouveau.join(", ")}, so this driver can't use it. Restart the server: nouveau isn't loaded then.</Note>}
     {v.ahead && <Note kind={v.ahead.state === "failed" ? "warn" : ""}>{v.ahead.state === "ready" ? "The package for the system update is here already. It's used after the restart." : v.ahead.state === "working" ? "The package for the system update is being fetched. Wait with the restart." : <>A system update is ready, but the package for it isn't: {v.ahead.why}. Wait with the restart if you need it.</>}</Note>}</>;
 }
 

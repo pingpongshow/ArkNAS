@@ -91,7 +91,7 @@ func (l *Linux) Open(p bundle.Package, file string) (err error) {
 				}
 			}
 			if run("modprobe", "-r", "nouveau") != nil {
-				return errors.New("the free driver nouveau holds the card. On the page \"Start of the server\", add modprobe.blacklist=nouveau and restart the server")
+				return errors.New("the free driver nouveau holds the card. Restart the server: it isn't loaded then")
 			}
 		}
 	}

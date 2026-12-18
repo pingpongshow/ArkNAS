@@ -10,9 +10,9 @@ import (
 // which choose them by the date of the browser.
 type Holidays struct {
 	On      bool     `toml:"on,omitempty" json:"on"`
-	Seasons bool     `toml:"seasons,omitempty" json:"seasons"` // between the holidays
-	South   bool     `toml:"south,omitempty" json:"south"`     // the seasons of the southern half of the earth
-	Off     []string `toml:"off,omitempty" json:"off,omitempty"`         // holidays and seasons that are left out
+	Seasons bool     `toml:"seasons,omitempty" json:"seasons"`   // between the holidays
+	South   bool     `toml:"south,omitempty" json:"south"`       // the seasons of the southern half of the earth
+	Off     []string `toml:"off,omitempty" json:"off,omitempty"` // holidays and seasons that are left out
 	// Bare has no faint shapes of the holiday behind the pages. Those are drawn in the accent
 	// over the page, with PatternShare of it (patterns.ts).
 	Bare bool `toml:"no_backgrounds,omitempty" json:"no_backgrounds"`

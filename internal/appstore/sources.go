@@ -2,14 +2,15 @@ package appstore
 
 import (
 	"archive/tar"
+	"bufio"
 	"bytes"
 	"cmp"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"errors"
 	"fmt"
-	"image/png"
 	"io"
 	"net/http"
 	"net/url"
@@ -17,6 +18,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -211,10 +213,11 @@ var versionForm = regexp.MustCompile(`^[0-9]{1,4}(\.[0-9]{1,4}){0,3}$`)
 
 // read opens a source's file for ArkNAS version have. Single descriptions that are wrong are
 // skipped and named, as are those that need a newer ArkNAS, apart; only a file that can't be
-// opened at all is an error.
-func read(source, have string, b []byte) (content, error) {
+// opened at all is an error. The file is read as it comes, so that it's never in memory whole.
+// The programs are in the order of their titles.
+func read(source, have string, in io.Reader) (content, error) {
 	c := content{icons: map[string][]byte{}, skipped: []string{}, newer: []string{}}
-	z, err := gzip.NewReader(bytes.NewReader(b))
+	z, err := gzip.NewReader(bufio.NewReaderSize(in, 64<<10))
 	if err != nil {
 		return c, errors.New("it isn't a .tar.gz file")
 	}
@@ -262,8 +265,8 @@ func read(source, have string, b []byte) (content, error) {
 			c.skipped = append(c.skipped, fmt.Sprintf("%s: it's larger than %d kB", name, limit>>10))
 			continue
 		}
-		data, err := io.ReadAll(io.LimitReader(r, limit))
-		if err != nil {
+		data := make([]byte, h.Size) // just as large: what is kept, such as a picture, has no room to spare
+		if _, err := io.ReadFull(r, data); err != nil {
 			return c, errors.New("the .tar.gz file is broken")
 		}
 		switch kind {
@@ -277,7 +280,7 @@ func read(source, have string, b []byte) (content, error) {
 				c.skipped = append(c.skipped, name+": "+err.Error())
 				continue
 			}
-			e.List = source
+			e.List, e.ID = source, unique(source, e.Name)
 			c.apps = append(c.apps, e)
 		case "plugin":
 			m, err := plugin.Parse(string(data))
@@ -297,7 +300,7 @@ func read(source, have string, b []byte) (content, error) {
 			}
 			c.plugins = append(c.plugins, Listed{ID: unique(source, id), List: source, Plugin: m, text: string(data)})
 		default:
-			if g, err := png.DecodeConfig(bytes.NewReader(data)); err != nil || g.Width > 1024 || g.Height > 1024 {
+			if w, h, ok := pngSize(data); !ok || w > 1024 || h > 1024 {
 				c.skipped = append(c.skipped, name+": it isn't a PNG picture of at most 1024 × 1024 points")
 				continue
 			}
@@ -313,7 +316,21 @@ func read(source, have string, b []byte) (content, error) {
 			c.plugins[i].iconData, c.plugins[i].Icon = b, true
 		}
 	}
+	slices.SortStableFunc(c.apps, byTitle)
 	return c, nil
+}
+
+func byTitle(a, b entry) int {
+	return strings.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title))
+}
+
+// pngSize reads the width and height of a PNG picture from its header, without the rest of it.
+func pngSize(b []byte) (w, h uint32, ok bool) {
+	if len(b) < 24 || string(b[:8]) != "\x89PNG\r\n\x1a\n" || string(b[12:16]) != "IHDR" || binary.BigEndian.Uint32(b[8:12]) != 13 {
+		return 0, 0, false
+	}
+	w, h = binary.BigEndian.Uint32(b[16:20]), binary.BigEndian.Uint32(b[20:24])
+	return w, h, w > 0 && h > 0
 }
 
 // link says whether an address can be shown as one.
@@ -419,16 +436,16 @@ func (s *Store) Load() error {
 		st := &state{}
 		s.state[x.ID] = st
 		f := filepath.Join(s.Dir, x.ID+".tar.gz")
-		b, err := os.ReadFile(f)
+		_, err := os.Stat(f)
 		if err != nil && x.ID == Ours && s.Seed != "" {
-			if b, err = os.ReadFile(s.Seed); err == nil && len(b) <= sourceSize && os.MkdirAll(s.Dir, 0o755) == nil {
-				err = put(f, b)
+			if i, e := os.Stat(s.Seed); e == nil && i.Size() <= sourceSize && os.MkdirAll(s.Dir, 0o755) == nil {
+				err = copyFile(f, s.Seed)
 			}
 		}
 		if err != nil {
 			continue
 		}
-		if st.got, err = read(x.ID, s.Version, b); err != nil {
+		if st.got, err = readFile(x.ID, s.Version, f); err != nil {
 			st.wrong = err.Error()
 			continue
 		}
@@ -438,6 +455,7 @@ func (s *Store) Load() error {
 		}
 	}
 	s.build()
+	defer debug.FreeOSMemory() // what reading took isn't needed any more
 	if moved {
 		s.mu.Unlock()
 		if err := s.persist(); err != nil { // the stick loses them
@@ -510,24 +528,30 @@ func valid(l []Source) error {
 // build puts together what all sources that are on have. The caller holds mu.
 func (s *Store) build() {
 	c := &catalog{icons: map[string][]byte{}, titles: map[string]string{}}
+	with := 0 // sources with programs
 	for _, x := range s.sources {
 		st := s.state[x.ID]
 		if x.Off || st == nil || !st.here {
 			continue
 		}
 		c.titles[x.ID] = x.Title
-		for _, e := range st.got.apps {
-			e.ID = unique(x.ID, e.Name)
-			c.apps = append(c.apps, e)
+		if len(st.got.apps) > 0 {
+			with++
+		}
+		// One source's programs are used as they are, in their order; those of several are a copy.
+		if with == 1 && c.apps == nil {
+			c.apps = st.got.apps[:len(st.got.apps):len(st.got.apps)]
+		} else {
+			c.apps = append(c.apps, st.got.apps...)
 		}
 		c.plugins = append(c.plugins, st.got.plugins...)
 		for n, b := range st.got.icons {
 			c.icons[x.ID+"/"+n] = b
 		}
 	}
-	slices.SortStableFunc(c.apps, func(a, b entry) int {
-		return strings.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title))
-	})
+	if with > 1 {
+		slices.SortStableFunc(c.apps, byTitle)
+	}
 	slices.SortStableFunc(c.plugins, func(a, b Listed) int {
 		return strings.Compare(strings.ToLower(a.Plugin.Name), strings.ToLower(b.Plugin.Name))
 	})
@@ -606,18 +630,98 @@ func put(f string, b []byte) error {
 	return os.Rename(t, f)
 }
 
-// keep saves a source's file if it's another one. It says whether it was.
-func (s *Store) keep(id string, b []byte, c content, etag string) (bool, error) {
+// readFile reads a source's file from the disk.
+func readFile(id, have, f string) (content, error) {
+	r, err := os.Open(f)
+	if err != nil {
+		return content{}, err
+	}
+	defer r.Close()
+	return read(id, have, r)
+}
+
+// copyFile copies a file, through a new one that takes its place at the end.
+func copyFile(to, from string) error {
+	r, err := os.Open(from)
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	_, err = save(to, r, sourceSize)
+	return err
+}
+
+// errLarge is a file of a source that is larger than sourceSize.
+var errLarge = fmt.Errorf("it's larger than %d MB", sourceSize>>20)
+
+// save writes a file through a new one, with at most most bytes, and gives its SHA-256. On an
+// error nothing is left.
+func save(f string, r io.Reader, most int64) ([32]byte, error) {
+	t := f + ".new"
+	w, err := os.Create(t)
+	if err != nil {
+		return [32]byte{}, err
+	}
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(w, h), io.LimitReader(r, most+1))
+	if err != nil {
+		err = fmt.Errorf("it can't be read: %w", err)
+	}
+	if err = errors.Join(err, w.Close()); err == nil && n > most {
+		err = errLarge
+	}
+	if err == nil {
+		err = os.Rename(t, f)
+	}
+	if err != nil {
+		os.Remove(t)
+		return [32]byte{}, err
+	}
+	return [32]byte(h.Sum(nil)), nil
+}
+
+// sum is the SHA-256 of a file, or nothing if it isn't there.
+func sum(f string) ([32]byte, bool) {
+	r, err := os.Open(f)
+	if err != nil {
+		return [32]byte{}, false
+	}
+	defer r.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, r); err != nil {
+		return [32]byte{}, false
+	}
+	return [32]byte(h.Sum(nil)), true
+}
+
+// bring reads a source's file as it comes, into a new file beside the one there is. It gives
+// that new file, read, and its SHA-256; the caller keeps it with keep or removes it.
+func (s *Store) bring(id string, r io.Reader) (string, content, [32]byte, error) {
+	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
+		return "", content{}, [32]byte{}, err
+	}
+	f := filepath.Join(s.Dir, id+".tar.gz.got")
+	h, err := save(f, r, sourceSize)
+	if err != nil {
+		return "", content{}, h, err
+	}
+	c, err := readFile(id, s.Version, f)
+	if err != nil {
+		os.Remove(f)
+	}
+	return f, c, h, err
+}
+
+// keep puts a new file of a source in place, if it's another one. It says whether it was.
+func (s *Store) keep(id, got string, h [32]byte, c content, etag string) (bool, error) {
 	f := filepath.Join(s.Dir, id+".tar.gz")
-	old, _ := os.ReadFile(f)
-	same := old != nil && sha256.Sum256(old) == sha256.Sum256(b)
-	if !same {
-		if err := os.MkdirAll(s.Dir, 0o755); err != nil {
-			return false, err
-		}
-		if err := put(f, b); err != nil {
-			return false, err
-		}
+	old, had := sum(f)
+	same := had && old == h
+	if same {
+		os.Remove(got)
+	} else if err := os.Rename(got, f); err != nil {
+		os.Remove(got)
+		return false, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -642,21 +746,19 @@ func (s *Store) Upload(id string, r io.Reader) error {
 	if !known {
 		return fmt.Errorf("there is no list %s", id)
 	}
-	b, err := io.ReadAll(io.LimitReader(r, sourceSize+1))
-	if err != nil {
-		return err
-	}
-	if len(b) > sourceSize {
+	f, c, h, err := s.bring(id, r)
+	if errors.Is(err, errLarge) {
 		return fmt.Errorf("the file is larger than %d MB", sourceSize>>20)
 	}
-	c, err := read(id, s.Version, b)
 	if err == nil && len(c.apps)+len(c.plugins) == 0 {
+		os.Remove(f)
 		err = errors.New("there is nothing in it: programs are in the folder apps, plugins in plugins")
 	}
 	if err != nil {
 		return err
 	}
-	_, err = s.keep(id, b, c, "")
+	defer debug.FreeOSMemory()
+	_, err = s.keep(id, f, h, c, "")
 	return err
 }
 
@@ -671,7 +773,10 @@ func (s *Store) Refresh(ctx context.Context, only string) {
 		if x.Off || only != "" && x.ID != only {
 			continue
 		}
-		_, err := s.fetch(ctx, x)
+		changed, err := s.fetch(ctx, x)
+		if changed {
+			debug.FreeOSMemory() // a list read takes many times what is kept of it, for a moment
+		}
 		s.mu.Lock()
 		if st := s.state[x.ID]; st != nil {
 			st.looked = time.Now()
@@ -725,18 +830,11 @@ func (s *Store) fetch(ctx context.Context, x Source) (bool, error) {
 	if r.StatusCode != http.StatusOK {
 		return false, fmt.Errorf("the server answers %s", r.Status)
 	}
-	b, err := io.ReadAll(io.LimitReader(r.Body, sourceSize+1))
-	if err != nil {
-		return false, fmt.Errorf("it can't be read: %w", err)
-	}
-	if len(b) > sourceSize {
-		return false, fmt.Errorf("it's larger than %d MB", sourceSize>>20)
-	}
-	got, err := read(x.ID, s.Version, b)
+	f, got, h, err := s.bring(x.ID, r.Body)
 	if err != nil {
 		return false, err
 	}
-	return s.keep(x.ID, b, got, r.Header.Get("ETag"))
+	return s.keep(x.ID, f, h, got, r.Header.Get("ETag"))
 }
 
 // Keep fetches the sources soon after the start, and then once a day. While a source has

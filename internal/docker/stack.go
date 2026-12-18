@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/sha256"
@@ -53,6 +54,10 @@ type used struct {
 	builds  []string // and the folders from which
 	counts  []string // services that say themselves how many processes they may have
 	outer   []string // networks that others have to make
+	// run is the file that is run instead of its own, without the empty values, for a group
+	// from a list, and blank names them.
+	run   []byte
+	blank []string
 }
 
 // StackJob is what a task about a group has to do.
@@ -162,9 +167,23 @@ func (m *Manager) Stack(name string) (Stack, bool) {
 	return x, ok
 }
 
-// compose runs Docker's program for a group.
+// compose runs Docker's program for a group: with the file that judge made of it, if there is
+// one, so that what runs is what was looked at.
 func (m *Manager) compose(ctx context.Context, name, dir string, say func(string), args ...string) (string, error) {
-	a := append([]string{"--project-name", name, "--project-directory", dir}, files(dir)...)
+	fs := files(dir)
+	if f := m.runFile(name); dir == m.stackDir(name) {
+		if _, err := os.Stat(f); err == nil {
+			fs = []string{"--file", f}
+		}
+	}
+	return m.composeWith(ctx, name, dir, say, fs, args...)
+}
+
+// runFile is where the file of a group that is run is, if it isn't its own. It's in memory.
+func (m *Manager) runFile(name string) string { return filepath.Join(m.Run, "groups", name+".json") }
+
+func (m *Manager) composeWith(ctx context.Context, name, dir string, say func(string), fs []string, args ...string) (string, error) {
+	a := append([]string{"--project-name", name, "--project-directory", dir}, fs...)
 	if _, err := os.Stat(filepath.Join(dir, ".env")); err == nil {
 		a = append(a, "--env-file", filepath.Join(dir, ".env"))
 	}
@@ -241,22 +260,66 @@ type model struct {
 }
 
 // understand lets Docker's program read the files. It's checked by somebody without rights first.
-func (m *Manager) understand(ctx context.Context, name, dir string) (x model, err error) {
+func (m *Manager) understand(ctx context.Context, name, dir string) (x model, s string, err error) {
 	if err := m.Host.Look(ctx, name, dir); err != nil {
-		return x, err
+		return x, "", err
 	}
-	s, err := m.compose(ctx, name, dir, nil, "config", "--format", "json")
+	s, err = m.composeWith(ctx, name, dir, nil, files(dir), "config", "--format", "json")
 	if err != nil {
-		return x, err
+		return x, "", err
 	}
 	if err := json.Unmarshal([]byte(s), &x); err != nil {
-		return x, fmt.Errorf("the file can't be read: %w", err)
+		return x, "", fmt.Errorf("the file can't be read: %w", err)
 	}
-	return x, nil
+	return x, s, nil
+}
+
+// fromList says whether the group in a folder was installed from a list.
+func fromList(dir string) bool {
+	var x struct{ From string }
+	_, err := toml.DecodeFile(filepath.Join(dir, "stack.toml"), &x)
+	return err == nil && x.From != ""
+}
+
+// leave makes the file that is run of a group from a list, without its empty values.
+func (m *Manager) leave(ctx context.Context, name, dir, resolved string, out *used) error {
+	if !fromList(dir) {
+		return nil
+	}
+	env, _ := os.ReadFile(filepath.Join(dir, ".env"))
+	if !strings.Contains(resolved, `""`) {
+		return nil // nothing is empty
+	}
+	raw, err := m.composeWith(ctx, name, dir, nil, files(dir), "config", "--format", "json", "--no-interpolate")
+	if err != nil {
+		return err
+	}
+	run, blank, err := dropBlank([]byte(resolved), []byte(raw), keptEmpty(string(env)))
+	out.run, out.blank = run, blank
+	return err
+}
+
+// place puts the file that is run of a group where compose finds it, or removes it.
+func (m *Manager) place(name, dir string, run []byte) error {
+	if dir != m.stackDir(name) {
+		return nil
+	}
+	f := m.runFile(name)
+	if run == nil {
+		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	if b, err := os.ReadFile(f); err == nil && bytes.Equal(b, run) {
+		return nil
+	}
+	return write(f, run)
 }
 
 func (m *Manager) judge(ctx context.Context, name, dir string) (out used, err error) {
 	h := sha256.New()
+	fmt.Fprintf(h, "%t:", fromList(dir))
 	for _, f := range []string{"compose.yaml", second, ".env"} {
 		b, _ := os.ReadFile(filepath.Join(dir, f))
 		fmt.Fprintf(h, "%d:", len(b))
@@ -267,10 +330,13 @@ func (m *Manager) judge(ctx context.Context, name, dir string) (out used, err er
 	out, ok := m.binds[k]
 	m.mu.Unlock()
 	if ok {
-		return out, nil
+		return out, m.place(name, dir, out.run)
 	}
-	x, err := m.understand(ctx, name, dir)
+	x, resolved, err := m.understand(ctx, name, dir)
 	if err != nil {
+		return out, err
+	}
+	if err := m.leave(ctx, name, dir, resolved, &out); err != nil {
 		return out, err
 	}
 	if len(x.Services) == 0 {
@@ -364,7 +430,7 @@ func (m *Manager) judge(ctx context.Context, name, dir string) (out used, err er
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.binds[k] = out
-	return out, nil
+	return out, m.place(name, dir, out.run)
 }
 
 // makes says why a program can't be made from a folder with a Dockerfile, or nothing.
@@ -537,6 +603,9 @@ func (m *Manager) MakeStack(ctx context.Context, j StackJob, step task.Step) (ba
 	}()
 	switch j.What {
 	case "restart":
+		if _, err := m.judge(ctx, j.Name, dir); err != nil {
+			return err
+		}
 		_, err := m.compose(ctx, j.Name, dir, say, "restart")
 		return err
 	case "stop":
@@ -549,7 +618,7 @@ func (m *Manager) MakeStack(ctx context.Context, j StackJob, step task.Step) (ba
 		m.mu.Lock()
 		old := m.stacks[j.Name]
 		m.mu.Unlock()
-		if err := os.RemoveAll(dir); err != nil {
+		if err := errors.Join(os.RemoveAll(dir), m.place(j.Name, dir, nil)); err != nil {
 			return err
 		}
 		if err := m.Persist(); err != nil {

@@ -19,7 +19,7 @@ const hidden = "••••••••";
 
 type Kind = "path" | "port" | "variable" | "label" | "device" | "network";
 /** One line of the form: a folder, a port or the like, in the same words for all of them. */
-interface Entry { kind: Kind; usual?: string; title?: string; help?: string; required?: boolean; advanced?: boolean; secret?: boolean; inside: string; outside: string; mode?: string; choices?: string[]; at?: number; local?: boolean }
+interface Entry { kind: Kind; usual?: string; title?: string; help?: string; required?: boolean; advanced?: boolean; secret?: boolean; empty?: boolean; inside: string; outside: string; mode?: string; choices?: string[]; at?: number; local?: boolean }
 const called: Record<Kind, [string, string, string]> = { // what it's called, and its two sides
   path: ["Folder", "Container path", "Path on the server"], port: ["Port", "Container port", "Port of the server"], variable: ["Variable", "Key", "Value"],
   label: ["Label", "Key", "Value"], device: ["Device", "In the container", "Device of the server"], network: ["Network", "Network", "Fixed address"],
@@ -41,7 +41,7 @@ function store(a: T.DockerApp, e: Entry, x?: Entry): T.DockerApp {
   switch (e.kind) {
     case "port": return { ...a, ports: put(a.ports, x && { ...words, inside: +x.inside, outside: +x.outside, protocol: x.mode ?? "tcp", local: x.local || undefined }) };
     case "path": return { ...a, folders: put(a.folders, x && { ...words, inside: x.inside, outside: x.outside, read_only: x.mode?.startsWith("ro") || undefined, follow: x.mode?.endsWith("-slave") || undefined, share: x.mode?.endsWith("-shared") || undefined }) };
-    case "variable": return { ...a, variables: put(a.variables, x && { ...words, name: x.inside, value: x.outside, secret: x.secret || undefined, choices: x.choices?.length ? x.choices : undefined }) };
+    case "variable": return { ...a, variables: put(a.variables, x && { ...words, name: x.inside, value: x.outside, secret: x.secret || undefined, empty: x.empty || undefined, choices: x.choices?.length ? x.choices : undefined }) };
     case "device": return { ...a, devices: put(a.devices, x && { ...words, outside: x.outside, inside: x.inside || undefined }) };
     case "label": { const l = Object.entries(a.labels ?? {}); return { ...a, labels: Object.fromEntries(put(l, x && [x.inside, x.outside] as [string, string])) }; }
     case "network": return { ...a, more_networks: put(a.more_networks, x && { network: x.inside, address: x.outside || undefined }) };

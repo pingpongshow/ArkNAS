@@ -46,8 +46,8 @@ type Item struct {
 	Good    bool     `toml:"good,omitempty" json:"good,omitempty"` // to begin with
 	Needs   []string `toml:"needs,omitempty" json:"needs,omitempty"`
 	ArkNAS  string   `toml:"arknas,omitempty" json:"-"` // the lowest version of ArkNAS it needs
-	List    string   `toml:"-" json:"list"`   // that it's from
-	Recipe  string   `toml:"-" json:"recipe"` // changes with its description
+	List    string   `toml:"-" json:"list"`             // that it's from
+	Recipe  string   `toml:"-" json:"recipe"`           // changes with its description
 }
 
 // Ours is the list of the project, which a new server has. Containers made from a list are

@@ -1749,6 +1749,7 @@ export interface DockerStack {
 }
 
 export interface DockerStackLook {
+  blank: string[];
   containers: DockerLookBox[];
   name: string;
   networks: DockerLookNet[];
@@ -1774,6 +1775,7 @@ export interface DockerStackSeen {
 export interface DockerVariable {
   advanced?: boolean;
   choices?: string[];
+  empty?: boolean;
   help?: string;
   name: string;
   required?: boolean;
@@ -1930,6 +1932,7 @@ export interface ExtraView {
   loaded?: string;
   newer?: string;
   newest?: string;
+  nouveau?: string[];
   offers: ExtraSeen[];
   package?: BundlePackage;
   state: string;

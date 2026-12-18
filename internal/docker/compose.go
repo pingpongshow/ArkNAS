@@ -27,6 +27,9 @@ type StackLook struct {
 	Networks []LookNet   `json:"networks"`
 	Asks     []LookValue `json:"values"` // that the file asks for
 	Risks    []string    `json:"risks"`
+	// Blank are the values that aren't given to the containers of a group from a list because
+	// they are empty, such as "app DOMAIN".
+	Blank []string `json:"blank"`
 }
 
 // Mistake is something in a file that doesn't work.
@@ -128,7 +131,7 @@ func asks(x Stack) []LookValue {
 // StackLook says what a Compose file would make, and what is wrong with it. taken are the ports
 // that somebody has, such as "tcp 80".
 func (m *Manager) StackLook(ctx context.Context, x Looking, taken map[string]string) (StackLook, error) {
-	v := StackLook{Problems: []Mistake{}, Boxes: []LookBox{}, Networks: []LookNet{}, Asks: asks(x.Stack), Risks: []string{}}
+	v := StackLook{Problems: []Mistake{}, Boxes: []LookBox{}, Networks: []LookNet{}, Asks: asks(x.Stack), Risks: []string{}, Blank: []string{}}
 	if len(x.Compose) > longest || len(x.Override) > longest || len(x.Env) > 1<<16 {
 		return v, errors.New("the file is too long")
 	}
@@ -157,7 +160,7 @@ func (m *Manager) StackLook(ctx context.Context, x Looking, taken map[string]str
 	if err := y.save(tmp); err != nil {
 		return v, err
 	}
-	d, err := m.understand(ctx, name, tmp)
+	d, _, err := m.understand(ctx, name, tmp)
 	if ctx.Err() != nil {
 		return v, ctx.Err()
 	}
@@ -247,6 +250,7 @@ func (m *Manager) StackLook(ctx context.Context, x Looking, taken map[string]str
 		v.Networks = append(v.Networks, n)
 	}
 	if u, err := m.judge(ctx, name, tmp); err == nil {
+		v.Blank = append(v.Blank, u.blank...)
 		v.Risks = append(v.Risks, u.risks...)
 		for i, r := range v.Risks {
 			v.Risks[i] = strings.ReplaceAll(r, tmp, base)

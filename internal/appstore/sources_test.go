@@ -69,7 +69,7 @@ func project(t testing.TB) []byte {
 
 // useProject makes the project's list the one that is used.
 func useProject(t testing.TB) {
-	c, err := read(Ours, "", project(t))
+	c, err := readB(Ours, "", project(t))
 	if err != nil || len(c.skipped) > 0 {
 		t.Fatal(err, c.skipped)
 	}
@@ -96,7 +96,7 @@ image = "example/sample:1"
 `
 
 func TestRead(t *testing.T) {
-	c, err := read("x", "", archive(t, map[string][]byte{
+	c, err := readB("x", "", archive(t, map[string][]byte{
 		"apps/sample.toml":         []byte(sample),
 		"apps/icons/sample.png":    picture(t),
 		"apps/icons/fake.png":      []byte("<svg>"),
@@ -123,7 +123,7 @@ func TestRead(t *testing.T) {
 		t.Error(c.skipped)
 	}
 	for _, b := range [][]byte{[]byte("no"), {0x1f, 0x8b, 0, 0}} {
-		if _, err := read("x", "", b); err == nil {
+		if _, err := readB("x", "", b); err == nil {
 			t.Error("a broken file was taken")
 		}
 	}
@@ -137,7 +137,7 @@ func TestRead(t *testing.T) {
 	}
 	w.Close()
 	z.Close()
-	if _, err := read("x", "", b.Bytes()); err == nil {
+	if _, err := readB("x", "", b.Bytes()); err == nil {
 		t.Error("it was opened without an end")
 	}
 }
@@ -308,7 +308,7 @@ func TestNeedsNewer(t *testing.T) {
 		"apps/broken.toml":   []byte("title = "),
 		"plugins/watch.toml": []byte("schema = 1\nid = \"watch\"\nname = \"Watch\"\nversion = \"1\"\nauthor = \"A\"\nabout = \"B\"\nimage = \"x/y:1\"\nbrandnew = 2\n"),
 	}
-	c, err := read("x", "0.3.4", archive(t, files))
+	c, err := readB("x", "0.3.4", archive(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +324,7 @@ func TestNeedsNewer(t *testing.T) {
 		t.Errorf("%q", c.skipped)
 	}
 	// A build that isn't a system holds nothing back for its version.
-	if c, _ := read("x", "unknown", archive(t, files)); len(c.apps) != 3 || len(c.newer) != 2 {
+	if c, _ := readB("x", "unknown", archive(t, files)); len(c.apps) != 3 || len(c.newer) != 2 {
 		t.Errorf("%d apps, %q", len(c.apps), c.newer)
 	}
 	for _, v := range []struct {

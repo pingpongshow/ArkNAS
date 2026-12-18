@@ -64,5 +64,10 @@ mkdir -p /root/etc/arknas
 arknas-system boot settings "$DISK" /root/etc/arknas > /run/arknas/restore 2>&1 || {
 	say "WARNING: the settings could not be read: $(cat /run/arknas/restore)"; touch /run/arknas/settings-failed; }
 say "$(cat /run/arknas/restore)"
+# While Nvidia's driver is installed, the free one for the same cards isn't loaded when the
+# devices are looked for after this, nor later. Not in safe mode, which leaves the driver out.
+if [ -f /root/etc/arknas/nouveau-off ] && [ -z "$(opt safe)" ]; then
+	mkdir -p /run/modprobe.d && printf 'blacklist nouveau\noptions nouveau modeset=0\n' > /run/modprobe.d/arknas-nouveau.conf
+fi
 mount --move /run /root/run; mount --move /dev /root/dev; mount --move /sys /root/sys; mount --move /proc /root/proc
 exec switch_root /root /sbin/init

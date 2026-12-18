@@ -1,5 +1,13 @@
 # Changes
 
+## 0.3.5
+
+Not released yet.
+
+- Reading a large list of apps no longer leaves the manager about 100 MB larger: the file is read as it comes instead of whole, and the memory is given back afterwards.
+- Apps from a list no longer get their empty optional values as `NAME=`: such a value isn't passed at all, as some programs, such as Vaultwarden with an empty DOMAIN, refuse to start with it. The same goes for groups from a list: their containers don't get values that are empty because the group's env leaves them empty. A list marks the few where empty means something, such as no password, with `empty = true`, or `NAME="" # empty` in a group's env. Containers and groups made by hand pass everything as before.
+- While Nvidia's driver is installed, the free driver nouveau is no longer loaded at the start, where it took the card before Nvidia's driver could. Removing the driver lets nouveau load again after a restart. The driver's page says if nouveau still has a card.
+
 ## 0.3.4
 
 Not for daily use yet. Tested in emulated PCs and on one real computer.

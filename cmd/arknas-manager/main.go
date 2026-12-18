@@ -589,7 +589,7 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 	s.Extra = &extra.Manager{Name: extra.Nvidia, What: "the driver for graphics cards", Safe: s.IsSafe, File: filepath.Join(config, "extra.toml"), Persist: persist, Run: "/run/arknas/extra", Trust: s.Update.Trust, From: s.Update.From, Client: &http.Client{Timeout: time.Hour}, Log: func(s string) { log.Print(s) },
-		Host: &extra.Linux{Run: "/run/arknas/extra", Ready: place}}
+		Host: &extra.Linux{Run: "/run/arknas/extra", Ready: place}, Away: &extra.Away{Flag: filepath.Join(config, "nouveau-off"), Conf: "/run/modprobe.d/arknas-nouveau.conf", Sys: "/sys"}}
 	if err := s.Extra.Load(); err != nil {
 		log.Print(err)
 	}

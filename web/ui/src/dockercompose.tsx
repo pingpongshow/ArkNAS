@@ -12,12 +12,14 @@ import type * as T from "./types";
 import { Card, Check, Dialog, Field, go, Link, Menu, Note, SaveBar, says, Select, State, Tag, Text, useDo, Wrong } from "./ui";
 import { word } from "./words";
 
+/** NAME="" # empty: a group from a list passes it even when it's empty. */
+const emptyMark = /^(""|'')\s+#\s*empty$/;
 /** The values of a file such as "PORT=80", and the same text with one of them changed. */
-export const envOf = (env = "") => new Map(env.split("\n").map(l => /^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=(.*)$/.exec(l)).filter(m => !!m).map(m => [m![1]!, m![2]!.trim().replace(/^(["'])(.*)\1$/, "$2")]));
+export const envOf = (env = "") => new Map(env.split("\n").map(l => /^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=(.*)$/.exec(l)).filter(m => !!m).map(m => [m![1]!, m![2]!.trim().replace(emptyMark, "").replace(/^(["'])(.*)\1$/, "$2")]));
 const needs = (v: string) => /[\s#"'$]/.test(v) ? v.includes("'") ? `"${v.replace(/(["\\$])/g, "\\$1")}"` : `'${v}'` : v;
 export function putEnv(env = "", name: string, value: string) {
   let done = false;
-  const ls = env.split("\n").map(l => { if (done || !new RegExp(`^\\s*(export\\s+)?${name}\\s*=`).test(l)) return l; done = true; return `${name}=${needs(value)}`; });
+  const ls = env.split("\n").map(l => { if (done || !new RegExp(`^\\s*(export\\s+)?${name}\\s*=`).test(l)) return l; done = true; return value === "" && emptyMark.test(l.replace(/^[^=]*=\s*/, "").trim()) ? l : `${name}=${needs(value)}`; });
   return done ? ls.join("\n") : `${env.replace(/\n*$/, "")}${env.trim() ? "\n" : ""}${name}=${needs(value)}\n`;
 }
 
@@ -85,6 +87,7 @@ function Makes({ x, v, busy, error, put, name }: { x: T.DockerStack; v?: T.Docke
           {b.networks.some(n => n !== "default") && <li><Icon name="mesh" size={15} /><span>{b.networks.map(n => n === "host" ? "The server's own network" : n === "default" ? "its own network" : `network ${n}`).map((s, i) => i ? s : capital(s)).join(", ")}</span></li>}</ul></section>)}
       {v.networks.filter(n => n.missing).map(n => <Note key={n.name} kind="bad">The network {n.name} has to be there before this can start. <Link to="/settings/docker">Make it in Docker's settings</Link>, or start the group that makes it.</Note>)}
       {v.risks.length > 0 && <Note kind="warn"><p>These containers can do more than usual:</p><ul>{v.risks.map(n => <li key={n}>{sentence(n)}</li>)}</ul></Note>}
+      {v.blank.length > 0 && <p class="small soft">Not passed, as they're empty: <span class="mono">{v.blank.join(", ")}</span></p>}
       <p class="small soft">{name ? `They are in a network of their own, ${name}_default, and reach each other by these names.` : ""}</p></>}</div></Card>;
 }
 

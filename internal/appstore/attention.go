@@ -71,6 +71,10 @@ func Newer(a docker.App, now docker.App) (docker.App, []string) {
 		}
 	}
 	for _, v := range now.Vars {
+		// Whether an empty one is passed is the list's to say.
+		if i := slices.IndexFunc(a.Vars, func(w docker.Variable) bool { return w.Name == v.Name }); i >= 0 {
+			a.Vars[i].Empty = v.Empty
+		}
 		if !slices.ContainsFunc(a.Vars, func(w docker.Variable) bool { return w.Name == v.Name }) {
 			say("The value %s is new%s.", v.Name, named(v.Title))
 			a.Vars = append(a.Vars, v)

@@ -316,8 +316,8 @@ func (a App) Line() string {
 	for _, f := range a.Folders {
 		out = append(out, "-v "+inShell(f.Outside+":"+f.Inside+f.mode()))
 	}
-	for _, v := range a.Vars {
-		out = append(out, "-e "+inShell(v.Name+"="+v.Value))
+	for _, v := range a.env() {
+		out = append(out, "-e "+inShell(v))
 	}
 	for _, d := range a.Devices {
 		s := path.Clean(d.Outside)

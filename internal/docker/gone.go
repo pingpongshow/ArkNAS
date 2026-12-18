@@ -88,7 +88,7 @@ func wipe(line string) string {
 func hushed(text string, compose bool) string {
 	ls := strings.Split(text, "\n")
 	for i, l := range ls {
-		if m := setting.FindStringSubmatch(l); m != nil && Secretly(m[2]) && !strings.HasPrefix(strings.Trim(m[4], `"'`), "$") && !strings.HasPrefix(m[4], "#") {
+		if m := setting.FindStringSubmatch(l); m != nil && !emptyMark.MatchString(l) && Secretly(m[2]) && !strings.HasPrefix(strings.Trim(m[4], `"'`), "$") && !strings.HasPrefix(m[4], "#") {
 			v := ""
 			if compose {
 				v = "${" + m[2] + "}"

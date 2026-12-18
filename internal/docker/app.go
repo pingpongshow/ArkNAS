@@ -99,6 +99,9 @@ type Variable struct {
 	Value   string   `toml:"value" json:"value"`
 	Secret  bool     `toml:"secret,omitempty" json:"secret,omitempty"`   // isn't shown
 	Choices []string `toml:"choices,omitempty" json:"choices,omitempty"` // the values that make sense, if there are only a few
+	// Empty passes it to a container from a list even when it's empty. Without it, an empty value
+	// of such a container isn't passed at all, since many programs take "NAME=" as a wrong value.
+	Empty bool `toml:"empty,omitempty" json:"empty,omitempty"`
 	Help
 }
 
@@ -326,6 +329,19 @@ func (a App) Version() string {
 	return hex.EncodeToString(h[:8])
 }
 
+// env are the variables that the container gets. Those of a container from a list that are
+// empty are left out, unless they say Empty. Those of one made by hand are all passed.
+func (a App) env() []string {
+	var out []string
+	for _, v := range a.Vars {
+		if v.Value == "" && !v.Empty && a.From != "" {
+			continue
+		}
+		out = append(out, v.Name+"="+v.Value)
+	}
+	return out
+}
+
 // Spec is what Docker wants to know about a new container.
 type Spec struct {
 	Image        string
@@ -446,9 +462,7 @@ func (a App) spec() (Spec, error) {
 	if a.StopTime > 0 {
 		s.StopTimeout = &a.StopTime
 	}
-	for _, v := range a.Vars {
-		s.Env = append(s.Env, v.Name+"="+v.Value)
-	}
+	s.Env = append(s.Env, a.env()...)
 	if a.Network != "host" && a.Network != "none" && !strings.HasPrefix(a.Network, "container:") {
 		for _, p := range a.Ports {
 			if p.Outside != 0 {

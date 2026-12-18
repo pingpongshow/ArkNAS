@@ -97,6 +97,33 @@ journalctl -fu arknas-hw-soak
 - **Every 10 minutes**: health to `/run/arknas-stress/soak/health.csv`. The last day is copied
   to the share once an hour.
 
+The backup's source is a stable set of files; each day 5% are rewritten, 2% added and 1% deleted,
+as at a home, so the guard against mass deletion doesn't stop it.
+
+### Profile "home"
+
+```
+python3 soak.py start --days 365 --profile home --apps jellyfin,immich --copy-gb 4 --gpu-vm NAME
+```
+
+A busy home on top of the hourly work (details in `soakhome.py`):
+
+- **Hourly**: each app of `--apps` (a container or a Compose group) runs and its page answers
+  (status < 500), with one or two GETs. Its containers' memory and processor go to `health.csv`
+  as `app:NAME`. Apps are never restarted; a stop or a restart by Docker is a failure.
+- **Daily 03:00**: `--copy-gb` of random data over SMB to the share and back, compared by sha256,
+  with MB/s each way. Skipped if the share would be less than 20% free, or past the SSD budget.
+- **Sunday 04:00**: a parity check without corrections of the array of RAM disks, then a scrub of
+  the test pool and of the RAM pool, one after another; a restore of 5 files from the backup; and
+  on a throwaway job, everything deleted to see the backup stop and ask.
+- **Every 3 days 14:00** with `--gpu-vm`: that machine (made beforehand, with the graphics card)
+  starts, runs until its agent or ping answers or for 5 minutes, and is shut down (forced after
+  3 minutes). Then the host's Nvidia driver, `nvidia-smi` and the kernel log are checked.
+- The daily parity check and scrub become weekly; the daily work runs at 01:00. The SSD budget is
+  2 GB plus 1.5 × `--copy-gb` a day unless `--ssd-gb-day` is given.
+- `soak.py status` adds the apps, the last weekly checks, copy, restore and guard check, the
+  machine's runs, and `issues`: what failed, newest first.
+
 The growth summary flags any service whose memory grows by more than 5 MB a day, whose open files
 grow steadily, or that restarted.
 

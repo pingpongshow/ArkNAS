@@ -218,3 +218,27 @@ func TestNameServer(t *testing.T) {
 		t.Error(b)
 	}
 }
+
+func TestEmptyValues(t *testing.T) {
+	vars := []Variable{{Name: "DOMAIN"}, {Name: "PASSWORD", Empty: true}, {Name: "TZ_X", Value: "x"}}
+	for _, c := range []struct {
+		from string
+		want []string
+	}{
+		{"", []string{"DOMAIN=", "PASSWORD=", "TZ_X=x"}},        // made by hand: all, as before
+		{"arknas/vaultwarden", []string{"PASSWORD=", "TZ_X=x"}}, // from a list: empty ones only if they say so
+	} {
+		a := App{Name: "x", Image: "x", Network: "bridge", Vars: vars, From: c.from}
+		s, err := a.spec()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(s.Env, c.want) {
+			t.Errorf("from %q: %v, not %v", c.from, s.Env, c.want)
+		}
+		l := a.Line()
+		if strings.Contains(l, "DOMAIN") != (c.from == "") || !strings.Contains(l, "PASSWORD=") {
+			t.Errorf("from %q: %s", c.from, l)
+		}
+	}
+}

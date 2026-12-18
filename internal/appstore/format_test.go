@@ -20,7 +20,7 @@ func useApps(t *testing.T, apps map[string]string) content {
 	for n, s := range apps {
 		files["apps/"+n+".toml"] = []byte(s)
 	}
-	c, err := read(Ours, "", archive(t, files))
+	c, err := readB(Ours, "", archive(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -364,5 +364,46 @@ func TestHome(t *testing.T) {
 	}
 	if r, _ := Prepare("home", Around{}); r.App.Network != "bridge" || r.Home == nil || r.Home.Network != "" {
 		t.Error("without a home network, it says so", r.Home)
+	}
+}
+
+func TestEmptyValues(t *testing.T) {
+	vars := "[app]\nimage = \"x\"\n" +
+		"[[app.variables]]\nname = \"DOMAIN\"\nvalue = \"\"\n" +
+		"[[app.variables]]\nname = \"PASSWORD\"\nvalue = \"\"\nempty = true\n" +
+		"[[app.variables]]\nname = \"MODE\"\nvalue = \"on\"\n" +
+		"[[app.variables]]\nname = \"KEY\"\nvalue = \"\"\nrequired = true\n"
+	c := useApps(t, map[string]string{"blank": head + vars, "bad": head + "[app]\nimage = \"x\"\n[[app.variables]]\nname = \"A\"\nvalue = \"\"\nrequired = true\nempty = true\n"})
+	if len(c.skipped) != 1 || !strings.Contains(c.skipped[0], "required and passed when empty") {
+		t.Error(c.skipped)
+	}
+	r, err := Prepare("blank", Around{Data: "/d"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := *r.App
+	// Every value is still there to be filled in, and the required one stays required.
+	if len(a.Vars) != 4 || !a.Vars[3].Required || a.From != Ours+"/blank" {
+		t.Fatalf("%+v", a)
+	}
+	l := a.Line()
+	if strings.Contains(l, "DOMAIN") || !strings.Contains(l, "-e PASSWORD=") || !strings.Contains(l, "-e MODE=on") || strings.Contains(l, "KEY") {
+		t.Error(l)
+	}
+	a.Vars[0].Value, a.Vars[3].Value = "example.org", "k"
+	if l := a.Line(); !strings.Contains(l, "-e DOMAIN=example.org") || !strings.Contains(l, "-e KEY=k") {
+		t.Error(l)
+	}
+	// The same made by hand passes all of them, as before.
+	a.From, a.Vars[0].Value = "", ""
+	if l := a.Line(); !strings.Contains(l, "-e DOMAIN=") {
+		t.Error(l)
+	}
+	// A newer entry says again which are passed when empty.
+	old := *r.App
+	old.Vars = slices.Clone(old.Vars)
+	old.Vars[1].Empty = false
+	if b, _ := Newer(old, *r.App); !b.Vars[1].Empty {
+		t.Error(b.Vars)
 	}
 }
