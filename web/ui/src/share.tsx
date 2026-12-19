@@ -216,4 +216,4 @@ export function One({ share, list, me, users, pools, array, set, size, counting,
   </div>;
 }
 
-export const Exported = ({ x }: { x: T.ShareSeen }) => x.smb.export === "no" || x.system ? <span class="soft">disabled</span> : <>enabled{x.smb.export === "hidden" && <> <Tag>hidden</Tag></>}{x.smb.time_machine && <> <Tag>Time Machine</Tag></>}</>;
+export const Exported = ({ x }: { x: T.ShareSeen }) => x.smb.export === "no" || x.system ? <span class="soft">disabled</span> : <><strong class="good">enabled</strong>{x.smb.export === "hidden" && <> <Tag>hidden</Tag></>}{x.smb.time_machine && <> <Tag>Time Machine</Tag></>}</>;

@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.3
+
+- Shares: "The server's own" is now "Server Folders", and a share's "enabled" stands out in green.
+- Apps: "Removed before" is now "Uninstalled".
+- Cooling: fan headers with nothing connected (0 RPM) are left out, unless a rule of yours is for one. The fan table shows RPM and who sets each fan; the power column is gone.
+
 ## 1.0.2
 
 - Boot drives: the spare is kept up to date again after a restart. The drive guard makes it read-only at each start, and a save of the settings that came in the middle of a sync locked it again, so the sync couldn't write which copy starts ("write /dev/sda1: operation not permitted"). Now everything that writes another ArkNAS drive waits for the others, unlocks only the partitions it writes, and locks the drive again when the last one is done. A new boot drive or spare made under Tools, Boot drive is locked again after it was written, too.

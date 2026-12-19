@@ -58,7 +58,7 @@ export function Store(p: Page) {
   useEffect(() => { gone.again(); }, [a]);
   if (a === "install" && b) return <Install key={b} id={b} {...p} />;
   const kinds = all.data?.kinds.filter(x => all.data!.counts[x]) ?? [], n = (k.data?.apps.filter(x => !x.stack).length ?? 0) + (k.data?.stacks.length ?? 0), again = () => { k.again(); all.again(); };
-  const places: [string, string, string, number | undefined][] = [["", "Discover", "globe", undefined], ["installed", "Installed", "box", n], ["attention", "Needs attention", "alert", wrong.data?.length], ["removed", "Removed before", "history", gone.data?.length]];
+  const places: [string, string, string, number | undefined][] = [["", "Discover", "globe", undefined], ["installed", "Installed", "box", n], ["attention", "Needs attention", "alert", wrong.data?.length], ["removed", "Uninstalled", "history", gone.data?.length]];
   const here = a === "kind" ? "kind/" + b : ["installed", "attention", "removed", "sources", "community"].includes(a) ? a : a ? "-" : "";
   const body: ComponentChildren = a === "installed" ? <Installed v={k.data} change={change} again={again} wrong={wrong.data ?? []} /> : a === "attention" ? <Attention g={wrong} v={k.data} change={change} again={again} /> : a === "removed" ? <Removed g={gone} change={change} /> : a === "sources" ? <Sources view={all} {...p} /> : a === "community" ? <Community /> : a === "kind" && b ? <><Head title={b} icon="cubes">{change && <Refresh again={again} />}</Head><Some key={b} ask={"kind=" + encodeURIComponent(b)} v={k.data} change={change} again={again} /></> : a ? <About key={a} id={a} v={k.data} change={change} again={again} lists={all.data?.lists} /> : <Discover v={k.data} kinds={kinds} change={change} again={again} empty={!!all.data && !Object.keys(all.data.lists).length} />;
   return <div class="storepage"><aside>
@@ -129,7 +129,7 @@ function Attention({ g, v, change, again }: { g: ReturnType<typeof useAttention>
 
 function Removed({ g, change }: { g: ReturnType<typeof useGet<T.DockerGone[]>>; change: boolean }) {
   const [one, ask] = useState<T.DockerGone>();
-  return <><Head title="Removed before" icon="history" /><Wrong error={g.error} /><p class="soft">Removed containers stay here for a year, without passwords. Their folders are untouched.</p>
+  return <><Head title="Uninstalled" icon="history" /><Wrong error={g.error} /><p class="soft">Removed containers stay here for a year, without passwords. Their folders are untouched.</p>
     {g.data && !g.data.length ? <p class="soft">There is nothing.</p> : <div class="entries">{g.data?.map(x => { const folders = x.app?.folders ?? []; return <article class="entry" key={x.name + !!x.stack}><Sign id={x.name} title={x.name} /><div class="what"><h3>{x.name}</h3><div class="small soft">removed {ago(x.when)}</div></div><div class="tags">{x.stack && <Tag>Compose</Tag>}</div>
       <p class="cutoff">{x.app?.comment || x.stack?.comment || <span class="mono small">{x.app ? bare(x.app.image) : "A group from a Compose file"}</span>}{folders.length > 0 && <span class="small soft"> · {folders.length === 1 ? "1 folder" : `${folders.length} folders`}</span>}</p>
       <div class="foot_"><span />{change && <div class="row tight"><button type="button" class="quiet" onClick={() => ask(x)}>Forget …</button><Link class="button" to={(x.stack ? "/docker/group/again/" : "/docker/again/") + encodeURIComponent(x.name)}>Install again</Link></div>}</div></article>; })}</div>}

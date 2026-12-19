@@ -104,7 +104,7 @@ export function LiveLog({ path, file, group: many, tall }: { path: string; file:
 
 /** Asks before a container or a group is removed. */
 export function Removing({ app, group: g, close, done }: { app?: T.DockerSeen; group?: T.DockerStackSeen; close: () => void; done: () => void }) {
-  const kept = <p class="small soft">Its description is kept for a year without its passwords, under <Link to="/apps/removed">Apps, Removed before</Link>.</p>;
+  const kept = <p class="small soft">Its description is kept for a year without its passwords, under <Link to="/apps/removed">Apps, Uninstalled</Link>.</p>;
   if (g) return <Sure title={`Remove the group ${g.name}?`} yes="Remove it" danger close={close} go={async () => { await call("DELETE", group(g.name)); done(); }}><p>Its containers and its Compose file are removed. Folders on the server and Docker's own volumes stay.</p>{kept}</Sure>;
   return app ? <Sure title={`Remove ${app.name}?`} yes="Remove it" danger close={close} go={async () => { await call("DELETE", at(app.name)); done(); }}><p>The container and its settings here are removed.</p>{app.folders.length > 0 && <p>These folders stay, with everything in them: <span class="mono small">{app.folders.map(f => f.outside).join(", ")}</span></p>}{app.app && kept}</Sure> : null;
 }

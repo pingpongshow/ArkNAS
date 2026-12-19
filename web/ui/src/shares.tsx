@@ -48,7 +48,7 @@ export function Shares(p: Page) {
     <Card flat>{!s.data ? <div class="in soft">Looking …</div> : !list.length ? <div class="in"><p>A share is a folder that other computers can use. Its files may be spread over several disks, but look like one folder.</p></div> :
       !people.length ? <div class="in"><p class="soft">There are no shares of your own yet.</p></div> : <Table of={people} change={change} size={size} />}</Card>
     {boxes.length > 0 && <Link to={dockerShares} class="docklink"><Icon name="box" /><span><strong>Docker</strong><div class="small soft">The folders of the containers</div></span><Tag>{boxes.length}</Tag></Link>}
-    {own.length > 0 && <Card flat title="The server's own"><Table of={own} change={change} size={size} /></Card>}
+    {own.length > 0 && <Card flat title="Server Folders"><Table of={own} change={change} size={size} /></Card>}
     <Whole array={array} pools={pools ?? []} shares={list} users={users.data?.users ?? []} change={me.can.includes("storage:change")} />
     <MoverCard m={mover.data} />
   </>;
@@ -59,7 +59,7 @@ function Table({ of, change, size }: { of: T.ShareSeen[]; change: boolean; size:
     {of.map(x => <tr key={x.name}>
       <td><Link to={address(x.name)}><strong>{x.name}</strong></Link>{x.system ? <div class="small soft">The server's own packages. Not shared</div> : x.comment && <div class="small soft">{x.comment}</div>}{!x.ready && <div class="small warn">{x.why ? sentence(x.why) : "It can't be used now."}</div>}</td>
       <td><Exported x={x} /></td>
-      <td>{x.nfs.export === "no" || x.system ? <span class="soft">disabled</span> : "enabled"}</td>
+      <td>{x.nfs.export === "no" || x.system ? <span class="soft">disabled</span> : <strong class="good">enabled</strong>}</td>
       <td>{place(x.placement.primary)}{x.placement.secondary !== "none" && <div class="small soft">{x.placement.mover === "off" ? "then " + place(x.placement.secondary) : x.placement.mover === "to-primary" ? "moved here from " + place(x.placement.secondary) : "moved to " + place(x.placement.secondary)}</div>}</td>
       <td class="n">{x.size?.now ? <span class="small soft">{x.size.now === "waiting" ? word("waiting") : word("counting")} …</span> : x.size?.ended ? <span title={`${number(x.size.files)} files\n${x.size.on.map(p => `${p.name}: ${bytes(p.bytes)}`).join("\n")}`}>{bytes(x.size.bytes)}<div class="small soft">{ago(x.size.ended)}{x.size.why && ", not complete"}</div></span> : change ? <button class="quiet" aria-label={`Count the size of ${x.name}`} onClick={() => size([x.name])}>Count</button> : ""}</td>
       <td class="n">{x.ready || x.free_bytes ? bytes(x.free_bytes) : ""}</td>

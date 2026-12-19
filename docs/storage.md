@@ -87,7 +87,7 @@ A share is a folder that spans the array and pools. Shares, "Make a share":
 
 **Mover:** moves files from a pool to the array (or back), every night by default. Settings, Disk settings sets the time and conditions.
 
-**Docker shares:** the folders of the containers (those in Docker's app folder, such as `/mnt/docker` or the `appdata` share) are on a page of their own: Shares, Docker. They work like every other share. The server's own folders (`system`, and the virtual machines' folders) are listed separately below your shares.
+**Docker shares:** the folders of the containers (those in Docker's app folder, such as `/mnt/docker` or the `appdata` share) are on a page of their own: Shares, Docker. They work like every other share. Server Folders (`system`, and the virtual machines' folders) are listed separately below your shares.
 
 Under "Disks and pools" on the same page you can also share a single disk or pool directly. Never copy a file from there into the share it belongs to: it can overwrite itself.
 
