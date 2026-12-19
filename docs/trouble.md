@@ -88,6 +88,18 @@ If a new version doesn't start, the server goes back to the one before by itself
 - **Nobody can sign in, or the second factor is lost:** connect a screen and a keyboard to the server and restart it. In the menu at the start, choose "ArkNAS: forgotten password". The server's screen then shows a code. Open the server's page, choose "Forgotten your password?" and type the code with a new password. It works once and for one hour, and switches the second factor off.
 - **The page can't be opened since you changed the network or the firewall:** choose "ArkNAS: reset the network and the firewall" in the same menu. The server restarts and asks your router for an address, which its screen shows. Under Tools, Config, you can undo this for 30 days.
 
+## Look for problems
+
+Tools, Look for problems checks the server and says what to do, as warnings and tips. It changes nothing. Serious ones also come as a notice. It looks at:
+
+- the array: no parity, parity never or long not checked, not stopped properly;
+- pools with a single drive, shares on a missing pool, shares that everybody may change, two shares that differ only in capital letters, container data on the array;
+- containers whose folders are on no drive;
+- hardware: devices that can't be given to machines (IOMMU off), memory slower than it could be (XMP or EXPO), a network card at a low speed (often the cable), devices without a driver, drivers that report faults;
+- backups: none, failed, or too old; no way to be told when something goes wrong; SSH with a password; the system's memory filling up; no way to the internet.
+
+**"… is slower than it could be"** is about a PCI Express card in a slot with fewer lanes than the card has. It is only told when that limits what is behind it, such as the drives on a disk controller. A warning means the slot could do more: often the card doesn't sit firmly, or the board gives some lanes of that slot to another one (see the board's manual, M.2 slots often share them). A tip means the slot itself has fewer lanes, or is slower than the card: another slot would help. If the copies are fast enough for you, it can stay as it is.
+
 ## Ask for help
 
 Under Tools, About and credits, "Details for a bug report" saves a text file that tells others how your server is set up. Names and serial numbers are taken out. Look through it before you send it.

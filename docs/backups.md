@@ -19,6 +19,11 @@ The first run copies everything and takes longest. Later ones only copy what is 
 
 Docker, Backup copies the containers' own folders on a plan, such as weekly, into a folder you choose. Their own folders are those in Docker's App files, such as `/mnt/user/appdata` or a pool's top folder like `/mnt/docker`; the page says which. Others, such as media shares, only if you tick them. Each folder shows its size, counted in the background, so large ones that can be downloaded again, such as models, are easy to leave out.
 
+| On the page | What it does |
+|---|---|
+| Schedule | **Docker Backup folder**, where they go; **Schedule backups** with daily, weekly, monthly or your own times; **Keep**, how many backups stay before the oldest is removed; **Backup server config**, a copy of this server's settings beside them |
+| Folders to backup or skip | **Share with the folders of containers**, empty for Docker's App files. Each container or Compose group with its folders, and **Stop it meanwhile**. Files in Docker's own volumes aren't part of it. **Leave out** takes one pattern per line, such as `Cache` or `*.log`; a full path leaves out just that folder |
+
 Containers that belong together are stopped together before any of their folders is copied: those in one group on the Docker page, and an app with the database or cache that it reaches by name or by its port. A Compose group is one already. Afterwards the databases and caches, such as PostgreSQL, MariaDB or Redis, start first, and the apps once those run and, if they have a health check, are healthy, for at most 3 minutes. Containers that were stopped before stay stopped.
 
 ## Where to

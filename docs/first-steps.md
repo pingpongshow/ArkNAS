@@ -58,6 +58,8 @@ Open Apps, and choose one. Most need nothing more than a folder for your files. 
 
 It has the programs of your house on one page, for everybody at home, without the server's own pages. Switch it on under Settings, Home page. There you also choose its theme, picture and what is on it.
 
+Signed in, an administrator sees all apps that have a page, also those that others don't see, in the same look. **Arrange** puts them into groups by dragging (or select one and use the arrow keys); there the eye shows whether everybody sees an app, and containers without a page, such as databases, can be given one. **As others see it** shows the page without signing in.
+
 ![The home page](images/home.webp)
 
 ## How saving works

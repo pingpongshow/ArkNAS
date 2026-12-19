@@ -25,6 +25,7 @@ The same guides are built into the system, under Tools, Guides, so they can be r
 | [Back up your files](backups.md) | Jobs to USB drives, other servers and clouds; getting files back |
 | [Reach your server from away](away.md) | WireGuard, Tailscale, or a public page behind a proxy |
 | [Accounts and security](security.md) | Roles, second factor, HTTPS, SSH, API keys, firewall |
+| [Local names](local-names.md) | Names such as `media.local` for programs, with Pi-hole or without |
 | [The settings, page by page](all-settings.md) | What each settings page is for |
 | [Updates](updates.md) | System updates on trial, going back, plugins and containers |
 

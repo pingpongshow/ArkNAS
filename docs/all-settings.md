@@ -35,7 +35,7 @@ You don't have to change any of this to begin. The usual values are good for mos
 | SMB (Windows and Mac) | Shares for Windows, Mac and phones, Time Machine, a company's domain |
 | NFS (Linux) | Shares for Linux and for other servers |
 | Logs | Send the log to another computer, or receive those of others |
-| Local names | Names such as `media.local` for programs, with Pi-hole or by themselves |
+| Local names | Names such as `media.local` for programs, with Pi-hole or by themselves. See [Local names](local-names.md) |
 | Firewall | Access to this server: only your home network and the VPN (usual), every computer that gets through the router, or no firewall. More open ports, and what is let through |
 | VPN | WireGuard: My devices, Another Server, and Through a provider |
 | Tailscale | Once its plugin is installed: devices, containers, Tailnet Lock, and what this server offers |

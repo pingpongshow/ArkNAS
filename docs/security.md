@@ -27,11 +27,21 @@ Settings, Management access, on the tabs Access and API:
 | Server Addresses | The addresses the pages answer at, to copy |
 | HTTPS | "Use HTTPS", its port, "Sign out after". "Also answer on HTTP" redirects to HTTPS |
 | Certificate | Self-signed by default and renewed automatically. "Use your own …" for a certificate of your domain |
-| Terminal in the browser | Allow administrators in-browser terminal access, for the server and each container |
+| Terminal in the browser | Allow administrators in-browser terminal access, for the server and each container. It stays connected while nothing is typed, and a terminal whose window is closed goes on for 2 hours, so you can open it again |
 | SSH | On or off, port, keys, and optionally a password. You sign in as root |
 | API (tab) | Keys for programs such as Home Assistant. Each key can only do what you allow |
 
 For HTTPS from the first start: an empty file `setup/https.txt` on the stick.
+
+## API keys for programs
+
+Settings, Management access, API: switch on **Enable API access**. **Address for programs** is the server's address with `/api/v1`.
+
+1. **Make a key …**: what it is for, when it ends, and **What it may do**, such as reading Docker but not changing it.
+2. Copy the key at once. It isn't shown again.
+3. The program sends it as `Authorization: Bearer KEY`. The dialog shows a first try with curl.
+
+**Refused** lists the last requests that weren't allowed: which key, from where, and why not. "End it …" stops a key at once. `GET /api/v1/openapi.json` describes every route; it needs `system:read`.
 
 ## Firewall
 

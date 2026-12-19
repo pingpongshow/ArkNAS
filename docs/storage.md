@@ -49,6 +49,8 @@ What to do when a disk fails is in the guide "When something goes wrong".
 
 Later, in the pool's menu: "Add drives …", "Replace a drive …", "Remove a drive …", "Change its protection …", and a scrub, which finds silent corruption and repairs it from the second copy.
 
+Scrub (Btrfs and ZFS pools) and TRIM (pools on SSDs) also run by themselves: Settings, Disk settings, Pools, or Settings, Schedules. **Perform disk scrub** is every 30 days at first (never, every week, two weeks, 30 or 90 days). **Enable SSD TRIM** tells SSDs which space is free, every week at first (never, daily, weekly, every 30 days). **After** is the time from which both may begin, within three hours; 03:00 at first.
+
 Without an array, Main and the status line say "Pools started" or "Pools stopped", and there is no Start button: open or close each pool from its menu.
 
 A pool found on the drives but not set up here, such as a ZFS pool from another system, shows on Main with "Use this pool …" (or `arknas pool import NAME`). Its format and features stay as they are; LUKS-encrypted ones need the Unraid config folder.
@@ -95,6 +97,8 @@ Snapshots aren't a backup: they are lost with the pool.
 ## Move files between disks
 
 Tools, Move between disks: empty an array disk, or make room on it, or have a folder on a single disk, so only that one wakes when it's used. "Show what would be moved" first lists every file and where it goes; nothing moves until you choose "Move them". "The last time" says how the last run went.
+
+It is for the disks of the array, which are separate file systems under one share. A pool is one file system across its drives already, so there is nothing to spread; the mover takes files between a pool and the array, and Files copies or moves folders anywhere.
 
 ## Where each drive is
 

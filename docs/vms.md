@@ -11,7 +11,7 @@ Virtual machines run with KVM and QEMU. Their settings are libvirt XML, so machi
 3. Choose the disc to install from (an `.iso` file in a share).
 4. "Make it and start", then "Screen" to install the system in the browser.
 
-For Windows, add the virtio-win driver disc (Settings, Virtual machines, Drivers for Windows). Under "Hardware and firmware" a machine can have UEFI with Secure Boot and a TPM 2.0 chip, as Windows 11 needs.
+For Windows, add the virtio-win driver disc (Settings, Virtual machines, Drivers for Windows). **Get the newest …** shows its version and size first; **Older versions …** lists earlier ones, or takes a version number you type. It is loaded with HTTPS only and put into the folder with discs. Under "Hardware and firmware" a machine can have UEFI with Secure Boot and a TPM 2.0 chip, as Windows 11 needs.
 
 ## Everyday use
 

@@ -14,6 +14,8 @@ If one of its ports is already used, by another container or by the server, the 
 
 The programs' own files go to the share `appdata`, each into a folder of its own. Keep that share on an SSD. Under Docker, Settings, "App files" can also be a pool's top folder, such as `/mnt/docker`: each app then gets `/mnt/docker/NAME`.
 
+To open a program as `media.local` instead of an address with a port, see [Local names](local-names.md).
+
 ## Where the list comes from
 
 The programs and plugins come from lists on the internet. A new server has ArkNAS's own list, which is a repository on GitHub: https://github.com/pingpongshow/arknas-apps. The server fetches it a few minutes after it starts, asks it for news once a day, and keeps the last version, so the list stays there while the internet is away.
@@ -90,7 +92,7 @@ A Compose group has no settings per container, so its containers' pages are set 
 | Container | That of another container, such as a VPN. Both have one address |
 | None | It can't reach anything, and can't be reached |
 
-You make networks under Docker, Networks. Images and volumes, beside it, shows what Docker keeps and what can be removed.
+You make networks under Docker, Networks. Images and volumes, beside it, shows what Docker keeps and what can be removed. The sizes at the top are shown at once from the last count; the server counts again in the background after 2 minutes, or after something was removed.
 
 ## Templates
 
@@ -169,7 +171,7 @@ Programs from the list bring their own. For others, choose "Change the icon …"
 
 ## Updates
 
-The page Docker shows which containers have a newer image, and when it last looked. "Check for updates" looks now; "Update all (N)" updates groups, then containers, one after the other, and names those that failed. Stopped containers are updated too and stay stopped. Or update one, or let the server do it by itself under Docker, Settings. Programs can change their data with a new version, so have a backup of the App files: Docker, Backup takes every container's folders in them, also on a pool's top folder such as `/mnt/docker`.
+The page Docker shows which containers have a newer image, and when it last looked. "Check for updates" looks now; "Update all (N)" updates groups, then containers, one after the other, and names those that failed. Stopped containers are updated too and stay stopped. With "Look for updates every day" (Docker, Settings) the server looks by itself. What it found is kept on the stick, so "Update available" stays after a restart until the container is updated. A check that gets no answer keeps what was found before, says "The last check failed", and is tried again after 15 minutes, then less often. Or update one, or let the server do it by itself under Docker, Settings. Programs can change their data with a new version, so have a backup of the App files: Docker, Backup takes every container's folders in them, also on a pool's top folder such as `/mnt/docker`.
 
 ## If it doesn't start
 
