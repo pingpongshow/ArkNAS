@@ -2,7 +2,7 @@
 
 ## 0.3.7
 
-Not released yet.
+Not for daily use yet. Tested in emulated PCs and on a real server (Intel with an Nvidia RTX 3080) that was moved from Unraid to ArkNAS.
 
 - Backups of containers stop the containers that belong together before any of their folders is copied, and start them again together: databases and caches first, the apps once those run and are healthy. Together are those in one group on the Docker page, and an app with the database that its settings point at, by name or port. Until now an app could lose its database while its own folder was copied, and end.
 - The file browser no longer says below a disk or pool that a share's files can be on several.
