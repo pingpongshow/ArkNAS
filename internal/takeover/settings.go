@@ -349,9 +349,17 @@ func (f *Found) Apps(boxes []Box) (out []Template, bad []string) {
 		}
 		seen[a.Name] = true
 		t := Template{App: a, Notes: notes}
-		if i := slices.IndexFunc(boxes, func(b Box) bool { return b.Name == a.Name && b.Group == "" }); i >= 0 {
+		// One of a Compose project whose file Docker doesn't know is made from its template.
+		if i := slices.IndexFunc(boxes, func(b Box) bool { return b.Name == a.Name && (b.Group == "" || len(b.Files) == 0) }); i >= 0 {
 			t.Was = &boxes[i]
-			t.App.Start, t.App.Order, t.App.Wait = t.Was.Start, t.Was.Order, t.Was.Wait
+			t.App.Start, t.App.Order, t.App.Wait = t.Was.Start || t.Was.Group != "" && t.Was.Always, t.Was.Order, t.Was.Wait
+			if t.Was.Group != "" {
+				t.Notes = append(t.Notes, "Made from its template, not as part of the Compose project "+t.Was.Group)
+			}
+			if t.Was.Local {
+				t.App.Renew = "no"
+				t.Notes = append(t.Notes, "Its image was made on Unraid, so it isn't updated by itself")
+			}
 		}
 		out = append(out, t)
 	}
@@ -438,7 +446,86 @@ func (f *Found) Groups(boxes []Box) (out []docker.Stack, notes map[string][]stri
 		}
 		out = append(out, x)
 	}
+	// Projects that were started with Compose itself. Their file stays where it is, and ArkNAS
+	// keeps a copy of it: paths such as ./data still lead to the project's folder.
+	for _, b := range boxes {
+		if b.Group == "" || slices.ContainsFunc(out, func(x docker.Stack) bool { return x.Name == b.Group }) || notes[b.Group] != nil {
+			continue
+		}
+		var all []Box
+		for _, o := range boxes {
+			if o.Group == b.Group {
+				all = append(all, o)
+			}
+		}
+		i := slices.IndexFunc(all, func(o Box) bool { return len(o.Files) > 0 })
+		if i < 0 {
+			continue // its containers may have templates
+		}
+		x, why := project(all[i])
+		if why != "" {
+			notes[b.Group] = []string{why}
+			continue
+		}
+		x.Start = slices.ContainsFunc(all, func(o Box) bool { return o.Always || o.Start })
+		if slices.ContainsFunc(all, func(o Box) bool { return o.Local }) {
+			x.Renew = "no" // what was made there isn't loaded from anywhere
+		}
+		out = append(out, x)
+	}
 	return out, notes
+}
+
+// under is put before the paths of pools. Tests have their own.
+var under = "/"
+
+// project makes a group of a Compose project from the files that Docker says it had.
+func project(b Box) (x docker.Stack, why string) {
+	x.Name = b.Group
+	if len(b.Files) > 2 {
+		return x, "Its containers were made from " + strings.Join(b.Files, ", ") + ". A group can have two files"
+	}
+	home := clean(cmp.Or(b.Home, filepath.Dir(b.Files[0])))
+	if home == "" || strings.Count(home, "/") < 3 {
+		return x, "Its folder " + cmp.Or(b.Home, filepath.Dir(b.Files[0])) + " isn't on a pool or in a share"
+	}
+	get := func(p string) (string, string) {
+		at := clean(p)
+		if !filepath.IsAbs(p) {
+			at = clean(filepath.Join(home, p))
+		}
+		if at == "" {
+			return "", "Its file " + p + " isn't on a pool or in a share"
+		}
+		f, err := read(filepath.Join(under, at), 1<<18)
+		if err != nil {
+			return "", "Its file " + at + " can't be read. Start the storage first"
+		}
+		return strings.ReplaceAll(string(f), "\r\n", "\n"), ""
+	}
+	if x.Compose, why = get(b.Files[0]); why != "" {
+		return x, why
+	}
+	if len(b.Files) == 2 {
+		if x.Override, why = get(b.Files[1]); why != "" {
+			return x, why
+		}
+	}
+	switch {
+	case len(b.EnvFiles) > 1:
+		return x, "It used the values of " + strings.Join(b.EnvFiles, ", ") + ". A group can have one such file"
+	case len(b.EnvFiles) == 1:
+		if x.Env, why = get(b.EnvFiles[0]); why != "" {
+			return x, why
+		}
+	default:
+		x.Env, _ = get(filepath.Join(home, ".env"))
+	}
+	x.Home = home
+	if strings.Contains(x.Compose, "build:") || strings.Contains(x.Override, "build:") {
+		x.Renew = "no" // what was made here isn't loaded from anywhere
+	}
+	return x, ""
 }
 
 // says tells whether there is anything but comments in a file.

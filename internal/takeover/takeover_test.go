@@ -247,3 +247,63 @@ func TestUPS(t *testing.T) {
 		t.Error("a UPS without settings")
 	}
 }
+
+// Projects that ran with Compose itself: from the file that Docker names, or from a template.
+func TestProjects(t *testing.T) {
+	f, err := Load(func() string {
+		to := filepath.Join(t.TempDir(), "x")
+		if _, err := Copy(stick(t), to); err != nil {
+			t.Fatal(err)
+		}
+		return to
+	}())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lay(t, f.Dir(), map[string]string{"plugins/dockerMan/templates-user/my-tracker.xml": `<Container><Name>tracker</Name><Repository>tracker:latest</Repository></Container>`})
+	was := under
+	under = t.TempDir()
+	defer func() { under = was }()
+	lay(t, under, map[string]string{
+		"mnt/docker/dinner/docker-compose.yml": "services:\r\n  app:\r\n    image: dinner:latest\r\n    volumes: [./data:/data]\r\n",
+		"mnt/docker/dinner/.env":               "A=1\n",
+	})
+	d := t.TempDir()
+	box := func(id, s, host string) {
+		lay(t, d, map[string]string{"containers/" + id + "/config.v2.json": s, "containers/" + id + "/hostconfig.json": host})
+	}
+	label := func(project, files string) string {
+		return `"com.docker.compose.project":"` + project + `","com.docker.compose.project.config_files":"` + files + `","com.docker.compose.project.working_dir":"/mnt/docker/` + project + `"`
+	}
+	box("1", `{"Name":"/dinner","Image":"sha256:d1","Config":{"Image":"dinner:latest","Labels":{`+label("dinner", "/mnt/docker/dinner/docker-compose.yml")+`}}}`, `{"RestartPolicy":{"Name":"unless-stopped"}}`)
+	box("2", `{"Name":"/tracker","Image":"sha256:t1","Config":{"Image":"tracker:latest","Labels":{`+label("anesthesia", "")+`}}}`, `{"RestartPolicy":{"Name":"always"}}`)
+	box("3", `{"Name":"/lost","Config":{"Image":"lost","Labels":{`+label("lost", "")+`}}}`, `{}`)
+	box("5", `{"Name":"/web","Image":"sha256:w1","Config":{"Image":"example/web","Labels":{}}}`, `{}`)
+	lay(t, d, map[string]string{"image/overlay2/repositories.json": `{"Repositories":{"dinner":{"dinner:latest":"sha256:d1"},"tracker":{"tracker:latest":"sha256:t1"},"example/web":{"example/web:latest":"sha256:w1","example/web@sha256:abc":"sha256:w1"}}}`})
+	box("4", `{"Name":"/far","Config":{"Image":"far","Labels":{`+label("far", "/mnt/docker/far/compose.yml")+`}}}`, `{}`)
+	boxes, err := Boxes(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range boxes {
+		if b.Local != (b.Name == "dinner" || b.Name == "tracker") {
+			t.Error(b.Name, "local", b.Local)
+		}
+	}
+	gs, why := f.Groups(boxes)
+	gs = slices.DeleteFunc(gs, func(x docker.Stack) bool { return x.Name == "myapp" }) // from the plugin
+	if len(gs) != 1 || gs[0].Name != "dinner" || gs[0].Home != "/mnt/docker/dinner" || !gs[0].Start || gs[0].Env != "A=1\n" || strings.Contains(gs[0].Compose, "\r") || gs[0].Renew != "no" {
+		t.Errorf("%+v", gs)
+	}
+	if len(why) != 1 || !strings.Contains(why["far"][0], "/mnt/docker/far/compose.yml can't be read") {
+		t.Error(why)
+	}
+	apps, _ := f.Apps(boxes)
+	i := slices.IndexFunc(apps, func(a Template) bool { return a.App.Name == "tracker" })
+	if i < 0 || apps[i].Was == nil || !apps[i].App.Start || !slices.Contains(apps[i].Notes, "Made from its template, not as part of the Compose project anesthesia") || apps[i].App.Renew != "no" {
+		t.Errorf("%+v", apps)
+	}
+	if x, why := project(Box{Group: "x", Files: []string{"/boot/x.yml"}}); why == "" {
+		t.Error(x)
+	}
+}

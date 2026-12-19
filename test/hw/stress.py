@@ -275,8 +275,8 @@ def oom(c):
     build_client(c)
     before = {u: (v["pid"], v["restarts"]) for u, v in L.snapshot(c.h, time.time())["services"].items()}
     web = Web(); t0 = time.time()
-    c.g.least = 0  # the guard would stop it first
-    c.later(setattr, c.g, "least", G.LEAST_MEMORY)
+    was = c.g.least; c.g.least = 0  # the guard would stop it first
+    c.later(setattr, c.g, "least", was)
     name = f"{L.LABEL}-oom"
     c.later(L.sh, ["docker", "rm", "-f", name], 60, False)
     hog = "import time\nx = []\nwhile True:\n    x.append(b\"x\" * (256 << 20))  # written, so that it really takes memory\n    time.sleep(0.05)\n"

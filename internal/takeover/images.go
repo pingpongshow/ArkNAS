@@ -20,16 +20,23 @@ type Stick struct {
 
 // Box is a container that Unraid had.
 type Box struct {
-	Name   string
-	Image  string
-	Group  string // the Compose project that it belongs to
-	Ours   bool   // made from a template
-	Start  bool   // with the server
-	Order  int
-	Wait   int // seconds before the next one
-	Joined map[string]Net
-	Keeps  []string // named volumes, in which it keeps files
-	Hidden []string // folders of the container whose files are in a volume without a name
+	Name  string
+	Image string
+	Group string // the Compose project that it belongs to
+	// Files, Home and EnvFiles are where Compose had the project's files. They're empty for
+	// one that was made without them.
+	Files    []string
+	Home     string
+	EnvFiles []string
+	Always   bool // Docker starts it again by itself
+	Local    bool // its image was made there, and can't be loaded from anywhere
+	Ours     bool // made from a template
+	Start    bool // with the server
+	Order    int
+	Wait     int // seconds before the next one
+	Joined   map[string]Net
+	Keeps    []string // named volumes, in which it keeps files
+	Hidden   []string // folders of the container whose files are in a volume without a name
 }
 
 var (
@@ -68,6 +75,7 @@ func Boxes(dir string) ([]Box, error) {
 			}
 		}
 	}
+	pulled, known := loaded(dir)
 	fs, _ := filepath.Glob(filepath.Join(dir, "containers", "*", "config.v2.json"))
 	out := []Box{}
 	for _, f := range fs {
@@ -77,6 +85,7 @@ func Boxes(dir string) ([]Box, error) {
 		}
 		var c struct {
 			Name   string
+			Image  string // its ID
 			Config struct {
 				Image  string
 				Labels map[string]string
@@ -93,7 +102,16 @@ func Boxes(dir string) ([]Box, error) {
 		if json.Unmarshal(b, &c) != nil || c.Name == "" {
 			continue
 		}
-		x := Box{Name: strings.TrimPrefix(c.Name, "/"), Image: c.Config.Image, Group: c.Config.Labels["com.docker.compose.project"], Ours: c.Config.Labels["net.unraid.docker.managed"] == "dockerman", Joined: map[string]Net{}}
+		l := c.Config.Labels
+		x := Box{Name: strings.TrimPrefix(c.Name, "/"), Image: c.Config.Image, Group: l["com.docker.compose.project"], Ours: l["net.unraid.docker.managed"] == "dockerman", Joined: map[string]Net{}}
+		if x.Group != "" {
+			x.Files, x.Home, x.EnvFiles = list(l["com.docker.compose.project.config_files"]), l["com.docker.compose.project.working_dir"], list(l["com.docker.compose.project.environment_file"])
+		}
+		var h struct{ RestartPolicy struct{ Name string } }
+		if b, err := read(filepath.Join(filepath.Dir(f), "hostconfig.json"), 1<<20); err == nil && json.Unmarshal(b, &h) == nil {
+			x.Always = h.RestartPolicy.Name == "always" || h.RestartPolicy.Name == "unless-stopped"
+		}
+		x.Local = known && c.Image != "" && !pulled[c.Image]
 		x.Order = starts[x.Name]
 		x.Start, x.Wait = x.Order > 0, waits[x.Name]
 		for n, v := range c.NetworkSettings.Networks {
@@ -118,6 +136,39 @@ func Boxes(dir string) ([]Box, error) {
 	}
 	slices.SortFunc(out, func(a, b Box) int { return strings.Compare(a.Name, b.Name) })
 	return out, nil
+}
+
+// loaded are the IDs of images that were loaded from somewhere: Docker knows their digest
+// there. Those made on the server have only a name.
+func loaded(dir string) (map[string]bool, bool) {
+	fs, _ := filepath.Glob(filepath.Join(dir, "image", "*", "repositories.json"))
+	out, known := map[string]bool{}, false
+	for _, f := range fs {
+		b, err := read(f, 8<<20)
+		var x struct{ Repositories map[string]map[string]string }
+		if err != nil || json.Unmarshal(b, &x) != nil {
+			continue
+		}
+		known = true
+		for _, refs := range x.Repositories {
+			for ref, id := range refs {
+				if strings.Contains(ref, "@") {
+					out[id] = true
+				}
+			}
+		}
+	}
+	return out, known
+}
+
+// list reads a label with paths, which Compose separates with commas.
+func list(s string) (out []string) {
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // Subnet is the range of addresses of a network, as far as a container's place in it says.

@@ -63,11 +63,11 @@ export function Compose(p: Page) {
 
 /** Looks at what is typed, a moment after the last key. */
 function useLook(x: T.DockerStack, base: string | undefined, on: boolean) {
-  const [v, set] = useState<T.DockerStackLook>(), [busy, work] = useState(false), [error, fail] = useState<Error>(), run = useRef(0), text = JSON.stringify([x.name, x.compose, x.override, x.env, base]);
+  const [v, set] = useState<T.DockerStackLook>(), [busy, work] = useState(false), [error, fail] = useState<Error>(), run = useRef(0), text = JSON.stringify([x.name, x.compose, x.override, x.env, x.home, base]);
   const look = async () => {
     const n = ++run.current;
     work(true);
-    try { const y = await call<T.DockerStackLook>("POST", "/docker/compose/look", { name: x.name, compose: x.compose, override: x.override, env: x.env, start: x.start, base }); if (n === run.current) { set(y); fail(undefined); } return y; }
+    try { const y = await call<T.DockerStackLook>("POST", "/docker/compose/look", { name: x.name, compose: x.compose, override: x.override, env: x.env, start: x.start, home: x.home, base }); if (n === run.current) { set(y); fail(undefined); } return y; }
     catch (e) { if (n === run.current) fail(e as Error); } finally { if (n === run.current) work(false); }
   };
   useEffect(() => { if (!on || isBlank(x.compose)) { run.current++; set(undefined); work(false); return; } const t = setTimeout(look, v ? 700 : 50); return () => clearTimeout(t); }, [text, on]);
@@ -201,6 +201,7 @@ function One({ name, tab, me }: Page & { name: string; tab?: string }) {
       <Menu label="More" items={[can && up && runs > 0 && runs < boxes.length && ["Start the others", () => act("start"), "start"], can && up && runs > 0 && ["Restart", () => act("restart"), "restart"], can && up && ["Load new versions", () => act("update"), "arrive"], can && up && !!said.data?.made.length && ["Build again", () => act("build"), "tools"], "-",
         can && ["Make a copy …", () => go("/docker/group/copy/" + encodeURIComponent(name)), "add"], ["Download the file", () => keep("compose.yaml", was.compose), "arrive"], !!was.override?.trim() && ["Download the changes", () => keep("compose.override.yaml", was.override!), "arrive"], !!was.env?.trim() && ["Download the values", () => keep(name + ".env", was.env!), "arrive"], "-", can && !!s && ["Remove …", () => drop(true), "trash"]]} /></div></div>
     {was.comment && <p class="soft">{was.comment}</p>}{s?.why && <Note kind="warn">{sentence(s.why)}</Note>}
+    {!!was.home && <p class="soft">Paths such as ./data lead to <span class="mono">{was.home}</span>.</p>}
     {!!was.from && <SetupNote name={name} stack boxes={boxes.filter(a => a.state === "running").map(a => a.name)} me={me} />}
     <div class="subtabs inner"><nav aria-label="Parts of the group">{parts.map(([k, n]) => k === "said" && !said.data?.lines.length && !goes ? null : <a key={k} href={"/docker/group/" + encodeURIComponent(name) + "/" + k} aria-current={now === k ? "page" : undefined} onClick={e => { e.preventDefault(); show(k); }}>{n}{k === "containers" && boxes.length > 0 && <span class="soft"> {boxes.length}</span>}{k === "said" && said.data?.goes && <span class="soft"> …</span>}</a>)}</nav></div>
     {differs && <Note><p>The list has a newer description. It's in the file below, and nothing is saved yet:</p><ul>{differs.map(l => <li key={l}>{l}</li>)}</ul><details><summary>What changes in the file</summary><Differ was={was.compose} now={x.compose} /></details></Note>}

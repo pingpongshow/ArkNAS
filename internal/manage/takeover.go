@@ -414,6 +414,12 @@ func (s *Server) comingBoxes(f *takeover.Found, c *Coming) {
 	groups, why := f.Groups(s.old.boxes)
 	for _, g := range groups {
 		x := ComingItem{Name: g.Name, Here: slices.Contains(s.Docker.Stacks(), g.Name), Start: g.Start, Notes: append([]string{}, why[g.Name]...), Risks: []string{}}
+		if g.Home != "" {
+			x.Notes = append(x.Notes, "Its file stays in "+g.Home+", and ArkNAS keeps a copy. Images made there are used as they are")
+		}
+		if g.Renew == "no" {
+			x.Notes = append(x.Notes, "Its images were made on Unraid, so it isn't updated by itself")
+		}
 		for _, b := range s.old.boxes {
 			if b.Group == g.Name {
 				x.Used = true
@@ -426,8 +432,14 @@ func (s *Server) comingBoxes(f *takeover.Found, c *Coming) {
 	}
 	for _, b := range s.old.boxes {
 		switch {
-		case b.Group != "" && !slices.ContainsFunc(groups, func(g docker.Stack) bool { return g.Name == b.Group }):
-			if n := "The containers of the Compose project " + b.Group + " can't be taken over, because its file isn't on the stick. Make it anew as a group"; !slices.Contains(d.Notes, n) {
+		case b.Group != "" && !slices.ContainsFunc(groups, func(g docker.Stack) bool { return g.Name == b.Group }) && !slices.ContainsFunc(tempts, func(t takeover.Template) bool { return t.Was != nil && t.Was.Name == b.Name }):
+			n := b.Name + " of the Compose project " + b.Group + " can't be taken over: Docker doesn't know its file, and it has no template. Make it anew"
+			if len(why[b.Group]) > 0 {
+				n = "The Compose project " + b.Group + " can't be taken over. " + why[b.Group][0]
+			} else if len(b.Files) > 0 {
+				continue
+			}
+			if !slices.Contains(d.Notes, n) {
 				d.Notes = append(d.Notes, n)
 			}
 		case b.Group == "" && !slices.ContainsFunc(tempts, func(t takeover.Template) bool { return t.App.Name == b.Name }):
@@ -556,11 +568,6 @@ func (s *Server) takeOver(_ http.ResponseWriter, q *http.Request, who access.Who
 			return nil, refuse(err)
 		}
 	}
-	if x.VMs || len(x.Machines) > 0 {
-		if err := s.trying("Using virtual machines"); err != nil {
-			return nil, err
-		}
-	}
 	if x.VMs {
 		v := s.VMs.Settings()
 		v.Enabled, v.Pool = true, cmp.Or(x.Pool, v.Pool)
@@ -644,9 +651,6 @@ func (s *Server) takeOver(_ http.ResponseWriter, q *http.Request, who access.Who
 		}
 	}
 	if len(x.Plans) > 0 {
-		if err := s.trying("Making snapshots by a plan"); err != nil {
-			return nil, err
-		}
 		var bad []error
 		for _, o := range f.SnapRules() {
 			if slices.Contains(x.Plans, o.Dataset) {

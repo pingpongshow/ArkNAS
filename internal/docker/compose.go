@@ -172,7 +172,7 @@ func (m *Manager) StackLook(ctx context.Context, x Looking, taken map[string]str
 		v.Problems = append(v.Problems, Mistake{File: "compose", Text: "There are no services in it"})
 		return v, nil
 	}
-	base := cmp.Or(x.Base, path.Join(m.Settings().Data, name))
+	base := cmp.Or(x.Base, x.Home, path.Join(m.Settings().Data, name))
 	var have []Net
 	if m.up() == nil {
 		have, _ = m.Engine.Nets(ctx)
@@ -193,8 +193,11 @@ func (m *Manager) StackLook(ctx context.Context, x Looking, taken map[string]str
 			if within(path.Clean(b.Build), tmp) {
 				b.Build = path.Join(base, strings.TrimPrefix(path.Clean(b.Build), tmp))
 			}
-			if err := m.makes(n, name, tmp, s.Build.Context, s.Build.Dockerfile, s.Build.Additional); err != nil {
-				v.Problems = append(v.Problems, Mistake{File: "compose", Line: at("build"), Text: strings.TrimPrefix(err.Error(), n+": ")})
+			// One of a project that was taken over is used as it was made.
+			if x.Home == "" || m.Settings().Build {
+				if err := m.makes(n, name, tmp, s.Build.Context, s.Build.Dockerfile, s.Build.Additional); err != nil {
+					v.Problems = append(v.Problems, Mistake{File: "compose", Line: at("build"), Text: strings.TrimPrefix(err.Error(), n+": ")})
+				}
 			}
 		}
 		for _, p := range s.Ports {

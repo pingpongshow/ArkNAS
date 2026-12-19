@@ -266,7 +266,8 @@ class Soak:
                 try: s.hourly()
                 except (G.Stop, KeyboardInterrupt): raise
                 except Exception as e: s.log("hour: ERROR", repr(e)[:300])
-            if (H.at(now, s.state["day"], 1) if s.home else due(now, s.state["day"], 86400) and now - s.g.ssd.start > 1800):
+            ev = getattr(s.a, "every", 0) or 0
+            if (due(now, s.state["day"], ev * 3600) and now - s.g.ssd.start > 1800 if ev else H.at(now, s.state["day"], 1) if s.home else due(now, s.state["day"], 86400) and now - s.g.ssd.start > 1800):
                 s.state["day"] = now
                 try: s.daily()
                 except (G.Stop, KeyboardInterrupt): raise
@@ -310,6 +311,8 @@ def main(argv=None):
     p.add_argument("--profile", choices=["plain", "home"], default="plain", help="home: a busy home on top (soakhome.py)")
     p.add_argument("--apps", default="", help="with --profile home: installed apps that should keep running, such as jellyfin,immich")
     p.add_argument("--copy-gb", type=float, default=4, help="with --profile home: the daily large copy over SMB")
+    p.add_argument("--every", type=float, default=0, help="with --profile home: a short timeline; the day's work, the parity check and the large copy every this many hours, the weekly work every 3 times that")
+    p.add_argument("--parity", choices=["weekly", "nightly"], default="weekly", help="with --profile home: when the RAM array gets its parity check (nightly at 02:00)")
     p.add_argument("--gpu-vm", default="", help="with --profile home: a machine with the graphics card, started every 3 days")
     a = p.parse_args(argv if argv is not None else sys.argv[1:])
     try: H.parse_apps(a.apps)
@@ -342,7 +345,10 @@ def main(argv=None):
     if a.profile == "home":
         log("profile home: apps kept running:", H.parse_apps(a.apps) or "none", "- hourly: running, page answers, 1-2 GETs; their memory and processor in", CSV)
         log(f"  daily 03:00: {a.copy_gb} GB over SMB to {a.share} and back, sha256, MB/s; skipped below 20% free")
-        log(f"  Sunday 04:00: parity check (no corrections) of the RAM array; scrub of {a.pool} and the RAM pool; restore of 5 files; the backup guard on a throwaway job")
+        ev = getattr(a, "every", 0) or 0
+        if ev: log(f"  short timeline: parity check every {ev:g} h, the large copy every {ev:g} h (half a period later), the day's work every {ev:g} h, the weekly work every {3 * ev:g} h; the times below don't apply")
+        elif getattr(a, "parity", "weekly") == "nightly": log("  nightly 02:00: parity check (no corrections) of the RAM array")
+        log(f"  Sunday 04:00: {'' if getattr(a, 'parity', 'weekly') == 'nightly' else 'parity check (no corrections) of the RAM array; '}scrub of {a.pool} and the RAM pool; restore of 5 files; the backup guard on a throwaway job")
         log(f"  every 3 days 14:00: " + (f"machine {a.gpu_vm} started, shut down, host checked" if a.gpu_vm else "no --gpu-vm, nothing"))
         log("  instead of daily: the parity check and the scrub are weekly; the day's own work is at 01:00")
     if a.dry_run: return 0
@@ -352,7 +358,7 @@ def main(argv=None):
         argv = ["systemd-run", "--unit", UNIT, "--collect", "--property=KillSignal=SIGTERM", "--property=TimeoutStopSec=900",
                 "--setenv=PYTHONUNBUFFERED=1", sys.executable, me, "run", "--days", str(a.days), "--pool", a.pool, "--share", a.share,
                 "--ssd-gb-day", str(a.ssd_gb_day), "--stick-mb-day", str(a.stick_mb_day), "--profile", a.profile, "--apps", a.apps,
-                "--copy-gb", str(a.copy_gb), "--gpu-vm", a.gpu_vm]
+                "--copy-gb", str(a.copy_gb), "--gpu-vm", a.gpu_vm, "--parity", a.parity, "--every", str(a.every)]
         code = subprocess.call(argv)
         print(f"started: journalctl -fu {UNIT}; stop with: {me} stop")
         return code

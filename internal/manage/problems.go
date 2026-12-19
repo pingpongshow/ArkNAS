@@ -380,6 +380,10 @@ func (s *Server) weekly(ctx context.Context, now time.Time) {
 				l = notify.Warning
 			}
 		}
+		if l == notify.Note { // only tips: the page has them
+			log.Printf("the weekly look found %d tips", len(fresh))
+			return
+		}
 		t := []string{}
 		for _, p := range fresh[:min(len(fresh), 5)] {
 			t = append(t, p.Title)

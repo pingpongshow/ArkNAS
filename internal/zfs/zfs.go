@@ -66,6 +66,7 @@ type Snapshot struct {
 	Auto  bool      `json:"auto"`        // by schedule. The schedule also removes it
 	Held  bool      `json:"held,omitempty"`
 	Sent  bool      `json:"backup,omitempty"` // a backup needs it, and removes it itself
+	Ours  bool      `json:"ours,omitempty"`   // ArkNAS made it
 	Where string    `json:"where,omitempty"`  // the folder in which its files are
 }
 
@@ -111,6 +112,9 @@ type Manager struct {
 	Keyed   func(ctx context.Context, key []byte, program string, a ...string) (string, error)
 	Pools   func() []string // without asking a drive
 	Temp    string          // a folder of its own in memory
+	// Trial says that Unraid may use the pools again. Then only ArkNAS's own snapshots are
+	// removed, held or gone back to.
+	Trial func() bool
 
 	mu        sync.Mutex // rules, why, tried, now, held, end
 	rules     map[string]Rule
@@ -127,6 +131,28 @@ type Manager struct {
 }
 
 const auto = "auto-"
+
+// Mark is a property of the snapshots that ArkNAS makes. Like each property with a colon, it
+// needs no feature of the pool, so another system with ZFS reads the pool as before.
+const Mark = "arknas:made"
+
+// snap are the words that make snapshots with the mark.
+var snap = []string{"snapshot", "-o", Mark + "=yes"}
+
+func (m *Manager) trying() bool { return m.Trial != nil && m.Trial() }
+
+// theirs refuses snapshots that ArkNAS didn't make, during a trial.
+func (m *Manager) theirs(all []Snapshot, names ...string) error {
+	if !m.trying() {
+		return nil
+	}
+	for _, n := range names {
+		if i := slices.IndexFunc(all, func(s Snapshot) bool { return s.Name == n }); i >= 0 && !all[i].Ours {
+			return fmt.Errorf("%s wasn't made by ArkNAS. In trial mode, only ArkNAS's own snapshots can be removed, held or gone back to", n)
+		}
+	}
+	return nil
+}
 
 // Tool runs a program of ZFS.
 func Tool(ctx context.Context, program string, a ...string) (string, error) {
@@ -391,18 +417,19 @@ func (m *Manager) Snapshots(ctx context.Context, name string) ([]Snapshot, error
 }
 
 func (m *Manager) snapshots(ctx context.Context, d Dataset) ([]Snapshot, error) {
-	out, err := m.Run(ctx, "zfs", "list", "-Hp", "-d", "1", "-t", "snapshot", "-o", "name,creation,used,referenced,userrefs", "-S", "createtxg", d.Name)
+	out, err := m.Run(ctx, "zfs", "list", "-Hp", "-d", "1", "-t", "snapshot", "-o", "name,creation,used,referenced,userrefs,"+Mark, "-S", "createtxg", d.Name)
 	if err != nil {
 		return nil, err
 	}
 	list := []Snapshot{}
 	for _, l := range strings.Split(out, "\n") {
 		f := strings.Split(l, "\t")
-		if len(f) != 5 {
+		if len(f) != 6 {
 			continue
 		}
 		_, n, _ := strings.Cut(f[0], "@")
 		s := Snapshot{Name: f[0], Made: time.Unix(int64(size(f[1])), 0).UTC(), Alone: size(f[2]), Bytes: size(f[3]), Auto: strings.HasPrefix(n, auto), Sent: strings.HasPrefix(n, "arknas-send-"), Held: size(f[4]) > 0}
+		s.Ours = f[5] == "yes" || s.Sent // a backup's are named after it
 		if d.Where != "" {
 			s.Where = filepath.Join(d.Where, ".zfs/snapshot", n)
 		}
@@ -588,7 +615,7 @@ func (m *Manager) Take(ctx context.Context, dataset, name string, children bool)
 			}
 		}
 	}
-	if _, err = m.Run(ctx, "zfs", append([]string{"snapshot"}, all...)...); err != nil && strings.Contains(err.Error(), "already exists") {
+	if _, err = m.Run(ctx, "zfs", append(slices.Clone(snap), all...)...); err != nil && strings.Contains(err.Error(), "already exists") {
 		return fmt.Errorf("there is already a snapshot %s", name)
 	}
 	return err
@@ -615,9 +642,21 @@ func (m *Manager) Drop(ctx context.Context, names []string) error {
 		}
 		by[d] = append(by[d], n)
 	}
-	for d := range by { // all are known before the first one goes
-		if _, err := m.own(ctx, d); err != nil {
+	for d, ns := range by { // all are known before the first one goes
+		set, err := m.own(ctx, d)
+		if err != nil {
 			return err
+		}
+		if m.trying() {
+			all, err := m.snapshots(ctx, set)
+			if err != nil {
+				return err
+			}
+			for _, n := range ns {
+				if err := m.theirs(all, d+"@"+n); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	return m.drop(ctx, by)
@@ -670,6 +709,17 @@ func (m *Manager) Back(ctx context.Context, snapshot string, newer bool) error {
 	k, err := m.newer(ctx, d, n)
 	if err != nil {
 		return err
+	}
+	if m.trying() { // the newer ones go too
+		all, err := m.snapshots(ctx, d)
+		if err != nil {
+			return err
+		}
+		for _, s := range all[:k+1] {
+			if err := m.theirs(all, s.Name); err != nil {
+				return err
+			}
+		}
 	}
 	a := []string{"rollback"}
 	if k > 0 {

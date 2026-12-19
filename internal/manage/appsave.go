@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -103,9 +104,10 @@ func (s *Server) Saved(r appsave.Last) {
 	case r.Error != "":
 		f.Level, f.Title, f.Text, f.Do = notify.Warning, "The containers weren't backed up", capital(r.Error), "The backups from before are still there"
 	case len(r.Notes) > 0:
-		f.Level, f.Title, f.Text = notify.Note, "The containers were backed up, with notes", capital(strings.Join(r.Notes, ". "))
+		f.Level, f.Title, f.Text = notify.Warning, "The containers were backed up, with notes", capital(strings.Join(r.Notes, ". "))
 	default:
-		f.Level, f.Title = notify.Note, "The containers were backed up"
+		log.Print("the containers were backed up") // nothing is wrong
+		return
 	}
 	s.Notices.Once(f)
 }
@@ -115,7 +117,7 @@ func (s *Server) Renew(ctx context.Context, step task.Step) error {
 	done, bad, err := s.Docker.RenewAll(ctx, step)
 	at := time.Now().UTC().Format(time.RFC3339)
 	if len(done) > 0 {
-		s.Notices.Once(notify.Fact{Key: "docker renewed " + at, Level: notify.Note, Title: "Containers were updated", Text: strings.Join(done, ", "), Page: "/docker"})
+		log.Print("containers were updated: " + strings.Join(done, ", "))
 	}
 	if len(bad) > 0 {
 		s.Notices.Once(notify.Fact{Key: "docker not renewed " + at, Level: notify.Warning, Title: "Some containers weren't updated", Text: capital(strings.Join(bad, ". ")), Do: "They go on with their old version. After three tries, only you can update them to this version", Page: "/docker"})

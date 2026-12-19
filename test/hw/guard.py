@@ -7,7 +7,7 @@ It pauses the work while the processor or a drive is too hot, and stops when mem
 
   guard.py status            what it would watch, and the counters now
 """
-import json, os, signal, subprocess, sys, threading, time
+import json, os, re, signal, subprocess, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hwlib as L
 
@@ -84,7 +84,9 @@ class Guard:
         self.hot = {"cpu": Heat(CPU_HOT), "drives": Heat(DRIVE_HOT)}
         self.why, self.paused, self.groups, self.mu = None, False, set(), threading.Lock()
         self.temps, self.steps, self.stopped = {}, [], threading.Event()
-        self.least = LEAST_MEMORY  # the out-of-memory step sets 0 while it runs
+        # the out-of-memory step sets 0 while it runs. 6 GB, or a fifth of the memory (at least 2 GB) on a smaller PC
+        tot = re.search(r"^MemTotal:\s+(\d+) kB", host.read("/proc/meminfo") or "", re.M)
+        self.least = min(LEAST_MEMORY, max(2 * L.GB, int(tot[1]) * 1024 // 5)) if tot else LEAST_MEMORY
         self._load()
 
     # what is kept on tmpfs, so that a second run of a script goes on counting

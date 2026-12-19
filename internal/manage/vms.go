@@ -58,8 +58,8 @@ func vmRoutes() []Route {
 			if err := rest.Read(q, &x); err != nil {
 				return nil, err
 			}
-			if x.Enabled {
-				if err := s.trying("Using virtual machines"); err != nil {
+			if x.End == "save" && x.End != s.VMs.Settings().End {
+				if err := s.trying("Keeping the state of machines at shutdown"); err != nil {
 					return nil, err
 				}
 			}

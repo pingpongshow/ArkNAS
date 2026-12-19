@@ -90,7 +90,7 @@ func toolRoutes() []Route {
 				return nil, err
 			}
 			if x.Password != "" {
-				if err := s.trying("making an encrypted dataset"); err != nil {
+				if err := s.trying("Making an encrypted dataset"); err != nil {
 					return nil, err
 				}
 			}
@@ -103,6 +103,9 @@ func toolRoutes() []Route {
 				return nil, err
 			}
 			if x.Settings != nil {
+				if err := s.trying("Changing the settings of datasets"); err != nil {
+					return nil, err
+				}
 				err = s.ZFS.Change(q.Context(), x.Name, *x.Settings)
 			}
 			if x.Plan && err == nil {

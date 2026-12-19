@@ -201,6 +201,9 @@ func init() {
 		r("POST", "/system/restore", "Says what a backup of settings would change. With \"take\" it's used, and the server restarts.", Right{Group: "settings", Change: true, Person: true, Admin: true}, Restoring{}, Restored{}, (*Server).restore),
 		r("GET", "/openapi.json", "This description.", read("system"), nil, nil, (*Server).openapi),
 	}...)
+	for i := range Routes {
+		Routes[i].do = trialGuard(Routes[i].Method, Routes[i].Path, Routes[i].do)
+	}
 }
 
 func (s *Server) openapi(http.ResponseWriter, *http.Request, access.Who) (any, error) {

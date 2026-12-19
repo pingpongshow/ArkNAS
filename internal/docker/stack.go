@@ -36,6 +36,9 @@ type Stack struct {
 	Renew    string `toml:"updates,omitempty" json:"updates,omitempty"` // by itself: "yes", "no", or as the settings say
 	From     string `toml:"from,omitempty" json:"from,omitempty"`       // as for an App
 	Recipe   string `toml:"recipe,omitempty" json:"recipe,omitempty"`
+	// Home is the folder of a project that was taken over with its file where it was. Paths
+	// such as ./data lead there, and what was made from a Dockerfile is used as it is.
+	Home string `toml:"home,omitempty" json:"home,omitempty"`
 	// Risks is only filled for who asks.
 	Risks []string `toml:"-" json:"risks,omitempty"`
 	// Go says whether it's started after it was saved. If nothing is said, a new one is, and one
@@ -52,6 +55,8 @@ type used struct {
 	risks   []string
 	made    []string // services that are made on this server
 	builds  []string // and the folders from which
+	kept    []string // services that were made elsewhere, and are used as they are
+	images  []string // that are loaded, not made
 	counts  []string // services that say themselves how many processes they may have
 	outer   []string // networks that others have to make
 	// run is the file that is run instead of its own, without the empty values, for a group
@@ -183,7 +188,7 @@ func (m *Manager) compose(ctx context.Context, name, dir string, say func(string
 func (m *Manager) runFile(name string) string { return filepath.Join(m.Run, "groups", name+".json") }
 
 func (m *Manager) composeWith(ctx context.Context, name, dir string, say func(string), fs []string, args ...string) (string, error) {
-	a := append([]string{"--project-name", name, "--project-directory", dir}, fs...)
+	a := append([]string{"--project-name", name, "--project-directory", homeOf(dir)}, fs...)
 	if _, err := os.Stat(filepath.Join(dir, ".env")); err == nil {
 		a = append(a, "--env-file", filepath.Join(dir, ".env"))
 	}
@@ -274,6 +279,26 @@ func (m *Manager) understand(ctx context.Context, name, dir string) (x model, s 
 	return x, s, nil
 }
 
+// homeOf is the folder that a group's paths start from.
+func homeOf(dir string) string {
+	var x struct{ Home string }
+	if _, err := toml.DecodeFile(filepath.Join(dir, "stack.toml"), &x); err == nil && x.Home != "" {
+		return x.Home
+	}
+	return dir
+}
+
+// ownHome checks the folder of a project that was taken over.
+func ownHome(dir string) error {
+	if dir == "" {
+		return nil
+	}
+	if d := path.Clean(dir); d != dir || !within(d, "/mnt") || strings.Count(d, "/") < 3 {
+		return fmt.Errorf("the folder of the project has to be on a pool or in a share, not %s", dir)
+	}
+	return banned(dir)
+}
+
 // fromList says whether the group in a folder was installed from a list.
 func fromList(dir string) bool {
 	var x struct{ From string }
@@ -319,7 +344,7 @@ func (m *Manager) place(name, dir string, run []byte) error {
 
 func (m *Manager) judge(ctx context.Context, name, dir string) (out used, err error) {
 	h := sha256.New()
-	fmt.Fprintf(h, "%t:", fromList(dir))
+	fmt.Fprintf(h, "%t:%s:", fromList(dir), homeOf(dir))
 	for _, f := range []string{"compose.yaml", second, ".env"} {
 		b, _ := os.ReadFile(filepath.Join(dir, f))
 		fmt.Fprintf(h, "%d:", len(b))
@@ -365,6 +390,9 @@ func (m *Manager) judge(ctx context.Context, name, dir string) (out used, err er
 		}
 	}
 	for n, s := range x.Services {
+		if s.Build == nil && s.Image != "" && !slices.Contains(out.images, s.Image) {
+			out.images = append(out.images, s.Image)
+		}
 		if s.Runtime != "" && s.Runtime != "nvidia" {
 			return out, fmt.Errorf("%s: the runtime %s can't be used here", n, s.Runtime)
 		}
@@ -380,7 +408,10 @@ func (m *Manager) judge(ctx context.Context, name, dir string) (out used, err er
 				p.Mounts = append(p.Mounts, Mount{Type: "bind", Source: v.Source, ReadOnly: v.ReadOnly})
 			}
 		}
-		if b := s.Build; b != nil {
+		if b := s.Build; b != nil && !m.Settings().Build && homeOf(dir) != dir {
+			// It was made on Unraid. It runs as it is, and isn't made again here.
+			out.kept = append(out.kept, n)
+		} else if b != nil {
 			if err := m.makes(n, name, dir, b.Context, b.Dockerfile, b.Additional); err != nil {
 				return out, err
 			}
@@ -488,6 +519,9 @@ func (m *Manager) SetStack(ctx context.Context, x Stack, by string) (t task.Task
 	}
 	if len(x.Compose) > longest || len(x.Override) > longest || len(x.Env) > 1<<16 {
 		return t, errors.New("the file is too long")
+	}
+	if err := ownHome(x.Home); err != nil {
+		return t, err
 	}
 	// Docker checks it before anything is replaced.
 	tmp := filepath.Join(m.Run, "check", x.Name)
@@ -634,6 +668,11 @@ func (m *Manager) MakeStack(ctx context.Context, j StackJob, step task.Step) (ba
 		if err != nil {
 			return err
 		}
+		if j.What == "update" {
+			if err := m.homemade(ctx, u.images); err != nil {
+				return err
+			}
+		}
 		a := []string{"pull"}
 		if j.What == "build" {
 			if len(u.made) == 0 {
@@ -674,7 +713,11 @@ func (m *Manager) MakeStack(ctx context.Context, j StackJob, step task.Step) (ba
 	if why := m.places(u.folders); why != "" {
 		return errors.New(why)
 	}
-	if _, err := m.compose(ctx, j.Name, dir, say, "up", "--detach", "--remove-orphans"); err != nil {
+	up := []string{"up", "--detach", "--remove-orphans"}
+	if len(u.kept) > 0 {
+		up = append(up, "--no-build")
+	}
+	if _, err := m.compose(ctx, j.Name, dir, say, up...); err != nil {
 		return err
 	}
 	m.mu.Lock()
@@ -682,6 +725,16 @@ func (m *Manager) MakeStack(ctx context.Context, j StackJob, step task.Step) (ba
 	m.mu.Unlock()
 	if err := m.limits(ctx, j.Name); err != nil {
 		m.say(err.Error())
+	}
+	return nil
+}
+
+// homemade refuses to load images anew that were made on this server, as they're nowhere else.
+func (m *Manager) homemade(ctx context.Context, images []string) error {
+	for _, r := range images {
+		if i, err := m.Engine.Image(ctx, r); err == nil && len(i.RepoDigests) == 0 {
+			return fmt.Errorf("the image %s was made on this server, so it can't be downloaded. Make it anew where it came from", r)
+		}
 	}
 	return nil
 }
@@ -706,10 +759,11 @@ func (m *Manager) stackUp(ctx context.Context, name string, bs []Box) (bool, err
 		m.wants(group+name, false)
 		return false, nil
 	}
-	fs, err := m.folders(ctx, name, m.stackDir(name))
+	u, err := m.judge(ctx, name, m.stackDir(name))
 	if err != nil {
 		return false, err
 	}
+	fs := u.folders
 	if why := m.places(fs); why != "" {
 		m.mu.Lock()
 		defer m.mu.Unlock()
@@ -737,7 +791,11 @@ func (m *Manager) stackUp(ctx context.Context, name string, bs []Box) (bool, err
 	if closing {
 		return false, nil
 	}
-	_, err = m.compose(ctx, name, m.stackDir(name), nil, "up", "--detach", "--remove-orphans")
+	up := []string{"up", "--detach", "--remove-orphans"}
+	if len(u.kept) > 0 {
+		up = append(up, "--no-build")
+	}
+	_, err = m.compose(ctx, name, m.stackDir(name), nil, up...)
 	if err == nil {
 		if err := m.limits(ctx, name); err != nil {
 			m.say(err.Error())

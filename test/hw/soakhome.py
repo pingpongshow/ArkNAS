@@ -130,6 +130,7 @@ def issues(state, since=None):
 class Home:
     def __init__(s, soak):
         s.k, s.a, s.g, s.log = soak, soak.a, soak.g, soak.log
+        s.started = time.time()
         s.apps = parse_apps(s.a.apps)
         s.state = {"profile": "home", "apps": {n: {"up": None, "since": None, "restarts": {}, "pages": None} for n in s.apps},
                    "weekly": [], "copies": [], "gpu_vm": [], "restores": [], "guard": [], "issues": [], "last": {}}
@@ -154,9 +155,10 @@ class Home:
     def tick(s, now):
         """Starts what is due, one at a time."""
         last = s.state["last"]
-        for kind, hour, wd, days, f in (("copy", 3, None, 1, s.big_copy), ("weekly", 4, 6, 1, s.weekly), ("gpu", 14, None, 3, s.gpu_vm)):
+        for kind, hour, wd, days, f in (("parity", 2, None, 1, s.nightly), ("copy", 3, None, 1, s.big_copy), ("weekly", 4, 6, 1, s.weekly), ("gpu", 14, None, 3, s.gpu_vm)):
             if kind == "gpu" and not s.a.gpu_vm: continue
-            if not at(now, last.get(kind), hour, wd, days): continue
+            if kind == "parity" and not s.nightly_parity(): continue
+            if not s.due(kind, now, hour, wd, days): continue
             last[kind] = now; s.save()
             try: f()
             except Exception as e:
@@ -249,16 +251,36 @@ class Home:
         a = RS.arr()
         return bool(a.get("slots")) and all(L.OURS in (x.get("disk") or L.OURS) for x in a["slots"])
 
-    def weekly(s):
+    def due(s, kind, now, hour, wd, days):
+        """By the clock, or with --every H on a short timeline: the parity check and the large copy every
+        H hours (the copy half a period later), the weekly work every 3 H, and no machine with the card."""
+        h = getattr(s.a, "every", 0) or 0
+        if not h: return at(now, s.state["last"].get(kind), hour, wd, days)
+        if kind == "gpu": return False
+        period = h * 3600 * (3 if kind == "weekly" else 1)
+        first = s.started + {"parity": 600, "copy": 600 + h * 1800, "weekly": 600 + h * 3600}[kind]
+        last = s.state["last"].get(kind)
+        return now >= first and (last is None or last < s.started or now - last >= period)
+
+    def nightly_parity(s):
+        return getattr(s.a, "parity", "weekly") == "nightly" or bool(getattr(s.a, "every", 0))
+
+    def parity(s, when):
         if s.ours():
             st = s.k.store; t0 = time.time()
             st.cli("parity", "check"); time.sleep(5); a = st.idle(timeout=12 * 3600)
             lc = a.get("last_check") or {}
             r = {"what": "parity check", "seconds": int(time.time() - t0), "errors": lc.get("errors"), "outcome": lc.get("outcome"), "correct": lc.get("correct", False)}
-            s.log(f"weekly: parity check (no corrections) in {r['seconds']} s: {r['outcome']}, {r['errors']} errors")
+            s.log(f"{when}: parity check (no corrections) in {r['seconds']} s: {r['outcome']}, {r['errors']} errors")
             s.note("weekly", r)
-            if lc.get("errors", 1) != 0 or lc.get("correct") or (lc.get("outcome") or "").lower() in ("failed", "cancelled"): s.fail(f"weekly parity check: {r}")
-        else: s.log("weekly: no parity check, the array of RAM disks isn't there (or has other disks)"); s.note("weekly", {"what": "parity check", "skipped": "no RAM array"})
+            if lc.get("errors", 1) != 0 or lc.get("correct") or (lc.get("outcome") or "").lower() in ("failed", "cancelled"): s.fail(f"{when} parity check: {r}")
+        else: s.log(f"{when}: no parity check, the array of RAM disks isn't there (or has other disks)"); s.note("weekly", {"what": "parity check", "skipped": "no RAM array"})
+
+    def nightly(s):
+        s.parity("nightly")
+
+    def weekly(s):
+        if not s.nightly_parity(): s.parity("weekly")
         for p in s.pools(): s.scrub(p)
         s.restore_check()
         s.guard_check()

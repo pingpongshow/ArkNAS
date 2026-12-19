@@ -61,6 +61,7 @@ import (
 	"arrayinspect/internal/task"
 	"arrayinspect/internal/terminal"
 	"arrayinspect/internal/theme"
+	"arrayinspect/internal/trial"
 	"arrayinspect/internal/update"
 	"arrayinspect/internal/ups"
 	"arrayinspect/internal/users"
@@ -302,6 +303,7 @@ func run() error {
 		}
 		return out
 	}
+	boxes.NoCard = func() bool { return len((&extra.Linux{}).Cards()) == 0 }
 	boxes.Load()
 	tasks.Handle("docker app", func(ctx context.Context, t task.Task, step task.Step) error {
 		var j docker.Job
@@ -342,7 +344,7 @@ func run() error {
 	machines.Load()
 	nets := &network.Manager{File: filepath.Join(config, "network.toml"), Files: "/run/systemd/network", Air: "/run/arknas-wifi", Run: private, Persist: persist, Host: network.Linux{}, Time: 2 * time.Minute}
 	nets.Load()
-	notices := &notify.Manager{File: filepath.Join(config, "notify.toml"), Run: filepath.Join(private, "notices"), Stick: filepath.Join(config, "notices.json"), Persist: persistSoon, Server: host.Name, Log: func(s string) { log.Print(s) }}
+	notices := &notify.Manager{File: filepath.Join(config, "notify.toml"), Run: filepath.Join(private, "notices"), Stick: filepath.Join(config, "notices.json"), Persist: persistSoon, Server: host.Name, Log: func(s string) { log.Print(s) }, Retired: manage.Retired}
 	if err := notices.Load(); err != nil {
 		log.Print(err)
 	}
@@ -458,7 +460,8 @@ func run() error {
 	}
 	s.Journal = records
 	s.ZFS = &zfs.Manager{File: filepath.Join(config, "snapshots.toml"), Root: "/mnt", Persist: persist, Log: func(s string) { log.Print(s) }, Run: zfs.Tool, Now: time.Now,
-		Uses: s.FolderUses, Files: mnt.Open, Mounted: mnt.Where, Keyed: zfs.Keyed, Pools: zfs.Loaded, Temp: "/run/arknas/zfs"}
+		Uses: s.FolderUses, Files: mnt.Open, Mounted: mnt.Where, Keyed: zfs.Keyed, Pools: zfs.Loaded, Temp: "/run/arknas/zfs",
+		Trial: func() bool { return trial.Now(config) != nil }}
 	tasks.Handle(manage.FolderSet, s.FolderTask)
 	for _, k := range manage.VMKinds {
 		tasks.Handle(k, s.VMTask)
@@ -566,7 +569,11 @@ func run() error {
 		if cut {
 			lost = s.Lost()
 		}
-		notices.Once(manage.Started(booted, cut, lost))
+		if cut { // an ordinary start is only in the log
+			notices.Once(manage.Started(booted, cut, lost))
+		} else {
+			log.Print("the server has started")
+		}
 	}
 
 	os.Remove(manage.Socket)
@@ -647,7 +654,7 @@ func run() error {
 		for t := time.NewTicker(15 * time.Second); ctx.Err() == nil; {
 			// While everything is starting, much isn't there yet. That's no news.
 			if time.Since(booted) > 2*time.Minute {
-				notices.Look(s.Facts(ctx, booted))
+				notices.Look(manage.Noticed(s.Facts(ctx, booted)))
 				notices.Plan(func() notify.Fact { return s.ReportNow(ctx, booted) })
 			}
 			notices.Send(ctx)
@@ -710,11 +717,9 @@ func run() error {
 		last = now
 		if undone, err := nets.Tick(); undone {
 			log.Printf("nobody confirmed the change of the network, so the old one is used again (%v)", err)
-			notices.Once(notify.Fact{Key: "network " + time.Now().Format(time.RFC3339), Level: notify.Note, Title: "The change of the network was undone", Text: "Nobody confirmed it in time, so the old network is used again.", Page: "/settings/net"})
 		}
 		if undone, err := s.TickPorts(time.Now()); undone || err != nil {
 			log.Printf("nobody confirmed the new port of the pages, so the old one is used again (%v)", err)
-			notices.Once(notify.Fact{Key: "port " + time.Now().Format(time.RFC3339), Level: notify.Note, Title: "The change of the pages' port was undone", Text: "Nobody confirmed it in time, so the old port is used again.", Page: "/settings/access"})
 		}
 		s.WayTick(time.Now())
 		zone.Follow()

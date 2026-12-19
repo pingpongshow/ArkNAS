@@ -1,0 +1,7 @@
+#!/bin/sh
+# Says whether a serial port, such as ttyS0, has a chip behind it. The boot menu names ttyS0 as a
+# console on every computer, so systemd starts a login prompt there; on a computer without the
+# port, it would end at once and be started again and again. The kernel gives such a port the
+# type 0 (uart:unknown). Ports without a type, such as USB adapters, are real.
+t=$(cat "${ARKNAS_SYS:-/sys}/class/tty/$1/type" 2>/dev/null) || exit 0
+[ "$t" != 0 ]

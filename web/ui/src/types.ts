@@ -1600,6 +1600,7 @@ export interface DockerLooking {
   env?: string;
   from?: string;
   go?: boolean;
+  home?: string;
   name: string;
   order?: number;
   override?: string;
@@ -1739,6 +1740,7 @@ export interface DockerStack {
   env?: string;
   from?: string;
   go?: boolean;
+  home?: string;
   name: string;
   order?: number;
   override?: string;
@@ -5263,5 +5265,6 @@ export interface ZfsSnapshot {
   held?: boolean;
   made: string;
   name: string;
+  ours?: boolean;
   where?: string;
 }

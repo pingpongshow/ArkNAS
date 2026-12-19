@@ -22,21 +22,22 @@ import (
 
 // toy is Docker and the server as a simulation.
 type toy struct {
-	run    int
-	mu     sync.Mutex
-	t      *testing.T
-	boxes  map[string]*toyBox // by ID
-	images map[string]string  // what is here, by name
-	there  map[string]string  // what is where images come from
-	ids    int
-	on     bool
-	away   map[string]bool // folders that can't be used
-	made   []string
-	fails  string // containers with this image don't start
-	calls  int
-	cut    int // after so many calls that change something, everything fails: a power cut
-	starts []string
-	saves  int
+	run      int
+	mu       sync.Mutex
+	t        *testing.T
+	boxes    map[string]*toyBox // by ID
+	images   map[string]string  // what is here, by name
+	homemade map[string]bool    // images that were made here, so they come from nowhere
+	there    map[string]string  // what is where images come from
+	ids      int
+	on       bool
+	away     map[string]bool // folders that can't be used
+	made     []string
+	fails    string // containers with this image don't start
+	calls    int
+	cut      int // after so many calls that change something, everything fails: a power cut
+	starts   []string
+	saves    int
 
 	lans    []Lan
 	ways    []Way
@@ -53,6 +54,7 @@ type toyBox struct {
 	Code                        int
 	Pids                        *int64
 	Nets                        map[string]string
+	Spec                        Spec // as it was made
 }
 
 func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
@@ -128,7 +130,7 @@ func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 			}
 		}
 		d.ids++
-		b := &toyBox{ID: fmt.Sprint("id", d.ids), Name: n, Image: d.images[s.Image], Ref: s.Image, State: "created", Labels: s.Labels, Mounts: s.HostConfig.Mounts, Pids: s.HostConfig.PidsLimit}
+		b := &toyBox{ID: fmt.Sprint("id", d.ids), Name: n, Image: d.images[s.Image], Ref: s.Image, State: "created", Labels: s.Labels, Mounts: s.HostConfig.Mounts, Pids: s.HostConfig.PidsLimit, Spec: s}
 		d.boxes[b.ID] = b
 		send(map[string]string{"Id": b.ID})
 	case parts[0] == "images" && parts[1] == "create":
@@ -145,7 +147,11 @@ func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 			no(404, "no such image")
 			return
 		}
-		send(map[string]any{"Id": d.images[n], "RepoTags": []string{n}})
+		x := map[string]any{"Id": d.images[n], "RepoTags": []string{n}, "RepoDigests": []string{"x@" + d.images[n]}}
+		if d.homemade[n] {
+			delete(x, "RepoDigests")
+		}
+		send(x)
 	case parts[0] == "containers":
 		b := box(parts[1])
 		if b == nil {
@@ -158,7 +164,7 @@ func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 		}
 		switch what {
 		case "json":
-			send(map[string]any{"Id": b.ID, "Name": "/" + b.Name, "Image": b.Image, "State": map[string]any{"Status": b.State, "Running": b.State == "running", "ExitCode": b.Code}, "Config": map[string]any{"Labels": b.Labels, "Image": b.Ref}, "HostConfig": map[string]any{"PidsLimit": b.Pids}})
+			send(map[string]any{"Id": b.ID, "Name": "/" + b.Name, "Image": b.Image, "State": map[string]any{"Status": b.State, "Running": b.State == "running", "ExitCode": b.Code}, "Config": map[string]any{"Labels": b.Labels, "Image": b.Ref, "Env": b.Spec.Env}, "HostConfig": map[string]any{"PidsLimit": b.Pids, "PortBindings": b.Spec.HostConfig.PortBindings, "Runtime": b.Spec.HostConfig.Runtime, "DeviceRequests": b.Spec.HostConfig.DeviceRequests, "Devices": b.Spec.HostConfig.Devices}})
 		case "update":
 			var x struct{ PidsLimit int64 }
 			json.NewDecoder(q.Body).Decode(&x)

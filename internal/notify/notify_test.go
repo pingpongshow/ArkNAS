@@ -592,10 +592,50 @@ func TestReport(t *testing.T) {
 	}
 	m.Plan(say)
 	m.Plan(say)
-	if v := m.View(); n != 1 || v.Notices[0].Sort != "report" {
+	// All in order: it isn't a notice. One with something to look at is.
+	if v := m.View(); n != 1 || len(v.Notices) != 0 {
+		t.Error(n, v)
+	}
+	*now = at("2026-05-06 08:01")
+	m.Plan(func() Fact { n++; return Fact{Level: Warning, Title: "Report: 1 thing needs attention"} })
+	if v := m.View(); n != 2 || len(v.Notices) != 1 || v.Notices[0].Sort != "report" {
 		t.Error(n, v)
 	}
 	if m.Every("system") != 24*time.Hour {
 		t.Error(m.Every("system"))
+	}
+}
+
+func TestRetired(t *testing.T) {
+	m, s, now := make1(t)
+	m.Once(Fact{Key: "old note", Level: Note, Title: "Routine"})
+	m.Once(Fact{Key: "old warning", Level: Warning, Title: "Trouble"})
+	m.Look([]Fact{{Key: "old state", Level: Warning, Title: "Updates"}}, nil)
+	*now = now.Add(2 * calm)
+	m.Look([]Fact{{Key: "old state", Level: Warning, Title: "Updates"}}, nil)
+	if !m.Known("new") || m.Known("new") {
+		t.Error("known")
+	}
+	if err := m.Save(true); err != nil {
+		t.Fatal(err)
+	}
+	n := &Manager{File: m.File, Run: m.Run, Persist: m.Persist, Server: m.Server, Now: m.Now, Post: m.Post,
+		Retired: func(key string, l Level) bool {
+			return key == "old state" || strings.HasPrefix(key, "old ") && l == Note
+		}}
+	if err := n.Load(); err != nil {
+		t.Fatal(err)
+	}
+	if v := n.View(); len(v.Notices) != 1 || v.Notices[0].Title != "Trouble" {
+		t.Error(v.Notices)
+	}
+	s.list()
+	*now = now.Add(time.Hour)
+	n.Look(nil, nil) // the retired one isn't "in order again"
+	*now = now.Add(time.Hour)
+	n.Look(nil, nil)
+	n.Send(t.Context())
+	if n.Wait(); strings.Contains(s.list(), "Updates") {
+		t.Error("told it's over")
 	}
 }

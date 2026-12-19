@@ -43,7 +43,7 @@ func trialRoutes() []Route {
 	return []Route{
 		r("GET", "/trial", "Whether the server is in trial mode. Everything works and writes as usual in it, but changes of the array, the pools, the drives' formats and encryption are refused, so that the server can be started with Unraid again at any time.", Right{Group: "system"}, TrialView{}, (*Server).trialNow),
 		r("POST", "/trial", "Begins the trial mode. The settings of Unraid's stick have to be read before.", boss, TrialView{}, (*Server).trialBegin),
-		r("POST", "/trial/end", "Cleans up what the trial has made beside the files of shares, so that the server can be started with Unraid again. Docker is switched off, and what containers kept in Docker's own volumes since the beginning is lost.", boss, Accepted{}, trialOver(trialEnd)),
+		r("POST", "/trial/end", "Cleans up what the trial has made beside the files of shares, so that the server can be started with Unraid again. Virtual machines are shut down, Docker is switched off, and what containers kept in Docker's own volumes since the beginning is lost.", boss, Accepted{}, trialOver(trialEnd)),
 		r("POST", "/trial/keep", "Ends the trial mode, and everything stays in use. Containers move from Unraid's images to own ones.", boss, Accepted{}, trialOver(trialKeep)),
 	}
 }
@@ -135,6 +135,13 @@ func (s *Server) Trial(_ context.Context, kind string, step task.Step) error {
 	if kind == trialKeep {
 		return s.trialStay(t, step)
 	}
+	if v := s.VMs.Settings(); v.Enabled {
+		step("Virtual machines are being shut down", 0, 0)
+		v.Enabled, v.End = false, "stop" // libvirt shuts them down before it ends
+		if err := s.VMs.SetSettings(v); err != nil {
+			return err
+		}
+	}
 	step("Containers are being ended", 0, 0)
 	d := s.Docker.Settings()
 	if err := s.trialPool(d); err != nil {
@@ -222,3 +229,52 @@ func (s *Server) TrialTask(kind string) func(context.Context, task.Task, task.St
 
 // TrialTasks are the kinds that it can do.
 var TrialTasks = []string{trialEnd, trialKeep}
+
+// trialRefuses says what a trial refuses of virtual machines and ZFS: what would change the
+// machines' settings, their disks or their snapshots, and the datasets of pools. Starting,
+// stopping and using machines is fine, as on Unraid, and so are snapshots that ArkNAS makes
+// and new datasets without encryption: Unraid makes one for each share on a ZFS pool itself.
+func trialRefuses(method, path, do string) string {
+	switch {
+	case method == "GET" || !strings.HasPrefix(path, "/vms/") && !strings.HasPrefix(path, "/zfs/"):
+		return ""
+	case path == "/zfs/datasets/remove":
+		return "Removing datasets"
+	case path == "/zfs/datasets/rename":
+		return "Renaming datasets"
+	case path == "/zfs/datasets/promote":
+		return "Making a dataset independent"
+	case path == "/zfs/snapshots/clone":
+		return "Making a dataset from a snapshot"
+	case method == "POST" && path == "/zfs/folders":
+		return "Turning a folder into a dataset"
+	case path == "/vms/machines" || path == "/vms/text" || path == "/vms/new":
+		return "Making or changing a virtual machine"
+	case method == "DELETE" && path == "/vms/machines/{id}":
+		return "Removing a virtual machine"
+	case path == "/vms/machines/{id}/grow":
+		return "Making a virtual disk larger"
+	case path == "/vms/machines/{id}/copy":
+		return "Copying a virtual machine"
+	case strings.HasPrefix(path, "/vms/machines/{id}/snapshots"):
+		return "Snapshots of virtual machines"
+	case path == "/vms/machines/{id}/{do}" && do == "save":
+		return "Keeping the state of a machine"
+	}
+	return ""
+}
+
+// trialGuard puts trialRefuses before a route.
+func trialGuard(method, path string, do func(*Server, http.ResponseWriter, *http.Request, access.Who) (any, error)) func(*Server, http.ResponseWriter, *http.Request, access.Who) (any, error) {
+	if trialRefuses(method, path, "save") == "" && trialRefuses(method, path, "") == "" {
+		return do
+	}
+	return func(s *Server, w http.ResponseWriter, q *http.Request, who access.Who) (any, error) {
+		if what := trialRefuses(method, path, q.PathValue("do")); what != "" {
+			if err := s.trying(what); err != nil {
+				return nil, err
+			}
+		}
+		return do(s, w, q, who)
+	}
+}

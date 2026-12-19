@@ -4,6 +4,7 @@ import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { ago, bytes, call, number, Refused, sentence, useGet, when } from "./api";
 import { Space } from "./drives";
+import { useTrial } from "./trial";
 import { Icon } from "./icons";
 import type * as T from "./types";
 import { Card, Check, type Choosable, Dialog, Field, Link, Menu, Meter, Note, SaveBar, Select, Sure, Tag, Text, useDo, Wrong } from "./ui";
@@ -71,8 +72,9 @@ export function ZFSPart({ me, pools }: { me: T.Me; pools?: T.Pool[] }) {
 }
 
 export function ZFS({ me }: Page) {
-  const p = useGet<T.Pool[]>("/pools", 20);
+  const p = useGet<T.Pool[]>("/pools", 20), trying = useTrial()?.on;
   return <><p>Datasets and snapshots. Each share on a ZFS pool is a dataset.</p>
+    {trying && <Note>Trial mode: snapshots can be made, but only ArkNAS's own can be removed or gone back to. Datasets can be made, but not encrypted, changed, renamed or removed.</Note>}
     <Card title="Datasets" flat><Sets me={me} pools={p.data} all /></Card><General change={me.role === "admin" && me.can.includes("storage:change")} /></>;
 }
 

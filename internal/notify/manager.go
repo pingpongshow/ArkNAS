@@ -257,6 +257,9 @@ type Manager struct {
 	Now      func() time.Time
 	// Post sends. Tests use their own.
 	Post func(context.Context, Way, Message) error
+	// Retired says which notices of earlier versions are of a kind that isn't made any more.
+	// They're dropped when the notices are read.
+	Retired func(key string, l Level) bool
 
 	mu  sync.Mutex
 	set Settings
@@ -303,6 +306,14 @@ func (m *Manager) Load() error {
 		m.news = true // whoever wrote it may not have come to saving it
 	} else if b, err := os.ReadFile(m.Stick); err == nil && m.Stick != "" {
 		m.wake(b)
+	}
+	if m.Retired != nil {
+		m.st.Notices = slices.DeleteFunc(m.st.Notices, func(n *kept) bool { return n != nil && m.Retired(n.Key, n.Level) })
+		for k, w := range m.st.Watch {
+			if w != nil && m.Retired(k, w.Told) {
+				delete(m.st.Watch, k)
+			}
+		}
 	}
 	if m.st.Watch == nil {
 		m.st.Watch = map[string]*watch{}
@@ -600,7 +611,12 @@ func (m *Manager) Plan(say func() Fact) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.st.Reported = now
-	m.tell(f, false, now)
+	if f.Level == Note { // all is in order: only the ways that take reports get it
+		m.send(Message{Level: f.Level, Title: f.Title, Text: f.Text, Do: f.Do, Time: now, Sort: f.sort()})
+		m.news = true
+	} else {
+		m.tell(f, false, now)
+	}
 	m.keep()
 }
 
@@ -653,13 +669,16 @@ func (m *Manager) Once(f Fact) {
 }
 
 // Known notes that something happened before we looked, so that nobody is told.
-func (m *Manager) Known(key string) {
+// It says whether that is new.
+func (m *Manager) Known(key string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.st.Once[key] {
-		m.st.Once[key] = true
-		m.keep()
+	if m.st.Once[key] {
+		return false
 	}
+	m.st.Once[key] = true
+	m.keep()
+	return true
 }
 
 // Look compares what isn't in order now with what was. If some part couldn't be asked, its

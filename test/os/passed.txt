@@ -1,7 +1,6 @@
 power-replay 750f9e3cbc7c 2026-12-12
 controls 6da4e0bdc7fc 2026-12-12
 identity 691536bfc760 2026-12-12
-drives 5e8e25d497bd 2026-12-12
 arrays 12e5dfda8298 2026-12-12
 simulated 22f085e0d283 2026-12-12
 daemon 1b79e3eb9d3d 2026-12-12
@@ -72,7 +71,6 @@ health 05ce862bf3af 2026-12-15
 storage-spin c8e6e69b33d5 2026-12-15
 storage-warm de4618622537 2026-12-15
 storage-leave 5fdb6bd2ddd9 2026-12-15
-power-plug eac86454ab49 2026-12-15
 storage-endure 1ce94d0a4b88 2026-12-15
 storage-boot 8a093be8a840 2026-12-15
 storage-config 7c3de04a7ae9 2026-12-15
@@ -98,3 +96,5 @@ storage-takeover ea145eb47366 2026-12-15
 storage-pages bf1f9740c7cb 2026-12-15
 storage-dockerparts c9e91fff4047 2026-12-16
 storage-appformat ef9122652ab9 2026-12-17
+drives e182bcc72e15 2026-12-18
+power-plug e25a0bbe8588 2026-12-18

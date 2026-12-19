@@ -183,6 +183,8 @@ type Manager struct {
 	Home    func() []string // the server's addresses at home, for name servers
 	// Driver says whether the driver for Nvidia cards is installed but not loaded yet.
 	Driver func() bool
+	// NoCard says that the computer has no Nvidia card. Containers that need one aren't started.
+	NoCard func() bool
 	// Every is how long to wait before asking for updates again. 0 is never.
 	Every func() time.Duration
 	// Probe asks in the network of a connection whether a device answers to an address.
@@ -213,6 +215,7 @@ type Manager struct {
 	fresh    map[string]bool      // groups that weren't started since Docker began
 	act      sync.Mutex           // starting and stopping
 	pause    time.Time            // nothing else is started before this
+	homeAt   string               // the server's addresses at home that the name servers have
 	after    string               // because this container was started, and the next ones need it
 	abort    context.CancelFunc   // ends what a regular look at everything does just now
 	wake     chan bool
@@ -712,6 +715,7 @@ func (m *Manager) follow(ctx context.Context) error {
 		return err
 	}
 	m.leftOnce(ctx, bs)
+	m.rebind(ctx, bs)
 	if err := m.reach(bs); err != nil {
 		m.say(err.Error())
 	}
@@ -1039,6 +1043,9 @@ func (m *Manager) appUp(ctx context.Context, name string, b Box) (bool, error) {
 		m.waits[name] = why
 		return false, nil
 	}
+	if m.cardless(ctx, name, b.ID, t) {
+		return false, nil
+	}
 	if m.Driver != nil && m.Driver() { // the server has just started
 		if i, err := m.Engine.Inspect(ctx, b.ID); err == nil && len(wants(i.Config.Env, i.HostConfig.Runtime, i.HostConfig.DeviceRequests)) > 0 {
 			m.mu.Lock()
@@ -1114,6 +1121,11 @@ func (m *Manager) Make(ctx context.Context, j Job, step task.Step) error {
 		spec.Env = append(spec.Env, "TZ="+m.Host.Zone())
 	}
 	img, err := m.Engine.Image(ctx, a.Image)
+	if err == nil && j.Update {
+		if err := m.homemade(ctx, []string{a.Image}); err != nil {
+			return err
+		}
+	}
 	if Missing(err) || err == nil && j.Update {
 		step("Loading "+a.Image, 0, 0)
 		if err := m.Engine.Pull(ctx, a.Image, step); err != nil {
@@ -1199,6 +1211,9 @@ func (m *Manager) Make(ctx context.Context, j Job, step task.Step) error {
 	}
 	if why := m.places(a.Uses()); why != "" { // it may have changed since then
 		return undo(errors.New(why))
+	}
+	if m.NoCard != nil && m.NoCard() && needsCard(spec.Env, spec.HostConfig.Runtime, spec.HostConfig.DeviceRequests, spec.HostConfig.Devices) {
+		return undo(errors.New(noCard))
 	}
 	// From here on it's done quickly, and nobody can interrupt it but a power cut.
 	c, end := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Minute)

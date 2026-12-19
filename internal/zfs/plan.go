@@ -181,7 +181,7 @@ func (m *Manager) due(ctx context.Context, r Rule, sets []Dataset, now time.Time
 	}
 	var bad error
 	if len(names) > 0 {
-		if _, err := m.Run(ctx, "zfs", append([]string{"snapshot"}, names...)...); err != nil {
+		if _, err := m.Run(ctx, "zfs", append(slices.Clone(snap), names...)...); err != nil {
 			return err // then nothing old is removed either
 		}
 	}
@@ -196,6 +196,9 @@ func (m *Manager) due(ctx context.Context, r Rule, sets []Dataset, now time.Time
 		}
 		var old []string
 		for _, s := range r.spare(ss) {
+			if m.trying() && !s.Ours { // Unraid's own schedule may have made it
+				continue
+			}
 			_, n, _ := strings.Cut(s.Name, "@")
 			old = append(old, n)
 		}

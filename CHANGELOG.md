@@ -2,11 +2,18 @@
 
 ## 0.3.5
 
-Not released yet.
+Not for daily use yet. Tested in emulated PCs and on two real computers.
 
 - Reading a large list of apps no longer leaves the manager about 100 MB larger: the file is read as it comes instead of whole, and the memory is given back afterwards.
 - Apps from a list no longer get their empty optional values as `NAME=`: such a value isn't passed at all, as some programs, such as Vaultwarden with an empty DOMAIN, refuse to start with it. The same goes for groups from a list: their containers don't get values that are empty because the group's env leaves them empty. A list marks the few where empty means something, such as no password, with `empty = true`, or `NAME="" # empty` in a group's env. Containers and groups made by hand pass everything as before.
 - While Nvidia's driver is installed, the free driver nouveau is no longer loaded at the start, where it took the card before Nvidia's driver could. Removing the driver lets nouveau load again after a restart. The driver's page says if nouveau still has a card.
+- A container whose port 53 ArkNAS tied to the server's address, such as Pi-hole, is made again with the new address when the server's address changes: after a move to another computer, a new address from the router, or another network card. Before, it couldn't start. An address set in the container's own options stays as it is.
+- A container that needs an Nvidia card no longer starts again and again on a server without one. Its page says so, one warning lists all such containers, and it starts as soon as there is a card again or the card is removed from its settings.
+- On a computer without a serial port, the login prompt for the serial console no longer fails and starts again every 10 seconds. It's only started where the port has a chip behind it; kernel messages still go to the serial console.
+- Fewer notices: only trouble with the server or its drives, storage that is nearly full, and a new ArkNAS. An ordinary start, a parity check without errors, finished container updates and backups, an undone network or port change, and port 53 moving are only in the log. Updates for containers and plugins and unconfirmed terms are only on the page Problems. A report with nothing to see goes only to the ways that take reports. Such notices from before are dropped after the update.
+- Compose projects that ran with Docker Compose itself on Unraid, not with Compose Manager, are taken over as groups with the same name, from the file that Docker names. A file on a pool stays where it is and ArkNAS keeps a copy, so paths such as ./data, networks and named volumes stay the same. Images that were made there are used as they are, without loading or making them anew, and groups and containers whose image exists only on the server don't update by themselves; updating one by hand says that its image can't be downloaded. A container of such a project whose file isn't known is made from its Unraid template, if it has one.
+- Trial mode: virtual machines can be taken over, started, stopped, paused and used, also with devices passed through. Changing, copying or removing them, their disks and their snapshots stays blocked, and "Back to Unraid" shuts them down first. Their firmware settings are ArkNAS's own copy.
+- Trial mode: ZFS snapshots can be made by hand and by plans. ArkNAS marks its own with the property arknas:made; only those can be removed, held or gone back to, so snapshots of Unraid's own schedule stay. New datasets can be made, as for shares, but encrypting, changing, renaming or removing datasets is blocked in trial mode.
 
 ## 0.3.4
 

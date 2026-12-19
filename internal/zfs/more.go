@@ -164,6 +164,9 @@ func (m *Manager) Hold(ctx context.Context, names []string, hold bool) error {
 		if i < 0 {
 			return fmt.Errorf("there is no snapshot %s", n)
 		}
+		if err := m.theirs(all, s); err != nil {
+			return err
+		}
 		if all[i].Held == hold {
 			continue
 		}

@@ -125,7 +125,7 @@ export function Takeover(p: Page) {
       {set.includes("name") && <p class="small soft">A new name gets a new certificate. Don't run two servers with the same name.</p>}
       <div><button class="main" disabled={d.busy || !set.length} onClick={() => take({ settings: set })}>Take over {set.length}</button></div></div></Card>}
     <Boxes c={x} pools={pools} take={take} again={c.again} trial={trying} />
-    {trying ? (x.vms.on || x.vms.machines.length > 0) && <Card title="Virtual machines"><p class="soft">They aren't part of the trial. You can take them over once you keep using ArkNAS.</p></Card> : <Machines c={x} pools={pools} take={take} />}
+    <Machines c={x} pools={pools} take={take} />
     <Copies c={x} busy={d.busy} take={take} />
     {x.network && <Card title="Network"><div class="stack"><p>On Unraid, the server had {listed(x.network.config.links.map(l => address(l.address)))}{x.network.config.links.some(l => l.vlans.length) && ", and VLANs"}.</p><Says all={x.network.notes} />
       {!x.network.sure && <p class="small soft">It isn't certain which network card was which. Check that on the next page.</p>}

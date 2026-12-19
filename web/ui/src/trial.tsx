@@ -27,7 +27,7 @@ export function TrialBar({ me }: { me: T.Me }) {
     {x.error && <Note kind="bad">{sentence(x.error)}</Note>}
   </div>
     {ask === "end" && <Sure title="End the trial and go back to Unraid?" yes="End the trial" close={() => set("")} go={() => begin("end")}>
-      <p>Containers are stopped and Docker is switched off here. Then you can switch the server off and start it with Unraid's stick again.</p>
+      <p>Virtual machines are shut down, containers are stopped and Docker is switched off here. Then you can switch the server off and start it with Unraid's stick again.</p>
       <ul><li>Files in shares stay as they are now, with everything that you changed.</li><li>Folders of containers, such as appdata, stay as they are now too. If you updated a container here, update it in Unraid as well.</li>
         {x.images && <li>What containers kept in Docker's own volumes goes back to how it was before the trial, because that is in Unraid's image file, which wasn't changed.</li>}</ul>
     </Sure>}

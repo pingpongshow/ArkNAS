@@ -28,6 +28,7 @@ type fake struct {
 	made  time.Time
 	props map[string]string
 	own   int
+	ours  map[string]bool // made with the mark
 }
 
 func (f *fake) id(n string) string {
@@ -82,7 +83,7 @@ func (f *fake) run(_ context.Context, p string, a ...string) (string, error) {
 		for _, x := range all {
 			l := fmt.Sprintf("%s\t%d", x.n, x.t.Unix())
 			if slices.Contains(a, "1") {
-				l += "\t10\t500\t" + map[bool]string{false: "0", true: "2"}[f.held[x.n]]
+				l += "\t10\t500\t" + map[bool]string{false: "0", true: "2"}[f.held[x.n]] + "\t" + map[bool]string{false: "-", true: "yes"}[f.ours[x.n]]
 			}
 			out = append(out, l)
 		}
@@ -90,8 +91,16 @@ func (f *fake) run(_ context.Context, p string, a ...string) (string, error) {
 		if f.bad != nil {
 			return "", f.bad
 		}
-		for _, n := range a[1:] {
+		names := a[1:]
+		if a[1] == "-o" {
+			names = a[3:]
+		}
+		for _, n := range names {
 			f.snaps[n] = f.now
+			if f.ours == nil {
+				f.ours = map[string]bool{}
+			}
+			f.ours[n] = a[1] == "-o" && a[2] == Mark+"=yes"
 		}
 	case a[0] == "destroy" && strings.Contains(last, "@"):
 		d, ns, _ := strings.Cut(last, "@")
@@ -289,5 +298,61 @@ func TestByHand(t *testing.T) {
 		if m.Change(ctx, "fast/Films", x) == nil {
 			t.Errorf("%+v is allowed", x)
 		}
+	}
+}
+
+// In a trial, ArkNAS makes snapshots, but only removes its own: Unraid's schedule keeps its.
+func TestTrialSnapshots(t *testing.T) {
+	m, f := start(t)
+	ctx := context.Background()
+	m.Trial = func() bool { return true }
+	f.snaps["fast/Films@autosnap_unraid"] = f.now.Add(-2 * time.Hour)
+	f.snaps["fast/Films@auto-2026-01-01-0000"] = f.now.Add(-90 * 24 * time.Hour) // not ours, though it looks so
+	if err := m.Take(ctx, "fast/Films", "mine", false); err != nil || !f.ours["fast/Films@mine"] {
+		t.Fatal(err, f.said[len(f.said)-1])
+	}
+	if !slices.Contains(f.said, "zfs snapshot -o "+Mark+"=yes fast/Films@mine") {
+		t.Error(f.said)
+	}
+	for _, n := range []string{"fast/Films@autosnap_unraid", "fast/Films@auto-2026-01-01-0000"} {
+		if err := m.Drop(ctx, []string{n}); err == nil || !strings.Contains(err.Error(), "wasn't made by ArkNAS") {
+			t.Error(n, err)
+		}
+		if err := m.Hold(ctx, []string{n}, true); err == nil {
+			t.Error("held", n)
+		}
+	}
+	if err := m.Back(ctx, "fast/Films@autosnap_unraid", true); err == nil {
+		t.Error("back to one of Unraid")
+	}
+	f.now = f.now.Add(time.Hour)
+	if err := m.Back(ctx, "fast/Films@mine", true); err != nil {
+		t.Error(err)
+	}
+	f.snaps["fast/Films@later"] = f.now
+	if err := m.Back(ctx, "fast/Films@mine", true); err == nil {
+		t.Error("a newer one of Unraid would go")
+	}
+	delete(f.snaps, "fast/Films@later")
+	// The schedule doesn't remove what it didn't make.
+	if err := m.Plan(ctx, "fast/Films", &Rule{Hours: 1}); err != nil {
+		t.Fatal(err)
+	}
+	for range 5 {
+		f.now = f.now.Add(time.Hour)
+		m.Tick(ctx)
+	}
+	if _, ok := f.snaps["fast/Films@auto-2026-01-01-0000"]; !ok {
+		t.Error("the schedule removed one that it didn't make")
+	}
+	if err := m.Drop(ctx, []string{"fast/Films@mine"}); err != nil {
+		t.Error(err)
+	}
+	if _, ok := f.snaps["fast/Films@autosnap_unraid"]; !ok {
+		t.Error("gone")
+	}
+	m.Trial = nil
+	if err := m.Drop(ctx, []string{"fast/Films@autosnap_unraid"}); err != nil {
+		t.Error("after the trial", err)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -394,13 +395,13 @@ func backupRoutes() []Route {
 	return out
 }
 
-// BackedUp tells the owner about a backup.
+// BackedUp tells the owner about a backup that went wrong or needs an answer.
 func (s *Server) BackedUp(e backup.Event) {
-	f := notify.Fact{Key: e.Key, Level: notify.Note, Title: e.Title, Text: capital(e.Text), Do: e.Do, Page: "/backup"}
-	if e.Bad {
-		f.Level = notify.Warning
+	if !e.Bad { // nothing is wrong: only the log has it
+		log.Print(e.Title)
+		return
 	}
-	s.Notices.Once(f)
+	s.Notices.Once(notify.Fact{Key: e.Key, Level: notify.Warning, Title: e.Title, Text: capital(e.Text), Do: e.Do, Page: "/backup"})
 }
 
 // BackupHost is what the backup needs of the rest of the server.

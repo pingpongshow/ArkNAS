@@ -31,8 +31,8 @@ function List(p: Page) {
   return <div class="vmlist">
     <div class="head"><h1>Virtual machines</h1><div class="right"><Menu label="For all machines" dots quiet items={more} />{add}</div></div>
     <Wrong error={v.error ?? a.error ?? d.error} />{a.also}
-    {trying && <Note>Virtual machines aren't part of the trial. You can use them once you keep using ArkNAS.</Note>}
-    {x.state === "off" && !trying && <Note>Virtual machines are switched off. <Link to="/settings/vms">Choose a pool and switch them on</Link></Note>}
+    {trying && <Note>Trial mode: machines can run, but can't be changed, copied, removed or snapshotted.</Note>}
+    {x.state === "off" && <Note>Virtual machines are switched off. <Link to="/settings/vms">Choose a pool and switch them on</Link></Note>}
     {x.state === "waiting" && <Note kind="warn">They can't run yet. {x.why && sentence(x.why)}</Note>}{x.state === "starting" && <Note>The service for virtual machines is starting …</Note>}
     {x.state === "failed" && <Note kind="bad">Virtual machines can't run. {x.why && sentence(x.why)}</Note>}
     {x.hold && <Note kind="warn">No machine starts by itself for now. <Link to="/settings/vms">Change that in the settings</Link></Note>}

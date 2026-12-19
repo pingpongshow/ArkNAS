@@ -172,6 +172,8 @@ type Inner struct {
 		PidsLimit      *int64
 		Runtime        string
 		DeviceRequests []DeviceRequest
+		Devices        []HostDevice
+		PortBindings   map[string][]Binding
 	}
 }
 

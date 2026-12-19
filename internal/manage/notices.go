@@ -3,13 +3,16 @@ package manage
 import (
 	"context"
 	"fmt"
+	"log"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"arrayinspect/internal/access"
 	"arrayinspect/internal/api"
+	"arrayinspect/internal/docker"
 	"arrayinspect/internal/guest"
 	"arrayinspect/internal/notify"
 	"arrayinspect/internal/rest"
@@ -91,6 +94,32 @@ func sortOf(key string) string {
 	return ""
 }
 
+// Notices are only for what matters: trouble with the server or its drives, storage that is
+// nearly full, and a new ArkNAS. pageOnly facts are shown on the page Problems, but aren't
+// notices.
+func pageOnly(key string) bool {
+	return key == "docker:updates" || key == "plugins:updates" || key == "server:terms" || strings.HasPrefix(key, "server:") && strings.HasSuffix(key, " new")
+}
+
+// Noticed are the facts that become notices.
+func Noticed(fs []notify.Fact, unsure func(key string) bool) ([]notify.Fact, func(key string) bool) {
+	return slices.DeleteFunc(fs, func(f notify.Fact) bool { return pageOnly(f.Key) }), unsure
+}
+
+// Retired says which notices of earlier versions are of a kind that isn't made any more, so
+// that they're dropped after the update.
+func Retired(key string, l notify.Level) bool {
+	if pageOnly(key) || strings.HasPrefix(key, "docker renewed ") || strings.HasPrefix(key, "docker port53 ") || strings.HasPrefix(key, "docker card ") {
+		return true
+	}
+	for _, p := range []string{"started ", "check ", "docker backup ", "report ", "network ", "port ", "backup ", "problems "} {
+		if strings.HasPrefix(key, p) && l == notify.Note {
+			return true
+		}
+	}
+	return false
+}
+
 // ReportNow says how the server is, in a few lines.
 func (s *Server) ReportNow(ctx context.Context, booted time.Time) notify.Fact {
 	ctx, done := context.WithTimeout(ctx, 20*time.Second)
@@ -114,9 +143,11 @@ func (s *Server) ReportNow(ctx context.Context, booted time.Time) notify.Fact {
 }
 
 func report(a api.Array, bad error, ps []api.Pool, open int, first []string, now, booted time.Time) notify.Fact {
+	// All in order, it only goes to the ways that take reports. Otherwise it's a notice too.
 	f := notify.Fact{Key: "report " + now.Format(time.RFC3339), Level: notify.Note, Title: "Report: everything is in order", Page: "/"}
 	var l []string
 	if open > 0 {
+		f.Level = notify.Warning
 		f.Title = fmt.Sprintf("Report: %d things need attention", open)
 		if open == 1 {
 			f.Title = "Report: 1 thing needs attention"
@@ -130,7 +161,7 @@ func report(a api.Array, bad error, ps []api.Pool, open int, first []string, now
 		return fmt.Sprintf("%s of %s used (%d%%)", size(used), size(all), 100*used/max(1, all))
 	}
 	if bad != nil {
-		f.Title = "Report: the storage service doesn't answer"
+		f.Level, f.Title = notify.Warning, "Report: the storage service doesn't answer"
 	} else if len(a.Slots) > 0 {
 		var used, all, errs uint64
 		ok := 0
@@ -215,7 +246,9 @@ func (s *Server) Facts(ctx context.Context, booted time.Time) (out []notify.Fact
 			case r.Ended.Before(booted): // it was told before the restart
 				s.Notices.Known(key)
 			case r.Errors == 0:
-				s.Notices.Once(notify.Fact{Key: key, Level: notify.Note, Title: "The parity check found no errors", Page: "/main"})
+				if s.Notices.Known(key) {
+					log.Print("the parity check found no errors")
+				}
 			default:
 				n := fmt.Sprintf("%d errors", r.Errors)
 				if r.Errors == 1 {
@@ -252,10 +285,12 @@ func (s *Server) Facts(ctx context.Context, booted time.Time) (out []notify.Fact
 		for _, n := range d.Notes {
 			add("docker:note "+n, notify.Warning, "A container's description can't be used", n, "", "/docker")
 		}
-		var fresh []string
+		var fresh, card []string
 		for _, x := range d.Apps {
 			if x.State == "restarting" {
 				add("docker:loop "+x.Name, notify.Warning, "The container "+x.Name+" ends again and again", x.Status, "Its log says why", "/docker")
+			} else if docker.NeedsCard(x.Why) {
+				card = append(card, x.Name)
 			} else if x.Start && x.Why != "" && x.State != "waiting" && x.State != "running" {
 				add("docker:app "+x.Name, notify.Warning, "The container "+x.Name+" doesn't run", x.Why, "", "/docker")
 			}
@@ -270,6 +305,9 @@ func (s *Server) Facts(ctx context.Context, booted time.Time) (out []notify.Fact
 			if x.Update {
 				fresh = append(fresh, x.Name)
 			}
+		}
+		if len(card) > 0 { // one notice for all of them
+			add("docker:card", notify.Warning, "Containers need an Nvidia card", "This server has none. Not started: "+strings.Join(card, ", "), "Remove the card from their settings to start them without one", "/docker")
 		}
 		if len(fresh) > 0 {
 			add("docker:updates", notify.Note, "There are updates for containers", "For "+strings.Join(fresh, ", "), "", "/docker")

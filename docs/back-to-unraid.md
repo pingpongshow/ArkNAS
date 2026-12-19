@@ -8,6 +8,8 @@ As long as the disks of your array and pools are the same as before, you can sta
 2. Wait until it says that the trial has ended, and switch the server off there.
 3. Take out ArkNAS's stick, put in Unraid's, and switch the server on.
 
+The folder `.arknas-vms` stays on the pool of virtual machines, with ArkNAS's copies of their firmware settings, so a second trial doesn't copy them again. Unraid doesn't use it; delete it if you stay with Unraid.
+
 Is Unraid's stick plugged in too? On computers that start with UEFI, choose "Restart with Unraid" instead. It starts from that stick once, and the pages say so if the computer can't do that. Take out ArkNAS's stick later if you stay with Unraid.
 
 ## Without trial mode
