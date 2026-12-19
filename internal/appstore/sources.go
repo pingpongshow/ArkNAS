@@ -174,11 +174,12 @@ func Download(address string) (string, error) {
 
 // content is what was read from a source's file.
 type content struct {
-	apps    []entry
-	plugins []Listed
-	icons   map[string][]byte // name
-	skipped []string
-	newer   []string // what needs a newer ArkNAS
+	featured featured
+	apps     []entry
+	plugins  []Listed
+	icons    map[string][]byte // name
+	skipped  []string
+	newer    []string // what needs a newer ArkNAS
 }
 
 // errNewer is what needs a newer ArkNAS than the one that reads it.
@@ -244,6 +245,8 @@ func read(source, have string, in io.Reader) (content, error) {
 		name := strings.Join(parts, "/")
 		var kind, id string
 		switch {
+		case name == "featured.toml":
+			kind, id = "featured", "featured"
 		case len(parts) == 2 && parts[0] == "apps" && strings.HasSuffix(parts[1], ".toml"):
 			kind, id = "app", strings.TrimSuffix(parts[1], ".toml")
 		case len(parts) == 2 && parts[0] == "plugins" && strings.HasSuffix(parts[1], ".toml"):
@@ -270,6 +273,11 @@ func read(source, have string, in io.Reader) (content, error) {
 			return c, errors.New("the .tar.gz file is broken")
 		}
 		switch kind {
+		case "featured":
+			if _, err := toml.Decode(string(data), &c.featured); err != nil {
+				c.featured = featured{}
+				c.skipped = append(c.skipped, name+": "+err.Error())
+			}
 		case "app":
 			e, err := readApp(id, have, data)
 			if n := errNewer(""); errors.As(err, &n) {
@@ -316,8 +324,21 @@ func read(source, have string, in io.Reader) (content, error) {
 			c.plugins[i].iconData, c.plugins[i].Icon = b, true
 		}
 	}
+	for i, e := range c.apps {
+		c.apps[i].goodAt = slices.Index(c.featured.Good, e.Name) + 1
+		c.apps[i].kindAt = slices.Index(c.featured.Kinds[e.Kind], e.Name) + 1
+	}
 	slices.SortStableFunc(c.apps, byTitle)
 	return c, nil
+}
+
+// featured is a list's featured.toml, beside apps and plugins: which of its own programs come
+// first, in this order, among those to begin with and in each kind. Names that aren't in the
+// list are left out, and so are keys that this version doesn't know. Older versions of ArkNAS
+// don't read the file at all.
+type featured struct {
+	Good  []string            `toml:"good"`
+	Kinds map[string][]string `toml:"kinds"`
 }
 
 func byTitle(a, b entry) int {

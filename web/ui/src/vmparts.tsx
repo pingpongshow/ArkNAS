@@ -6,6 +6,7 @@ import { Icon } from "./icons";
 import { upload } from "./send";
 import type * as T from "./types";
 import { Field, Meter, Select, State, Text, useDo, Wrong, says } from "./ui";
+import { logos } from "./oslogos";
 import { word } from "./words";
 
 export const at = (id: string, rest = "") => "/vms/machines/" + encodeURIComponent(id) + rest;
@@ -14,14 +15,17 @@ export const swap = <X,>(l: X[], i: number, x?: X) => { const out = [...l]; if (
 export const size = (mb: number) => mb < 1024 ? `${mb} MB` : `${+(mb / 1024).toFixed(1)} GB`;
 export const tail = (f: string) => f.slice(f.lastIndexOf("/") + 1);
 
-/** Signs of systems, drawn for ArkNAS: a window, a terminal or another shape, with a few letters. */
+/** Signs of systems, drawn for ArkNAS: a window, a terminal or another shape, with a few letters. Systems with a logo in oslogos.ts show that instead. */
 const signs: Record<string, [string, number, ("window" | "terminal" | "house" | "plain")?]> = {
   windows11: ["11", 212], windows10: ["10", 205], windowsserver: ["SRV", 222], windows8: ["8", 190], windows7: ["7", 198], windowsxp: ["XP", 140],
   ubuntu: ["U", 18, "terminal"], debian: ["D", 340, "terminal"], fedora: ["F", 225, "terminal"], arch: ["A", 200, "terminal"], opensuse: ["S", 95, "terminal"], redhat: ["R", 0, "terminal"], linux: [">_", 45, "terminal"],
   homeassistant: ["", 196, "house"], freebsd: ["B", 5, "plain"], other: ["?", 265, "plain"],
 };
 export function Sign({ of, os, large }: { of?: string; os?: string; large?: boolean }) {
-  const [text, tint, kind = "window"] = signs[of ?? ""] ?? signs[os === "windows" ? "windowsserver" : os === "linux" ? "linux" : "other"]!, n = !signs[of ?? ""] && os === "windows" ? "" : text;
+  const [text, tint, kind = "window"] = signs[of ?? ""] ?? signs[os === "windows" ? "windowsserver" : os === "linux" ? "linux" : "other"]!, n = !signs[of ?? ""] && os === "windows" ? "" : text, logo = logos[of ?? ""];
+  if (logo) return <span class={"vmsign" + (large ? " large" : "")} style={{ "--tint": tint }} aria-hidden="true"><svg class="solid" viewBox="-3 -3 30 30"><path d={logo} /></svg></span>;
+  // Windows: a window of four panes, drawn for ArkNAS. Its version is in the name beside it.
+  if ((of ?? "").startsWith("windows") || !signs[of ?? ""] && os === "windows") return <span class={"vmsign" + (large ? " large" : "")} style={{ "--tint": tint }} aria-hidden="true"><svg class="solid" viewBox="0 0 40 40"><path d="M8 8h11v11H8zM21 8h11v11H21zM8 21h11v11H8zM21 21h11v11H21z" /></svg></span>;
   return <span class={"vmsign" + (large ? " large" : "")} style={{ "--tint": tint }} aria-hidden="true"><svg viewBox="0 0 40 40">
     {kind === "house" ? <path d="M6 20L20 8l14 12M10 17v15h20V17M17 32v-8h6v8" /> : kind === "plain" ? <circle cx="20" cy="20" r="14" /> : <><rect x="4.500" y="7" width="31" height="26" rx="3" />{kind === "window" ? <path d="M4.500 13h31M8.500 10h.01M11.500 10h.01M14.500 10h.01" /> : <path d="M4.500 13h31" />}</>}
     {!n && kind === "window" && <path d="M20 16v14M12 23h16M12 16.500h16v13H12z" />}

@@ -10,8 +10,8 @@ export const Picture = ({ of }: { of: T.HomeShown }) => {
 };
 
 export const Tile = ({ of: a }: { of: T.HomeShown }) => {
-  const inside = <><Picture of={a} /><strong>{a.title}</strong>{a.hidden && <span class="mark" title="Only you see it"><Icon name="hidden" size={16} /><span class="unseen">Only you see it</span></span>}</>;
-  return <li class={a.hidden ? "hid" : ""}>{a.page ? <a href={a.page} title={a.comment} target="_blank" rel="noreferrer">{inside}</a> : <div class="door" title="It has no page.">{inside}</div>}</li>;
+  const inside = <><Picture of={a} /><strong>{a.title}</strong></>;
+  return <li>{a.page ? <a href={a.page} title={a.comment} target="_blank" rel="noreferrer">{inside}</a> : <div class="door" title="It has no page.">{inside}</div>}</li>;
 };
 
 const key = "folded groups", folded = (): string[] => { try { return JSON.parse(localStorage.getItem(key) ?? "[]"); } catch { return []; } };

@@ -92,8 +92,9 @@ type bunch struct {
 	parts []string
 }
 
-// bunches puts units together that share a folder or a network, and gives each folder to
-// exactly one of them.
+// bunches puts units together that share a folder or a network, or belong together, such as
+// an app and its database, and gives each folder to exactly one of them. They are stopped
+// before any of their folders is saved, and started again together.
 func bunches(s Settings, us []docker.Unit) (out []bunch) {
 	home := map[string]int{} // number of the bunch, by unit
 	all := make([]*bunch, len(us))
@@ -120,7 +121,7 @@ func bunches(s Settings, us []docker.Unit) (out []bunch) {
 		all[j] = nil
 	}
 	for i, u := range us {
-		for _, t := range u.Through {
+		for _, t := range slices.Concat(u.Through, u.With) {
 			if _, ok := home[t]; ok {
 				join(t, u.Name)
 			}

@@ -78,6 +78,49 @@ func neighbours(file string) map[string][]string {
 // Docker's own begin the same.
 const wayName = "docker-way"
 
+// ownAddress is the server's IPv4 address on a connection, or "".
+func ownAddress(p *net.Interface) string {
+	as, _ := p.Addrs()
+	for _, a := range as {
+		if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && n.IP.IsGlobalUnicast() {
+			return n.IP.String()
+		}
+	}
+	return ""
+}
+
+// Reached looks whether the ways are there, up, and lead to each container from the server's
+// present address.
+func (l *Linux) Reached(ways []Way) bool {
+	for _, w := range ways {
+		p, err := net.InterfaceByName(w.Parent)
+		if err != nil {
+			return false
+		}
+		own := ownAddress(p)
+		if own == "" {
+			continue // nothing can be made yet
+		}
+		name := fmt.Sprint(wayName, p.Index)
+		if i, err := net.InterfaceByName(name); err != nil || i.Flags&net.FlagUp == 0 {
+			return false
+		}
+		var rs []struct{ Dst, Prefsrc string }
+		s, err := run("ip", "-j", "-4", "route", "show", "dev", name)
+		if err != nil || json.Unmarshal([]byte(s), &rs) != nil {
+			return false
+		}
+		for _, a := range w.To {
+			if a != own && !slices.ContainsFunc(rs, func(r struct{ Dst, Prefsrc string }) bool {
+				return strings.TrimSuffix(r.Dst, "/32") == a && r.Prefsrc == own
+			}) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // Reach gives the server a second connection of the same kind as that of the containers. Only
 // what goes to them takes it.
 func (l *Linux) Reach(ways []Way) error {
@@ -89,15 +132,9 @@ func (l *Linux) Reach(ways []Way) error {
 			bad = append(bad, fmt.Errorf("the connection %s isn't there", w.Parent))
 			continue
 		}
-		var own string
-		as, _ := p.Addrs()
-		for _, a := range as {
-			if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && n.IP.IsGlobalUnicast() && own == "" {
-				own = n.IP.String()
-			}
-		}
+		own := ownAddress(p)
 		if own == "" {
-			continue // the server itself has no address there, so its other way is the right one
+			continue // the server itself has no address there (yet), so its other way is the right one
 		}
 		name := fmt.Sprint(wayName, p.Index)
 		keep[name] = true

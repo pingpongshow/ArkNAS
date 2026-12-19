@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -29,7 +30,9 @@ type Seen struct {
 	Icon    bool         `json:"icon"`
 	OwnIcon bool         `json:"own_icon,omitempty"` // somebody chose another one for it
 	Page    string       `json:"page,omitempty"`
-	Pages   *Pages       `json:"pages,omitempty"` // about the program
+	Guess   bool         `json:"guess,omitempty"`   // the page wasn't said, but its only port answers as one
+	Service string       `json:"service,omitempty"` // its name in the Compose file
+	Pages   *Pages       `json:"pages,omitempty"`   // about the program
 	Network string       `json:"network"`
 	Address string       `json:"address,omitempty"`
 	Ports   []PortSeen   `json:"ports"`
@@ -84,6 +87,9 @@ type View struct {
 	// Checked is when updates were looked for last, and Checking says that it's being done now.
 	Checked  time.Time `json:"checked,omitzero"`
 	Checking bool      `json:"checking,omitempty"`
+	// Failed is when where images come from couldn't be reached the last time, if it was so.
+	// What was known before stays.
+	Failed time.Time `json:"failed,omitzero"`
 }
 
 // Look puts everything together. host is how the server was reached.
@@ -121,6 +127,9 @@ func (m *Manager) Look(ctx context.Context, host string) (View, error) {
 		if u.Checked.After(v.Checked) {
 			v.Checked = u.Checked
 		}
+		if u.Error != "" && u.Tried.After(v.Failed) {
+			v.Failed = u.Tried
+		}
 	}
 	newerImage := func(b Box) bool {
 		u, ok := m.updates[b.Image]
@@ -135,7 +144,7 @@ func (m *Manager) Look(ctx context.Context, host string) (View, error) {
 		}
 		a, app := m.apps[n]
 		app = app && b.Labels[ours] == n
-		s := Seen{Name: n, App: app, Stack: b.Labels[project], Status: b.Status, Image: b.Image, Network: b.HostConfig.NetworkMode, Ports: []PortSeen{}, Folders: []FolderSeen{}, Update: newerImage(b), Made: time.Unix(b.Created, 0), ID: b.ID[:min(12, len(b.ID))]}
+		s := Seen{Name: n, App: app, Stack: b.Labels[project], Service: b.Labels[service], Status: b.Status, Image: b.Image, Network: b.HostConfig.NetworkMode, Ports: []PortSeen{}, Folders: []FolderSeen{}, Update: newerImage(b), Made: time.Unix(b.Created, 0), ID: b.ID[:min(12, len(b.ID))]}
 		s.State = map[string]string{"running": "running", "paused": "paused", "restarting": "restarting"}[b.State]
 		s.State = cmp.Or(s.State, "stopped")
 		if x, ok := b.NetworkSettings.Networks[s.Network]; ok {
@@ -159,10 +168,27 @@ func (m *Manager) Look(ctx context.Context, host string) (View, error) {
 		} else { // others say these in labels, also in Compose files: ours, or those of Unraid
 			s.Pages = pages(Pages{}, b.Labels, b.Image)
 			o := App{Web: cmp.Or(b.Labels[WebLabel], b.Labels["net.unraid.docker.webui"]), Network: s.Network}
+			if w := m.stacks[s.Stack].Web[s.Service]; s.Stack != "" && w != "" { // what was said here wins
+				o.Web = w
+			}
 			for _, p := range s.Ports {
 				o.Ports = append(o.Ports, Port{Outside: p.Outside, Inside: p.Inside, Protocol: p.Protocol})
 			}
-			if strings.HasPrefix(o.Web, "http://") || strings.HasPrefix(o.Web, "https://") {
+			if !webAddr(o.Web) && b.State == "running" && !Base(b.Image) {
+				var tcp []int
+				ip := ""
+				for _, p := range b.Ports {
+					if p.PublicPort != 0 && p.Type == "tcp" && !slices.ContainsFunc(tcp, func(i int) bool { return i == p.PublicPort }) {
+						tcp, ip = append(tcp, p.PublicPort), p.IP
+					}
+				}
+				if i := slices.IndexFunc(s.Ports, func(p PortSeen) bool { return p.Protocol == "tcp" }); len(tcp) == 1 && i >= 0 {
+					if g := m.guess(b.ID, ip, tcp[0]); g != "" {
+						o.Web, s.Guess = g+"://[IP]:[PORT:"+strconv.Itoa(s.Ports[i].Inside)+"]/", true
+					}
+				}
+			}
+			if webAddr(o.Web) {
 				s.Page = o.Page(host, m.own(s.Network, s.Address))
 			}
 		}

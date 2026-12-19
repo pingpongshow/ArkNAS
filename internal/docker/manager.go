@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net"
 	"net/netip"
 	"os"
 	"path"
@@ -169,6 +170,9 @@ type Host interface {
 	// Reach makes a way between the server and containers that have an address of their own.
 	// What was there before and isn't named is removed.
 	Reach(ways []Way) error
+	// Reached says whether the ways are there as Reach makes them now: also after the server
+	// got its address later, or anything else removed them.
+	Reached(ways []Way) bool
 	// Files reads some small files of a folder below /mnt, without following links.
 	Files(dir string, names []string) (map[string]string, error)
 }
@@ -230,10 +234,24 @@ type Manager struct {
 	quit     map[string]bool    // apps that were ended by somebody, or by Docker because it ended itself
 	icons    map[string]bool    // pictures that somebody chose, by the name of the container
 	pictures map[string]Picture // where they were the last time that somebody looked
+	guesses  map[string]guessed // pages of containers that weren't said, by ID, address and port
+	guessing map[string]bool
 
-	said    map[string][]string // what Docker's program said about a group the last time
-	reached string              // the ways that were made, so that they're only made anew after a change
-	gone    map[string]Gone     // what was removed, by the name of its file
+	spaceMu    sync.Mutex // for what Docker added up last
+	spaceU     usage
+	spaceAt    time.Time
+	spaceErr   error
+	spaceOver  chan struct{} // while it's added up
+	spaceBegan time.Time     // that one
+	spaceAsked time.Time     // the last change
+	spaceStale bool          // something changed since
+	spaceAgain bool          // the one that runs is too old already
+
+	said     map[string][]string // what Docker's program said about a group the last time
+	reached  string              // the ways that were made, so that they're only made anew after a change
+	lookedAt time.Time           // when they were looked at the last time
+	reachWhy string              // why they couldn't be made the last time, said once
+	gone     map[string]Gone     // what was removed, by the name of its file
 
 	loading sync.Mutex // for the next two
 	loads   map[string]Load
@@ -255,10 +273,14 @@ type tried struct {
 	ran  time.Time
 }
 
+// update is what is known of the newest version of an image. An answer that didn't come
+// leaves what was known before.
 type update struct {
 	Digest  string    `json:"digest"`
-	Checked time.Time `json:"checked"`
+	Checked time.Time `json:"checked"` // when the last answer came
 	Error   string    `json:"error,omitempty"`
+	Tried   time.Time `json:"tried,omitzero"`  // when it was asked the last time
+	Fails   int       `json:"fails,omitempty"` // since the last answer
 }
 
 // The same container gets these names while it's replaced.
@@ -321,6 +343,7 @@ func (m *Manager) Load() {
 	if b, err := os.ReadFile(filepath.Join(m.Run, "docker-updates")); err == nil {
 		json.Unmarshal(b, &m.updates)
 	}
+	m.knownAgain()
 }
 
 func (m *Manager) file() string     { return filepath.Join(m.Dir, "docker.toml") }
@@ -1587,16 +1610,21 @@ func (m *Manager) Check(ctx context.Context, step task.Step) error {
 			}
 		}
 	}
+	m.online(ctx, refs, step)
 	for i, r := range slices.Sorted(maps.Keys(refs)) {
 		step("Asking about "+r, int64(i), int64(len(refs)))
-		u := update{Checked: time.Now()}
-		if u.Digest, err = m.Engine.Newest(ctx, r); err != nil {
-			u.Error = err.Error()
-		}
+		now := time.Now()
+		d, err := m.Engine.Newest(ctx, r)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		m.mu.Lock()
+		u := m.updates[r]
+		if u.Tried = now; err != nil {
+			u.Error, u.Fails = err.Error(), u.Fails+1
+		} else {
+			u = update{Digest: d, Checked: now, Tried: now}
+		}
 		m.updates[r] = u
 		b, _ := json.Marshal(m.updates)
 		m.mu.Unlock()
@@ -1605,8 +1633,11 @@ func (m *Manager) Check(ctx context.Context, step task.Step) error {
 	// What is the present version was found at some time too, which does no harm.
 	return m.remember(func(f map[string]found) (change bool) {
 		for r, u := range m.updates {
+			at := u.Checked.UTC().Truncate(time.Second)
 			if refs[r] && u.Digest != "" && f[r].Digest != u.Digest {
-				f[r], change = found{Digest: u.Digest, Since: u.Checked.UTC().Truncate(time.Second)}, true
+				f[r], change = found{Digest: u.Digest, Since: at, Checked: at}, true
+			} else if x, ok := f[r]; ok && refs[r] && u.Error == "" && !x.Checked.Equal(at) {
+				x.Checked, f[r], change = at, x, true // once a day
 			}
 		}
 		for r := range f {
@@ -1630,15 +1661,54 @@ func (m *Manager) Due() bool {
 	if every == 0 || !m.set.Check || m.state != "running" || len(m.apps)+len(m.stacks) == 0 {
 		return false
 	}
+	// An answer that didn't come is asked again soon: after 15 minutes, then longer each time,
+	// up to the usual wait.
+	for _, u := range m.updates {
+		if u.Error != "" && !u.Tried.IsZero() && time.Since(u.Tried) >= min(every, 15*time.Minute<<min(max(u.Fails-1, 0), 5)) {
+			return true
+		}
+	}
 	for _, a := range m.apps {
-		if u, ok := m.updates[a.Image]; ok && time.Since(u.Checked) < every {
+		if u, ok := m.updates[a.Image]; ok && time.Since(cmp.Or(u.Tried, u.Checked)) < every {
 			return false
 		}
 	}
 	for _, u := range m.updates {
-		if time.Since(u.Checked) < every {
+		if time.Since(cmp.Or(u.Tried, u.Checked)) < every {
 			return false
 		}
 	}
 	return true
+}
+
+// lookUp finds a name in the network. Tests replace it.
+var lookUp = func(ctx context.Context, host string) error {
+	_, err := net.DefaultResolver.LookupHost(ctx, host)
+	return err
+}
+
+// online waits up to 3 minutes until the names of where images come from can be found, as
+// they can't right after the server started.
+func (m *Manager) online(ctx context.Context, refs map[string]bool, step task.Step) {
+	host := "registry-1.docker.io"
+	for r := range refs {
+		if h, _, ok := strings.Cut(r, "/"); ok && strings.ContainsAny(h, ".:") && h != "docker.io" {
+			host, _, _ = strings.Cut(h, ":")
+			break
+		}
+	}
+	for end := time.Now().Add(3 * time.Minute); ; {
+		c, stop := context.WithTimeout(ctx, 5*time.Second)
+		err := lookUp(c, host)
+		stop()
+		if err == nil || ctx.Err() != nil || time.Now().After(end) {
+			return
+		}
+		step("Waiting for the network", 0, 0)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(10 * time.Second):
+		}
+	}
 }

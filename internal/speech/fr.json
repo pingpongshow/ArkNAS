@@ -2128,6 +2128,7 @@
  "{0} can't be reset": "{0} ne peut pas être réinitialisé",
  "{0} can't be reset by itself": "{0} ne peut pas être réinitialisé seul",
  "{0} can't be started: {1}": "{0} ne peut pas être démarré : {1}",
+ "{0} can't be the page of {1}. It begins with http:// or https://": "{0} ne peut pas être la page de {1}. Elle commence par http:// ou https://",
  "{0} can't be the place for the programs' own files. Choose a share, a folder in one such as /mnt/user/appdata, or a pool": "{0} ne peut pas être l’endroit des fichiers des programmes. Choisissez un partage, un dossier dedans comme /mnt/user/appdata, ou un pool",
  "{0} can't be the place for the programs' own files: {1}": "{0} ne peut pas être l’endroit des fichiers des programmes : {1}",
  "{0} can't go into itself": "{0} ne peut pas aller dans lui-même",

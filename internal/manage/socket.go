@@ -27,6 +27,9 @@ type socket struct {
 	at   int
 	last bool       // no more of this message comes after what is being read
 	mu   sync.Mutex // for writing
+	// wait is how long the browser may say nothing, also no answer to a ping. Each frame counts,
+	// so that a terminal that nobody types into stays.
+	wait time.Duration
 }
 
 // upgrade answers a browser that wants such a connection. Browsers let every page on the
@@ -66,6 +69,9 @@ func (s *socket) next() error {
 		var h [2]byte
 		if _, err := io.ReadFull(s.r, h[:]); err != nil {
 			return err
+		}
+		if s.wait > 0 {
+			s.SetReadDeadline(time.Now().Add(s.wait))
 		}
 		n := uint64(h[1] & 0x7f)
 		var long [8]byte
@@ -190,8 +196,8 @@ func join(a *socket, b net.Conn, may func() bool) {
 		case <-done:
 			t.Stop()
 			return
-		case <-t.C:
-			if !may() {
+		case <-t.C: // a ping keeps what is between the two from ending a quiet connection
+			if !may() || a.frame(9, nil) != nil {
 				return
 			}
 		}

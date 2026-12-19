@@ -282,6 +282,7 @@ func format(dev, slot string) error {
 	if err != nil {
 		return err
 	}
+	sweepSlots()
 	if out, err := exec.Command("mkfs.vfat", "-F", "32", "-n", "ARKNAS_"+strings.ToUpper(slot), "/dev/"+p).CombinedOutput(); err != nil {
 		return fmt.Errorf("the spare copy couldn't be prepared: %s", bytes.TrimSpace(out))
 	}

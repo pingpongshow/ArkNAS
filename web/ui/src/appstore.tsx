@@ -38,7 +38,7 @@ function One({ of: i, v, change, again, lists }: { of: T.AppstoreItem; v?: T.Doc
   const m = mineOf(i, v), by = [i.maker, i.packer && i.packer !== i.maker && `image by ${i.packer}`].filter(Boolean).join(", ");
   return <article class="entry"><Sign id={i.id} title={i.title} /><div class="what"><h3><Link to={"/apps/" + i.id}>{i.title}</Link></h3><div class="small soft">{by || i.kind}</div></div>
     <div class="tags">{m ? <Tag kind={m.update ? "warn" : "good"}>{m.update ? "Update ready" : "Installed"}</Tag> : null}</div>
-    <p>{i.about}</p>
+    <p title={i.about}>{i.about}</p>
     <div class="foot_"><span class="small soft">{i.kind}{i.group && ", several containers"}{i.list !== "arknas" && <>, {lists?.[i.list] ?? i.list}</>}</span><div class="row tight">{m ? <>{m.page ? <button type="button" onClick={() => visit(m.page)}>Open<span class="unseen"> {i.title}</span></button> : <State of={m.state === "running" ? "started" : m.state} text={m.text} />}<Does app={m.app} stack={m.stack} change={change} again={again} about={i.id} /></> : <><Link class="button" to={"/apps/" + i.id}>About it<span class="unseen">: {i.title}</span></Link>{change && <Link class="button main" to={"/apps/install/" + i.id}>Install<span class="unseen"> {i.title}</span></Link>}</>}</div></div></article>;
 }
 
@@ -110,7 +110,7 @@ function Installed({ v, change, again, wrong }: { v?: T.DockerView; change: bool
       const b = "key" in x ? x as Bunch : undefined, a = b ? undefined : x as T.DockerSeen, s = b?.stack, n = b ? howMany(b) : undefined, first = b ? face(b) : a, from = (a?.from ?? s?.from)?.startsWith(ours) ? (a?.from ?? s?.from)!.slice(ours.length) : undefined, q = wrong.filter(z => z.name === x.name && z.stack === !!b), open = b ? b.apps.find(o => o.page && o.state === "running")?.page : a!.state === "running" ? a!.page : undefined;
       return <article class="entry" key={b?.key ?? x.name}>{b ? <Faces of={b} /> : <Picture of={a!} />}<div class="what"><h3>{a && !a.app ? x.name : <Link to={b ? "/docker/group/" + encodeURIComponent(x.name) : page(x.name)}>{x.name}</Link>}</h3><div class="small"><State of={n?.of ?? (a!.state === "running" ? "started" : a!.state)} text={n?.text ?? says(a!.state === "running" ? "started" : a!.state)} /></div></div>
         <div class="tags">{q.map(z => <Tag key={z.kind} kind={faults[z.kind]?.[0] || "warn"}>{faults[z.kind]?.[1] ?? z.kind}</Tag>)}</div>
-        <p class="cutoff">{a?.comment || (b ? `Compose: ${b.apps.length === 1 ? "1 container" : `${b.apps.length} containers`}` : <span class="mono small">{bare(a!.image)}</span>)}</p><Busy of={s?.task ?? a?.task ?? first?.task} />
+        <p class="cutoff" title={a?.comment}>{a?.comment || (b ? `Compose: ${b.apps.length === 1 ? "1 container" : `${b.apps.length} containers`}` : <span class="mono small">{bare(a!.image)}</span>)}</p><Busy of={s?.task ?? a?.task ?? first?.task} />
         <div class="foot_"><span class="small soft">{from ? "From the list" : a && !a.app && !b ? "Made outside of ArkNAS" : "Added by yourself"}</span><div class="row tight">{open && <button type="button" onClick={() => visit(open)}>Open<span class="unseen"> {x.name}</span></button>}{(a || s) && <Does app={a} stack={s} change={change} again={again} about={from} />}</div></div></article>; })}</div>}</>;
 }
 

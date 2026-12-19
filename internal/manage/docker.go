@@ -500,6 +500,7 @@ func (s *Server) dropImages(w http.ResponseWriter, q *http.Request, who access.W
 	if !found && id != "unused" {
 		return nil, rest.Fail(http.StatusNotFound, "unknown", "there is no such image")
 	}
+	s.Docker.Changed()
 	if err := errors.Join(bad...); err != nil {
 		return nil, refuse(err)
 	}

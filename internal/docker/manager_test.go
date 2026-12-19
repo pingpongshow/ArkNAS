@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -37,14 +38,20 @@ type toy struct {
 	calls    int
 	cut      int // after so many calls that change something, everything fails: a power cut
 	starts   []string
+	stops    []string
 	saves    int
 
 	lans    []Lan
-	ways    []Way
+	ways    []Way // as they are on the server
+	bare    bool  // the server has no address of its own yet
+	reaches int
 	files   map[string]string
 	nets    []Net
 	compose func(dir string, args ...string) (string, error)
-	ran     []string // Docker's program, with this
+	ran     []string                      // Docker's program, with this
+	offline bool                          // where images come from can't be reached
+	dfs     atomic.Int32                  // how often Docker added up its space
+	gate    atomic.Pointer[chan struct{}] // if there, that waits for it
 }
 
 type toyBox struct {
@@ -56,9 +63,18 @@ type toyBox struct {
 	Nets                        map[string]string
 	Spec                        Spec // as it was made
 	Started                     time.Time
+	Ports                       []map[string]any // as Docker lists them
 }
 
 func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
+	if strings.HasSuffix(q.URL.Path, "/system/df") {
+		n := d.dfs.Add(1)
+		if g := d.gate.Load(); g != nil {
+			<-*g
+		}
+		json.NewEncoder(w).Encode(map[string]any{"LayersSize": 100 * n, "Volumes": []map[string]any{{"Name": "data", "UsageData": map[string]any{"Size": 7, "RefCount": 1}}}})
+		return
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	no := func(code int, f string, a ...any) {
@@ -93,6 +109,8 @@ func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 			out = append(out, map[string]any{"Id": b.Image, "RepoDigests": []string{"x@" + b.Image}})
 		}
 		send(out)
+	case parts[0] == "distribution" && d.offline:
+		no(500, "lookup registry: no such host")
 	case parts[0] == "distribution":
 		n := strings.TrimSuffix(strings.TrimPrefix(p, "/distribution/"), "/json")
 		send(map[string]any{"Descriptor": map[string]string{"Digest": d.there[n]}})
@@ -100,6 +118,8 @@ func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 		var n Net
 		json.NewDecoder(q.Body).Decode(&n)
 		d.nets = append(d.nets, n)
+	case p == "/volumes":
+		send(map[string]any{"Volumes": []map[string]any{{"Name": "data"}, {"Name": "new"}}})
 	case p == "/networks":
 		send(append([]Net{}, d.nets...))
 	case p == "/containers/json":
@@ -109,7 +129,7 @@ func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 			for _, m := range b.Mounts {
 				ms = append(ms, map[string]any{"Type": m.Type, "Source": m.Source, "Destination": m.Target})
 			}
-			out = append(out, map[string]any{"Id": b.ID, "Names": []string{"/" + b.Name}, "State": b.State, "Image": b.Ref, "ImageID": b.Image, "Labels": b.Labels, "Mounts": ms, "NetworkSettings": map[string]any{"Networks": nets(b.Nets)}})
+			out = append(out, map[string]any{"Id": b.ID, "Names": []string{"/" + b.Name}, "State": b.State, "Image": b.Ref, "ImageID": b.Image, "Labels": b.Labels, "Mounts": ms, "Ports": b.Ports, "NetworkSettings": map[string]any{"Networks": nets(b.Nets)}})
 		}
 		send(out)
 	case p == "/containers/create":
@@ -189,6 +209,7 @@ func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 			d.starts = append(d.starts, b.Name)
 		case "stop":
 			b.State, b.Code = "exited", 143
+			d.stops = append(d.stops, b.Name)
 		case "rename":
 			n := q.URL.Query().Get("name")
 			if box(n) != nil {
@@ -224,8 +245,15 @@ func (d *toy) Folder(p string) error {
 func (d *toy) Zone() string                               { return "Europe/Berlin" }
 func (d *toy) Look(context.Context, string, string) error { return nil }
 
-func (d *toy) Lans() []Lan         { return d.lans }
-func (d *toy) Reach(w []Way) error { d.ways = w; return nil }
+func (d *toy) Lans() []Lan { return d.lans }
+func (d *toy) Reach(w []Way) error {
+	d.reaches++
+	if !d.bare {
+		d.ways = w
+	}
+	return nil
+}
+func (d *toy) Reached(w []Way) bool { return d.bare || fmt.Sprint(d.ways) == fmt.Sprint(w) }
 
 func (d *toy) Files(dir string, names []string) (map[string]string, error) {
 	out := map[string]string{}
@@ -259,6 +287,7 @@ func nets(m map[string]string) map[string]any {
 }
 
 func start(t *testing.T) (*Manager, *toy) {
+	lookUp = func(context.Context, string) error { return nil } // no names are looked for in the tests
 	d := &toy{t: t, boxes: map[string]*toyBox{}, images: map[string]string{}, there: map[string]string{"a/b:latest": "one", "c/d:latest": "two"}, away: map[string]bool{}}
 	sock := filepath.Join(t.TempDir(), "s")
 	l, err := net.Listen("unix", sock)

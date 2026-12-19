@@ -19,7 +19,9 @@ import (
 
 // Driver is one version of that disc.
 type Driver struct {
-	Version string `json:"version"` // such as "0.1.285", or "" if its name doesn't say it
+	// Version is such as "0.1.285-1" at the makers, and "0.1.285" here, as the file is called, or
+	// "" if its name doesn't say it.
+	Version string `json:"version"`
 	File    string `json:"file,omitempty"`
 	Bytes   int64  `json:"bytes,omitempty"`
 	From    string `json:"from,omitempty"` // where it's loaded from
@@ -43,7 +45,7 @@ var DriverDepot = Depot{Base: "https://fedorapeople.org/groups/virt/virtio-win/d
 var (
 	driverFile = regexp.MustCompile(`(?i)^virtio-win(?:-(\d+(?:\.\d+)+)(?:-\d+)?)?\.iso$`)
 	driverDir  = regexp.MustCompile(`href="(?:[^"]*/)?virtio-win-(\d+(?:\.\d+)+)-(\d+)/"`)
-	driverLink = regexp.MustCompile(`(?i)virtio-win-(\d+(?:\.\d+)+)(?:-\d+)?(?:/|\.iso)`)
+	driverLink = regexp.MustCompile(`(?i)virtio-win-(\d+(?:\.\d+)+)(?:-(\d+))?(?:/|\.iso)`)
 	goodDriver = regexp.MustCompile(`^\d+(\.\d+)+-\d+$`)
 )
 
@@ -107,21 +109,47 @@ func (m *Manager) Fresh(key string) (Machine, error) {
 	return x, nil
 }
 
+// ask asks the makers, at a path below Base or at a whole address. It stays with HTTPS, also
+// where the makers send it on to plain HTTP, since the discs aren't signed.
 func (d Depot) ask(ctx context.Context, method, path string) (*http.Response, error) {
-	if d.Base == "" {
+	if !strings.HasPrefix(d.Base, "https://") {
 		return nil, errors.New("it isn't known where the drivers come from")
 	}
-	q, err := http.NewRequestWithContext(ctx, method, d.Base+path, nil)
+	at := path
+	if !strings.HasPrefix(path, "https://") {
+		at = d.Base + path
+	}
+	q, err := http.NewRequestWithContext(ctx, method, at, nil)
 	if err != nil {
 		return nil, err
 	}
-	c := d.HTTP
-	if c == nil {
-		c = http.DefaultClient
+	c := http.DefaultClient
+	if d.HTTP != nil {
+		c = d.HTTP
 	}
-	r, err := c.Do(q)
+	safe := *c
+	safe.CheckRedirect = func(q *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("it's sent on too often")
+		}
+		if q.URL.Scheme == "http" {
+			q.URL.Scheme = "https"
+			if q.URL.Port() == "80" {
+				q.URL.Host = q.URL.Hostname()
+			}
+		}
+		if q.URL.Scheme != "https" {
+			return fmt.Errorf("it's sent on to %s", q.URL.Redacted())
+		}
+		return nil
+	}
+	r, err := safe.Do(q)
 	if err != nil {
 		return nil, fmt.Errorf("the makers of the drivers can't be reached: %w", err)
+	}
+	if r.Request.URL.Scheme != "https" {
+		r.Body.Close()
+		return nil, errors.New("the makers of the drivers can't be reached with HTTPS")
 	}
 	if r.StatusCode != http.StatusOK {
 		r.Body.Close()
@@ -139,6 +167,9 @@ func (d Depot) head(ctx context.Context, path, version string) (Driver, error) {
 	at := r.Request.URL.String() // after it was sent on
 	if x := driverLink.FindStringSubmatch(at); x != nil && version == "" {
 		version = x[1]
+		if x[2] != "" {
+			version += "-" + x[2]
+		}
 	}
 	return Driver{Version: version, Bytes: max(0, r.ContentLength), From: at}, nil
 }
@@ -175,7 +206,7 @@ func (d Depot) One(ctx context.Context, version string) (Driver, error) {
 		return Driver{}, fmt.Errorf("%q isn't a version", version)
 	}
 	short, _, _ := strings.Cut(version, "-")
-	return d.head(ctx, "archive-virtio/virtio-win-"+version+"/virtio-win-"+short+".iso", short)
+	return d.head(ctx, "archive-virtio/virtio-win-"+version+"/virtio-win-"+short+".iso", version)
 }
 
 // GetDrivers loads one into the folder with discs. Its version is empty for the one that the
@@ -197,14 +228,14 @@ func (m *Manager) GetDrivers(ctx context.Context, version string, step func(text
 		return fmt.Errorf("%s can't be used: %s", dir, why)
 	}
 	name := "virtio-win.iso"
-	if x.Version != "" {
-		name = "virtio-win-" + x.Version + ".iso"
+	if short, _, _ := strings.Cut(x.Version, "-"); short != "" { // as the makers call the file
+		name = "virtio-win-" + short + ".iso"
 	}
 	to := filepath.Join(dir, name)
 	if m.Store.There(to) {
 		return fmt.Errorf("%s is there already", to)
 	}
-	r, err := d.ask(ctx, "GET", strings.TrimPrefix(x.From, d.Base))
+	r, err := d.ask(ctx, "GET", x.From)
 	if err != nil {
 		return err
 	}

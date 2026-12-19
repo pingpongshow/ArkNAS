@@ -131,6 +131,13 @@ func run() error {
 	if err := os.WriteFile(filepath.Join(out, "icon.svg"), icon, 0o644); err != nil {
 		return err
 	}
+	notice, err := os.ReadFile("web/ui/src/NOTICE.txt") // what others made, and under which terms
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(out, "NOTICE.txt"), notice, 0o644); err != nil {
+		return err
+	}
 	if err := os.WriteFile(filepath.Join(out, "home.html"), page("home"), 0o644); err != nil {
 		return err
 	}

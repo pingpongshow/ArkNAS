@@ -210,8 +210,9 @@ func (s *Server) line(w http.ResponseWriter, q *http.Request, who access.Who) (a
 			}
 		}
 	}()
+	b.wait = 80 * time.Second // the browser answers the pings even when nothing is typed
+	b.SetReadDeadline(time.Now().Add(b.wait))
 	for {
-		b.SetReadDeadline(time.Now().Add(80 * time.Second))
 		m, err := b.message(1 << 20)
 		if err != nil || len(m) == 0 {
 			return nil, nil

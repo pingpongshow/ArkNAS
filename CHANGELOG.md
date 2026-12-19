@@ -1,5 +1,25 @@
 # Changes
 
+## 0.3.7
+
+Not released yet.
+
+- Backups of containers stop the containers that belong together before any of their folders is copied, and start them again together: databases and caches first, the apps once those run and are healthy. Together are those in one group on the Docker page, and an app with the database that its settings point at, by name or port. Until now an app could lose its database while its own folder was copied, and end.
+- The file browser no longer says below a disk or pool that a share's files can be on several.
+- The containers of a Compose group can get their page without changing the file: under Values, Web pages. That wins over a label in the file. Without either, a container that publishes exactly one TCP port that answers as a web page gets that one, which other containers that weren't made here get too.
+- The home page as the admin sees it leaves out containers without a page of their own, such as databases, as it does for everybody else. Arrange still lists them, so one can be given a page there. Apps hidden from others look like the rest there too; only Arrange marks them.
+- Docker, Backup reads simpler: "Schedule" with "Schedule backups", "Backup server config", and "Folders to backup or skip". Pools' care settings, under Schedules and Disk settings, read "Perform disk scrub", "Enable SSD TRIM" and "After".
+- The space numbers on Docker's images and volumes page are shown at once: the server keeps what Docker added up last, adds it up again in the background after 2 minutes or after something was removed, and only once at a time. The list of volumes no longer makes Docker add up their sizes each time either.
+- "Update available" on containers stays after a restart, and when a check gets no answer: the newest version found is kept on the boot stick with the time of the check. A check that gets no answer is tried again after 15 minutes, then later each time; the Docker page says that it failed. A check waits up to 3 minutes for the network, as names can't be found right after the server started.
+- Windows drivers for VMs: "Get the newest …" works again; it failed with ""0.1.302" isn't a version", since the makers' version "0.1.302-1" was cut short. The disc is loaded with HTTPS only, also where the makers send it on to plain HTTP. "Older versions …" is a usual button now, and the list marks those that are here.
+- With "may reach each other" on, the server reaches containers with an address of their own also after a restart: when its own address came by DHCP only after Docker had started, the way to them was never made. The ways are looked at each minute, and made again if the address changed or something removed them.
+- The terminal in the browser stays connected while nothing is typed or shown: the server waited only 80 seconds for the browser to send something, and pongs didn't count. A terminal without a window now goes on for 2 hours instead of 10 minutes, and VM screens get pings, so that nothing in between ends a quiet connection.
+- Adding a VM: the page begins with the systems, without the heading and note above them, and old Windows versions no longer say "It gets no more repairs." there; the warning about them stays in the form.
+- Virtual machines show the logos of Ubuntu, Debian, Fedora, Arch Linux, openSUSE, Red Hat, Home Assistant and FreeBSD, from Simple Icons (CC0), in the colours of the signs before; Windows gets a plain window of four panes. Others keep the drawn signs. The pages' NOTICE.txt says where the logos come from.
+- Apps: descriptions on the cards of the list and of what is installed show up to 3 lines, with the whole text as a tooltip and on the app's own page, so that longer ones keep the cards even.
+- A list of apps can say which of its programs come first, among "Good to begin with" and in each kind, with a file `featured.toml` beside `apps`; see Apps in the docs. Within a kind, those to begin with come next, then the rest by title. Older versions ignore the file.
+- An update could fail with only "mkfs.fat 4.2": the page asks for the state of the two copies on the stick every few seconds, and a check that was stopped half-way left its copy mounted, so the other copy couldn't be prepared. A check now finishes and unmounts first, and copies left mounted are unmounted before a copy is read or prepared.
+
 ## 0.3.6
 
 Not for daily use yet. Tested in emulated PCs and on a real server (Intel with an Nvidia RTX 3080) that was moved from Unraid to ArkNAS.

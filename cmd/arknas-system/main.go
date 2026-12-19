@@ -841,12 +841,54 @@ func slotPartition(disk, slot string) (string, error) {
 	return stick.Partition(disk, n)
 }
 
+// sweepSlots unmounts the copies that programs mounted and couldn't unmount, because
+// they ended before. A mount is named after its program; one without a number is from
+// an older version, which no longer runs.
+func sweepSlots() {
+	b, err := os.ReadFile("/proc/self/mountinfo")
+	if err != nil {
+		return
+	}
+	for _, l := range strings.Split(string(b), "\n") {
+		f := strings.Fields(l)
+		if len(f) < 5 || !strings.HasPrefix(f[4], runDir+"/slot-") {
+			continue
+		}
+		at := f[4]
+		if pid, ok := slotOwner(filepath.Base(at)); ok {
+			if _, err := os.Stat(fmt.Sprintf("/proc/%d", pid)); err == nil {
+				continue
+			}
+		}
+		if syscall.Unmount(at, syscall.MNT_DETACH) == nil {
+			os.Remove(at)
+		}
+	}
+}
+
+// slotOwner reads the program's number from a name such as slot-1234-5678.
+func slotOwner(name string) (int, bool) {
+	f := strings.Split(strings.TrimPrefix(name, "slot-"), "-")
+	if len(f) != 2 {
+		return 0, false
+	}
+	n, err := strconv.Atoi(f[0])
+	return n, err == nil && n > 0
+}
+
 func withSlot(disk, slot string, write bool, do func(dir string) error) error {
 	p, err := slotPartition(disk, slot)
 	if err != nil {
 		return err
 	}
-	dir, err := os.MkdirTemp(runDir, "slot-")
+	sweepSlots()
+	// A stop while the copy is mounted would leave it mounted, and then it can't be
+	// written. So the work is finished first; a killed process is swept up later.
+	// Other handlers, such as the watcher's, still get the signal.
+	held := make(chan os.Signal, 1)
+	signal.Notify(held, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
+	defer signal.Stop(held)
+	dir, err := os.MkdirTemp(runDir, fmt.Sprintf("slot-%d-", os.Getpid()))
 	if err != nil {
 		return err
 	}

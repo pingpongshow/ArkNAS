@@ -70,9 +70,9 @@ function All({ leave }: { leave: () => void }) {
   const v = useGet<T.HomeSeen>("/home/all", 5), [edit, arrange] = useState(false);
   if (!v.data) return <main class="wrap"><Wrong error={v.error} /></main>;
   if (edit) return <Hearth of={v.data}><Arrange from={v.data} close={x => { if (x) v.set(x); arrange(false); }} /></Hearth>;
-  const { apps, title } = v.data;
+  const { title } = v.data, apps = v.data.apps.filter(a => a.page); // those without a page are only in Arrange, where one can be given
   return <Hearth of={v.data}><Top title={title}><button type="button" onClick={() => arrange(true)}>Arrange</button><a class="button" href="/">As others see it</a><button type="button" onClick={leave}>Sign out</button></Top><main class="wrap home"><Great of={v.data} /><Wrong error={v.error} />
-    <Find of={apps}>{l => <Apps of={l} />}</Find>{!apps.length && <p class="soft">No container is running.</p>}</main></Hearth>;
+    <Find of={apps}>{l => <Apps of={l} />}</Find>{!apps.length && <p class="soft">No container with a page of its own is running. Containers without one can be given one under Arrange.</p>}</main></Hearth>;
 }
 
 interface Shelf { id: number; name: string; apps: string[] }

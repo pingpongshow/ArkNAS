@@ -36,6 +36,9 @@ type Stack struct {
 	Renew    string `toml:"updates,omitempty" json:"updates,omitempty"` // by itself: "yes", "no", or as the settings say
 	From     string `toml:"from,omitempty" json:"from,omitempty"`       // as for an App
 	Recipe   string `toml:"recipe,omitempty" json:"recipe,omitempty"`
+	// Web are the pages of its containers, by their names in the file, such as
+	// "http://[IP]:[PORT:8080]/". They win over labels in the file.
+	Web map[string]string `toml:"web,omitempty" json:"web,omitempty"`
 	// Home is the folder of a project that was taken over with its file where it was. Paths
 	// such as ./data lead there, and what was made from a Dockerfile is used as it is.
 	Home string `toml:"home,omitempty" json:"home,omitempty"`
@@ -523,6 +526,15 @@ func (m *Manager) SetStack(ctx context.Context, x Stack, by string) (t task.Task
 	if err := ownHome(x.Home); err != nil {
 		return t, err
 	}
+	for k, w := range x.Web {
+		if w = strings.TrimSpace(w); w == "" {
+			delete(x.Web, k)
+		} else if !webAddr(w) || len(w) > 500 || strings.ContainsFunc(w, func(r rune) bool { return r <= ' ' }) || !names.MatchString(k) {
+			return t, fmt.Errorf("%q can't be the page of %s. It begins with http:// or https://", w, k)
+		} else {
+			x.Web[k] = w
+		}
+	}
 	// Docker checks it before anything is replaced.
 	tmp := filepath.Join(m.Run, "check", x.Name)
 	defer os.RemoveAll(tmp)
@@ -538,6 +550,9 @@ func (m *Manager) SetStack(ctx context.Context, x Stack, by string) (t task.Task
 	runs := slices.Contains(m.live.Want, group+x.Name)
 	m.mu.Unlock()
 	same := had && old.Compose == x.Compose && old.Override == x.Override && old.Env == x.Env
+	if x.Web == nil && had { // it wasn't said, so it stays
+		x.Web = old.Web
+	}
 	begin := x.Go
 	x.Go, x.Risks = nil, nil
 	if err = x.save(dir); err == nil {

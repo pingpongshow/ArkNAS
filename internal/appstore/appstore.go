@@ -65,6 +65,9 @@ type entry struct {
 	Owners map[string]string `toml:"owners"`
 	// Setup is run once in its container after it has started for the first time.
 	Setup []Step `toml:"setup"`
+
+	// goodAt and kindAt are its place in the list's featured.toml, from 1, or 0.
+	goodAt, kindAt int
 }
 
 type group struct {
@@ -245,7 +248,34 @@ func List(a Around, w Want) (View, error) {
 		}
 		hits = append(hits, hit{at, n})
 	}
-	slices.SortStableFunc(hits, func(a, b hit) int { return cmp.Compare(b.n, a.n) })
+	// Without words, what the list puts first comes first: those that it features, in its order,
+	// and among a kind then those to begin with. With words, featured ones only win between equals.
+	place := func(e entry) (int, int) {
+		at := e.goodAt
+		if w.Kind != "" {
+			at = e.kindAt
+		}
+		if at == 0 {
+			at = 1 << 20
+		}
+		if w.Kind != "" && !e.Good {
+			return at, 1
+		}
+		return at, 0
+	}
+	slices.SortStableFunc(hits, func(a, b hit) int {
+		p, q := es[a.at], es[b.at]
+		if c := cmp.Compare(b.n, a.n); c != 0 || len(words) > 0 {
+			plain := func(e entry) int { return min(1, 1-min(e.goodAt, 1)) } // 0 if featured
+			return cmp.Or(c, cmp.Compare(plain(p), plain(q)))
+		}
+		if w.Kind == "" && !w.Good {
+			return 0 // the whole list stays in the order of titles
+		}
+		i, j := place(p)
+		k, l := place(q)
+		return cmp.Or(cmp.Compare(i, k), cmp.Compare(j, l))
+	})
 	v.Total = len(hits)
 	from := min(max(0, w.From), len(hits))
 	for _, h := range hits[from:min(len(hits), from+Page)] {

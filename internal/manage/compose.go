@@ -95,15 +95,15 @@ func composeRoutes() []Route {
 			a.Data = err == nil && i.IsDir()
 			return a, nil
 		}),
-		r("GET", "/docker/space", "How much space images, containers, Docker's own places and its store for making images use. Docker adds it up now, which can take a while.", read, nil, docker.Space{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
-			x, err := s.Docker.Space(q.Context())
+		r("GET", "/docker/space", "How much space images, containers, Docker's own places and its store for making images use, as Docker added it up last; it's added up again in the background after 2 minutes, and busy says so. With ?fresh=1 it waits for Docker, which can take minutes.", read, nil, docker.Space{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
+			x, err := s.Docker.Space(q.Context(), q.URL.Query().Get("fresh") == "1")
 			return x, refuse(err)
 		}),
 		r("DELETE", "/docker/builds", "Empties Docker's store for making images. Only the next time takes longer.", change, nil, docker.Space{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
 			if err := s.Docker.DropBuilds(q.Context()); err != nil {
 				return nil, refuse(err)
 			}
-			x, err := s.Docker.Space(q.Context())
+			x, err := s.Docker.Space(q.Context(), true)
 			return x, refuse(err)
 		}),
 		r("GET", "/docker/volumes", "The places that Docker itself keeps for containers.", read, nil, []docker.VolumeSeen{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {

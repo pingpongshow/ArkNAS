@@ -105,9 +105,10 @@ func (noDocker) Folder(string) error         { return nil }
 func (noDocker) Look(context.Context, string, string) error {
 	return nil
 }
-func (noDocker) Zone() string             { return "Etc/UTC" }
-func (noDocker) Lans() []docker.Lan       { return nil }
-func (noDocker) Reach([]docker.Way) error { return nil }
+func (noDocker) Zone() string              { return "Etc/UTC" }
+func (noDocker) Lans() []docker.Lan        { return nil }
+func (noDocker) Reach([]docker.Way) error  { return nil }
+func (noDocker) Reached([]docker.Way) bool { return true }
 func (noDocker) Files(string, []string) (map[string]string, error) {
 	return nil, errors.New("not here")
 }

@@ -15,7 +15,7 @@ export function Saves({ me }: Page) {
   const x = { ...v.data.settings, ...mine }, change = me.can.includes("docker:change"), put = (y: Partial<T.AppsaveSettings>) => { set({ ...mine, ...y }); mark(false); };
   const now = tasks.data?.find(t => (t.kind === "docker backup" || t.kind === "docker restore") && (t.state === "running" || t.state === "waiting")), bad = [...(tasks.data ?? [])].reverse().find(t => t.kind === "docker restore"), last = v.data.last;
   const folder = (f: string, on: boolean, own: boolean) => own ? put({ skip: without(x.skip, f, !on) }) : put({ also: without(x.also, f, on) });
-  const was = v.data.settings as unknown as Record<string, unknown>, names: Record<string, string> = { to: "Docker Backup folder", on: "Plan", when: "When", keep: "Keep", server: "The server's settings too", share: "Share with the folders of containers", leave: "Containers", skip: "Left out", also: "Folders", run: "Stop meanwhile" };
+  const was = v.data.settings as unknown as Record<string, unknown>, names: Record<string, string> = { to: "Docker Backup folder", on: "Schedule", when: "When", keep: "Keep", server: "Backup server config", share: "Share with the folders of containers", leave: "Containers", skip: "Left out", also: "Folders", run: "Stop meanwhile" };
   const changes = [...new Set(Object.entries(mine).filter(([k, y]) => JSON.stringify(y ?? []) !== JSON.stringify(was[k] ?? [])).map(([k]) => names[k] ?? k))];
   const save = () => d.go(async () => { v.set(await call<T.AppsaveView>("PUT", "/docker/backup", { ...x, skip: x.skip?.map(s => s.trim()).filter(s => s) })); set({}); mark(true); });
   return <>
@@ -30,14 +30,14 @@ export function Saves({ me }: Page) {
     <Card flat title="Backups">{!v.data.backups.length ? <p class="in soft">There are none yet.</p> : <div class="over"><table><thead><tr><th>Made</th><th>Containers and groups</th><th class="n">Size</th><th /></tr></thead><tbody>{v.data.backups.map(b => <tr key={b.id}>
       <td class="nowrap">{when(b.made)}</td><td>{b.units.length}{!!b.notes?.length && <> <Tag kind="warn">notes</Tag></>}</td><td class="n">{bytes(b.bytes)}</td><td class="act">{change && <Menu label="More" items={[["Bring something back …", () => bring(b), "undo"], "-", ["Delete …", () => drop(b), "bin"]]} />}</td></tr>)}</tbody></table></div>}</Card>
     <form onSubmit={e => { e.preventDefault(); save(); }}><fieldset disabled={!change}>
-      <Card title="Plan" right={v.data.next && <Tag kind="good">next {when(v.data.next)}</Tag>}><div class="stack">
+      <Card title="Schedule" right={v.data.next && <Tag kind="good">next {when(v.data.next)}</Tag>}><div class="stack">
         <Folder label="Docker Backup folder" value={x.to} set={to => put({ to })} of="docker" placeholder="/mnt/user/backups/containers" />
-        <Check on={x.on} set={on => put({ on })}>Make backups by a plan</Check>
+        <Check on={x.on} set={on => put({ on })}>Schedule backups</Check>
         <Often value={x.when} set={w => put({ when: w })} only={["day", "week", "month", "own"]} />
         <Field label="Keep"><input type="number" class="short" min={1} max={365} value={x.keep} onInput={e => put({ keep: +e.currentTarget.value })} /></Field>
-        <Check on={x.server} set={server => put({ server })} help="So that everything can be set up again on a new stick. The file isn't encrypted.">The server's settings too</Check></div></Card>
-      <Card flat title="What is part of it">
-        <div class="in stack"><p>App files in <span class="mono">{x.from}</span>: their folders are part of it. Others only if you choose them.</p><Field label="Share with the folders of containers" help="Empty: where Docker keeps App files (Docker, Settings)."><Text class="short" value={x.share} set={share => put({ share })} placeholder="as Docker's App files" /></Field></div>
+        <Check on={x.server} set={server => put({ server })}>Backup server config</Check></div></Card>
+      <Card flat title="Folders to backup or skip">
+        <div class="in stack"><Field label="Share with the folders of containers" help="Empty: where Docker keeps App files (Docker, Settings)."><Text class="short" value={x.share} set={share => put({ share })} placeholder="as Docker's App files" /></Field></div>
         {v.data.units_why ? <p class="in soft">{sentence(v.data.units_why)}</p> : <div class="over"><table><thead><tr><th>Container or group</th><th>Folders</th><th>Stop it meanwhile</th></tr></thead><tbody>{v.data.units.map(u => { const on = !x.leave?.includes(u.name); return <tr key={u.name}>
           <td><Check on={on} set={y => put({ leave: without(x.leave, u.name, !y) })}>{u.title}</Check>{u.group && <div class="small soft">Compose group</div>}</td>
           <td>{on && u.folders.map(f => f.why ? <div key={f.path} class="small soft"><span class="mono">{f.path}</span>: {f.why}</div> : <Check key={f.path} on={f.own ? !x.skip?.includes(f.path) : !!x.also?.includes(f.path)} set={y => folder(f.path, y, f.own)}><span class="mono small">{f.path}</span>{!!f.bytes && <span class="small soft"> {bytes(f.bytes)}</span>}</Check>)}{on && !u.folders.length && <span class="soft">none</span>}{on && u.volumes > 0 && <div class="small warn">It also keeps files in Docker's own volumes. They aren't part of the backup.</div>}</td>

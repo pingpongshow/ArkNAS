@@ -1,0 +1,11 @@
+Third-party material in ArkNAS's pages
+
+Logos of systems on the page "Add a virtual machine": Ubuntu, Debian, Fedora, Arch Linux,
+openSUSE, Red Hat, Home Assistant and FreeBSD.
+  Source: Simple Icons 16.41.0, https://simpleicons.org (npm package "simple-icons")
+  License of the SVG files: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+  The logos themselves are trademarks of their respective owners. They are used only to name
+  the systems they stand for; this doesn't mean that their owners endorse or are connected
+  with ArkNAS.
+
+The sign for Windows is a window of four panes drawn for ArkNAS, not a logo of Microsoft.

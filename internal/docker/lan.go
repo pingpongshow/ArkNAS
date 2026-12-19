@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Lan is one of the server's connections at home.
@@ -131,19 +132,33 @@ func (m *Manager) reach(bs []Box) error {
 	slices.SortFunc(all, func(a, b Way) int { return cmp.Compare(a.Parent, b.Parent) })
 	now := "made" + fmt.Sprint(all)
 	m.mu.Lock()
-	same := m.reached == now
+	same, look := m.reached == now, time.Since(m.lookedAt) >= reachLook
+	if same && look {
+		m.lookedAt = time.Now()
+	}
 	m.mu.Unlock()
-	if same {
+	// What was made is looked at now and then: the server may have got its address only after
+	// the first try, or got another one, or something else removed a way.
+	if same && (!look || m.Host.Reached(all)) {
 		return nil
 	}
-	if err := m.Host.Reach(all); err != nil {
+	err := m.Host.Reach(all)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.reached, m.lookedAt = "", time.Now()
+	if err == nil {
+		m.reached, m.reachWhy = now, ""
+		return nil
+	}
+	if why := err.Error(); why != m.reachWhy { // it's tried again each time, but said once
+		m.reachWhy = why
 		return fmt.Errorf("the server and the containers with an address of their own can't reach each other: %w", err)
 	}
-	m.mu.Lock()
-	m.reached = now
-	m.mu.Unlock()
 	return nil
 }
+
+// reachLook is how often the ways are looked at.
+var reachLook = time.Minute
 
 // NetSeen is one of Docker's networks, as people see it.
 type NetSeen struct {

@@ -124,6 +124,7 @@ function List({ me }: Page) {
       up && stopped.length > 0 && ["Start all that are stopped", () => each(stopped, "/start"), "start"], up && runs.length > 0 && ["Stop all …", () => ask(true), "stop"], "-",
       x.apps.filter(a => a.app && !a.stack).length > 1 && ["Group some …", () => bind({ name: "", apps: [] }), "cubes"]]} />
       {up && <span class="small soft" title={x.checked ? when(x.checked) : undefined}>{x.checking ? "Checking …" : x.checked ? `Checked ${ago(x.checked)}` : ""}</span>}
+      {up && !x.checking && x.failed && (!x.checked || Date.parse(x.failed) > Date.parse(x.checked)) && <span class="small warn" title={when(x.failed)}>The last check failed. It's tried again soon.</span>}
       {up && <button type="button" disabled={x.checking || d.busy} onClick={() => act("/docker/updates")}>Check for updates</button>}
       {up && ready > 0 && <button type="button" disabled={d.busy} onClick={updateAll}>{busy ?? `Update all (${ready})`}</button>}
       <button type="button" class="main" onClick={() => adding(true)}>Add</button></div>}</Subs>

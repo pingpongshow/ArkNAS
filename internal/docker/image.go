@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Found is what an image says about itself.
@@ -288,6 +289,9 @@ type Space struct {
 	Containers Part `json:"containers"` // what they wrote outside of their folders
 	Volumes    Part `json:"volumes"`
 	Builds     Part `json:"builds"` // what is kept to make images faster the next time
+	// At is when Docker added it up, and Busy says that it's doing so again now.
+	At   time.Time `json:"at,omitzero"`
+	Busy bool      `json:"busy,omitempty"`
 }
 
 // Part is one kind of these.
@@ -328,12 +332,90 @@ type usage struct {
 	}
 }
 
-// Space adds it up. Docker takes a while for it if there is much.
-func (m *Manager) Space(ctx context.Context) (s Space, err error) {
-	var u usage
-	if err = m.Engine.do(ctx, "GET", "/system/df", nil, &u); err != nil {
+// spaceAge is how old what Docker added up may be before it's added up again, in the
+// background, while the last one is shown.
+var spaceAge = 2 * time.Minute
+
+// df is what Docker adds up, as it was last: at once if it's there, and then it's added up again
+// in the background if it's old. Only the first time, or with fresh, it waits. It's only done
+// once at a time. Docker walks through what each container wrote and each of its own places for
+// it, which takes minutes with much there.
+func (m *Manager) df(ctx context.Context, fresh bool) (u usage, at time.Time, busy bool, err error) {
+	m.spaceMu.Lock()
+	have := !m.spaceAt.IsZero()
+	if have && !fresh {
+		u, at = m.spaceU, m.spaceAt
+		if time.Since(at) > spaceAge || m.spaceStale {
+			m.spaceRun()
+		}
+		busy = m.spaceOver != nil
+		m.spaceMu.Unlock()
+		return u, at, busy, nil
+	}
+	if fresh && m.spaceOver != nil && !m.spaceBegan.After(m.spaceAsked) {
+		m.spaceAgain = true // the one that runs began before something changed
+	}
+	over := m.spaceRun()
+	m.spaceMu.Unlock()
+	select {
+	case <-ctx.Done():
+		return u, at, false, ctx.Err()
+	case <-over:
+	}
+	m.spaceMu.Lock()
+	defer m.spaceMu.Unlock()
+	if m.spaceErr != nil {
+		return u, at, false, m.spaceErr
+	}
+	return m.spaceU, m.spaceAt, m.spaceOver != nil, nil
+}
+
+// spaceRun begins to add it up, unless that is being done. It returns what ends when it's done.
+// The caller holds spaceMu.
+func (m *Manager) spaceRun() chan struct{} {
+	if m.spaceOver != nil {
+		return m.spaceOver
+	}
+	over := make(chan struct{})
+	m.spaceOver, m.spaceBegan, m.spaceStale = over, time.Now(), false
+	go func() {
+		for {
+			ctx, end := context.WithTimeout(context.Background(), 30*time.Minute)
+			var u usage
+			err := m.Engine.do(ctx, "GET", "/system/df", nil, &u)
+			end()
+			m.spaceMu.Lock()
+			if m.spaceAgain {
+				m.spaceAgain, m.spaceBegan = false, time.Now()
+				m.spaceMu.Unlock()
+				continue
+			}
+			if m.spaceErr = err; err == nil {
+				m.spaceU, m.spaceAt = u, time.Now()
+			}
+			m.spaceOver = nil
+			m.spaceMu.Unlock()
+			close(over)
+			return
+		}
+	}()
+	return over
+}
+
+// Changed says that what Docker keeps changed, so that it's added up anew.
+func (m *Manager) Changed() {
+	m.spaceMu.Lock()
+	defer m.spaceMu.Unlock()
+	m.spaceStale, m.spaceAsked = true, time.Now()
+}
+
+// Space adds it up, or says what it was a short while ago. With fresh, it waits for Docker.
+func (m *Manager) Space(ctx context.Context, fresh bool) (s Space, err error) {
+	u, at, busy, err := m.df(ctx, fresh)
+	if err != nil {
 		return s, err
 	}
+	s.At, s.Busy = at, busy
 	s.Images = Part{Count: len(u.Images), Bytes: u.LayersSize}
 	for _, i := range u.Images {
 		if i.Containers <= 0 {
@@ -365,21 +447,30 @@ func (m *Manager) Space(ctx context.Context) (s Space, err error) {
 
 var unnamed = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// Volumes lists the places that Docker itself keeps.
+// Volumes lists the places that Docker itself keeps. The list is as it is now, and the sizes
+// as they were added up last: adding them up takes long.
 func (m *Manager) Volumes(ctx context.Context) ([]VolumeSeen, error) {
-	var u usage
-	if err := m.Engine.do(ctx, "GET", "/system/df?type=volume", nil, &u); err != nil {
+	var l struct {
+		Volumes []struct {
+			Name   string
+			Labels map[string]string
+		}
+	}
+	if err := m.Engine.do(ctx, "GET", "/volumes", nil, &l); err != nil {
 		return nil, err
 	}
 	bs, err := m.Engine.Boxes(ctx)
 	if err != nil {
 		return nil, err
 	}
+	u, _, _, _ := m.df(ctx, false)
 	out := []VolumeSeen{}
-	for _, v := range u.Volumes {
+	for _, v := range l.Volumes {
 		x := VolumeSeen{Name: v.Name, Bytes: -1, Stack: v.Labels[project], Used: []string{}, Bare: unnamed.MatchString(v.Name)}
-		if v.UsageData != nil {
-			x.Bytes = v.UsageData.Size
+		for _, o := range u.Volumes {
+			if o.Name == v.Name && o.UsageData != nil && o.UsageData.Size >= 0 {
+				x.Bytes = o.UsageData.Size
+			}
 		}
 		for _, b := range bs {
 			for _, p := range b.Mounts {
@@ -411,6 +502,7 @@ func (m *Manager) DropVolume(ctx context.Context, name string) error {
 			return errors.New("it's used by " + strings.Join(v.Used, ", "))
 		}
 		bad = append(bad, m.Engine.do(ctx, "DELETE", "/volumes/"+url.PathEscape(v.Name), nil, nil))
+		m.Changed()
 	}
 	if !found && name != "unused" {
 		return fmt.Errorf("there is no place %s", name)
@@ -420,6 +512,7 @@ func (m *Manager) DropVolume(ctx context.Context, name string) error {
 
 // DropBuilds removes what is only kept to make images faster.
 func (m *Manager) DropBuilds(ctx context.Context) error {
+	defer m.Changed()
 	return m.Engine.do(ctx, "POST", "/build/prune?all="+strconv.FormatBool(true), nil, nil)
 }
 

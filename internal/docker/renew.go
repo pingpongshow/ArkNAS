@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -42,6 +43,9 @@ type found struct {
 	Digest string    `json:"digest"`
 	Since  time.Time `json:"since"`
 	Tries  int       `json:"tries,omitempty"` // how often it was taken, and didn't work
+	// Checked is when it was asked the last time, and the answer came. With it, a newer version
+	// is still known after a restart.
+	Checked time.Time `json:"checked,omitzero"`
 }
 
 const most = 3 // then it's left to somebody
@@ -52,6 +56,16 @@ func (m *Manager) loadFound() {
 	m.found = map[string]found{}
 	if b, err := os.ReadFile(m.foundFile()); err == nil {
 		json.Unmarshal(b, &m.found)
+	}
+}
+
+// knownAgain takes what was found before a restart, where nothing newer is known. The caller
+// holds mu.
+func (m *Manager) knownAgain() {
+	for r, f := range m.found {
+		if _, ok := m.updates[r]; !ok && f.Digest != "" {
+			m.updates[r] = update{Digest: f.Digest, Checked: cmp.Or(f.Checked, f.Since)}
+		}
 	}
 }
 

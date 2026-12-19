@@ -17,8 +17,7 @@ export function Make(p: Page) {
   if (how === "template" && what) return <Begin key={what} p={p} os={"template:" + what} title={what} />;
   if (how) { const s = v.data?.systems.find(q => q.key === how); return s ? <Begin key={how} p={p} os={how} system={s} title={s.name} from={s.ready} /> : v.data ? <Note kind="warn">There is no such system. <Link to="/vms/new">Choose one</Link></Note> : <Wrong error={v.error} />; }
   return <div class="one"><Top /><Wrong error={v.error} />{v.data && <>
-    <h2 class="vmhead">Which system will it have?</h2><p class="soft">Each begins with values that suit it. You can change everything afterwards.</p>
-    {groups.map(([k, t]) => <section key={k} class="vmgroup"><h3>{t}</h3><div class="vmsystems">{v.data!.systems.filter(q => q.group === k).map(q => <button type="button" key={q.key} onClick={() => go("/vms/new/" + q.key)}><Sign of={q.key} large /><span><strong>{q.name}</strong><small>{q.description}</small>{q.warning && <small class="warn">It gets no more repairs.</small>}</span></button>)}</div></section>)}
+    <div role="group" aria-label="System">{groups.map(([k, t]) => <section key={k} class="vmgroup"><h3>{t}</h3><div class="vmsystems">{v.data!.systems.filter(q => q.group === k).map(q => <button type="button" key={q.key} onClick={() => go("/vms/new/" + q.key)}><Sign of={q.key} large /><span><strong>{q.name}</strong><small>{q.description}</small></span></button>)}</div></section>)}</div>
     <h2 class="vmhead">Other ways</h2><Ways me={p.me} templates={v.data} set={v.set} /></>}</div>;
 }
 

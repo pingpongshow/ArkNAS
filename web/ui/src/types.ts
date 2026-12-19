@@ -1611,6 +1611,7 @@ export interface DockerLooking {
   risks?: string[];
   start: boolean;
   updates?: string;
+  web?: Record<string, string>;
 }
 
 export interface DockerMistake {
@@ -1707,6 +1708,7 @@ export interface DockerSeen {
   folders: DockerFolderSeen[];
   from?: string;
   group?: string;
+  guess?: boolean;
   icon: boolean;
   id?: string;
   image: string;
@@ -1720,6 +1722,7 @@ export interface DockerSeen {
   pages?: DockerPages;
   ports: DockerPortSeen[];
   recipe?: string;
+  service?: string;
   stack?: string;
   start: boolean;
   state: string;
@@ -1731,7 +1734,9 @@ export interface DockerSeen {
 }
 
 export interface DockerSpace {
+  at?: string;
   builds: DockerPart;
+  busy?: boolean;
   containers: DockerPart;
   images: DockerPart;
   volumes: DockerPart;
@@ -1751,6 +1756,7 @@ export interface DockerStack {
   risks?: string[];
   start: boolean;
   updates?: string;
+  web?: Record<string, string>;
 }
 
 export interface DockerStackLook {
@@ -1803,6 +1809,7 @@ export interface DockerView {
   apps: DockerSeen[];
   checked?: string;
   checking?: boolean;
+  failed?: string;
   notes: string[];
   stacks: DockerStackSeen[];
   state: string;

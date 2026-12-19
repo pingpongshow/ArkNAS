@@ -416,6 +416,9 @@ func run() error {
 			var out, bad bytes.Buffer
 			c := exec.CommandContext(ctx, "arknas-system", args...)
 			c.Stdin, c.Stdout, c.Stderr = in, &out, &bad
+			// Asked to end, it first unmounts what it has mounted of the stick.
+			c.Cancel = func() error { return c.Process.Signal(syscall.SIGTERM) }
+			c.WaitDelay = 30 * time.Second
 			err := c.Run()
 			return out.Bytes(), update.Said(bad.Bytes(), err)
 		}}
@@ -535,7 +538,7 @@ func run() error {
 		return out
 	}
 	nets.Paused = firewall.Linux{}.Paused
-	s.Lines.Grace = 10 * time.Minute
+	s.Lines.Grace = terminal.Grace
 	go s.Lines.Watch()
 	wall := &firewall.Manager{Tailscale: func() (bool, firewall.Tail) {
 		x := tails.Settings()

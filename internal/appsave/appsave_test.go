@@ -83,7 +83,10 @@ func TestBunches(t *testing.T) {
 		u("peer", "vpn", "/mnt/user/appdata/peer"),
 		u("browser", "", "/mnt/user/appdata", "/mnt/user"),
 		u("left", "", "/mnt/user/appdata/left"),
+		u("books", "", "/mnt/user/appdata/books"),
+		u("books-db", "", "/mnt/user/appdata/books-db"),
 	}
+	us[len(us)-2].With, us[len(us)-1].With = []string{"books-db"}, []string{"books"} // an app and its database
 	s := Usual
 	s.Leave = []string{"left"}
 	var l []string
@@ -95,7 +98,7 @@ func TestBunches(t *testing.T) {
 		slices.Sort(n)
 		l = append(l, fmt.Sprint(n)+fmt.Sprint(b.parts))
 	}
-	want := []string{"[one][/mnt/user/appdata/one]", "[data page][/mnt/cache/appdata/both]", "[peer vpn][/mnt/user/appdata/peer /mnt/user/appdata/vpn]", "[browser][]"}
+	want := []string{"[one][/mnt/user/appdata/one]", "[data page][/mnt/cache/appdata/both]", "[peer vpn][/mnt/user/appdata/peer /mnt/user/appdata/vpn]", "[browser][]", "[books books-db][/mnt/user/appdata/books /mnt/user/appdata/books-db]"}
 	if strings.Join(l, " ") != strings.Join(want, " ") {
 		t.Errorf("\n%q\n%q", l, want)
 	}

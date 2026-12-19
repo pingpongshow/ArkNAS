@@ -79,6 +79,10 @@ type Session struct {
 // ErrMany is for somebody who opens very many.
 var ErrMany = rest.Fail(http.StatusConflict, "refused", "too many terminals are open. Close some of them first")
 
+// Grace is how long a terminal goes on without a window that shows it, such as while the
+// browser is closed or the computer sleeps. Before 0.3.7 it was 10 minutes.
+const Grace = 2 * time.Hour
+
 // Open opens one for somebody. may says whether they're still allowed to have it.
 func (h *Hub) Open(title, owner string, open func(id string) (Line, error), may func() bool) (*Session, error) {
 	b := make([]byte, 16)

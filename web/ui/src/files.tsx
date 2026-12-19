@@ -222,7 +222,6 @@ function Pane({ at, go, active, wake, alone, view, tick, act, picked, close }: {
           <tbody>{shown.map(e => <tr key={e.name} {...line(e)}>{!only && <td class="pick">{tick1(e)}</td>}<td class="name"><span class="what"><Icon name={face(e, at)} size={18} /><span>{name(e)}</span></span></td>{!only && <><td class="n nowrap">{e.kind === "file" ? bytes(e.bytes) : ""}</td><td class="small nowrap">{when(e.time)}</td>{user && alone && !hits && <td class="small extra">{e.on ? called("/mnt/" + e.on) : ""}</td>}</>}<td class="act">{!only && <Menu dots label={`What to do with ${e.name}`} items={items([e.name])} />}</td></tr>)}</tbody></table>}
       {rows.length > most && <p class="in"><button type="button" onClick={() => show(most + 1000)}>Show more ({number(rows.length - most)})</button></p>}</div>
     {v?.more && !hits ? <p class="small soft">{number(v.more)} others aren't shown, because this folder is so large.</p> : null}
-    {loose && !user && !/^\/mnt\/(disks|remotes)/.test(at) && alone && <p class="small soft">This is what one disk or pool has. Files of a share can be on several. <button type="button" class="link" onClick={() => go("/mnt/user")}>Look at the shares</button> to see them together.</p>}
     {pop && <Popup at={pop} items={items(chosen)} close={() => { menu(undefined); list.current?.querySelector<HTMLElement>("[tabindex='0']")?.focus({ preventScroll: true }); }} />}
   </section>;
 }

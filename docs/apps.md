@@ -30,6 +30,21 @@ Under each list, Sources counts what it leaves out: entries that need a newer Ar
 
 How a list is written is described in the README of ArkNAS's own list.
 
+### What comes first
+
+A list can put some of its programs first with a file `featured.toml` in its top folder, beside `apps` and `plugins`. It names programs by their file names, without `.toml`:
+
+```toml
+# First among "Good to begin with", in this order. The others marked good follow by title.
+good = ["marquee", "immich", "jellyfin", "plex"]
+
+# First in a kind on the Apps page, in this order. Then those marked good, then the rest by title.
+[kinds]
+Media = ["marquee", "jellyfin", "immich", "plex"]
+```
+
+A program comes into "Good to begin with" only with `good = true` in its own file; this file only orders. Names that aren't in the list, or are in another kind, are left out, and keys that ArkNAS doesn't know are ignored. Searches still put what fits the words best first; between equals, programs named under `good` come first. A list only orders its own programs. Versions before 0.3.7 don't read the file, and it doesn't harm them.
+
 ## Any other program
 
 Open Docker and choose "Add". There are several ways, and all lead to the same form, where you look at everything before it starts:
@@ -59,6 +74,10 @@ Choose a container on the page Docker, then "Edit" in its menu.
 | What will be run | The same as a "docker run" line, as a file for Compose, or as a template |
 
 **"Privileged: full access to the server's hardware"** lets a program do everything that the server can. Few need that. The page warns you, as it does if a program gets Docker's socket or a folder of the system.
+
+### Pages of a Compose group's containers
+
+A Compose group has no settings per container, so its containers' pages are set in the group, under Values, Web pages, such as `http://[IP]:[PORT:8080]/`. What is set there wins over a label in the file (`org.arknas.webui`, or Unraid's `net.unraid.docker.webui`), so the file needn't be changed. If neither says one, and the container publishes exactly one TCP port that answers as a web page, that port is used; the field shows it with "(found)". Databases aren't asked.
 
 ## The network types
 

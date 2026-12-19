@@ -1,15 +1,20 @@
 // What Docker keeps: images, places of its own, and networks.
 import type { Page } from "./main";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { bytes, call, useGet, when } from "./api";
 import { Subs } from "./dockerparts";
 import type * as T from "./types";
 import { Card, Link, Note, Sure, Tag, useDo, Wrong } from "./ui";
 
 type Got<X> = { data?: X; again: () => void };
-/** Where Docker's space goes. Docker takes a while to add it up, so it's only asked once. */
+/** What the server said last, so that it's there at once when the page is opened again. */
+let kept: T.DockerSpace | undefined;
+
+/** Where Docker's space goes. Docker takes a while to add it up, so the server keeps what it said, and adds it up again in the background. */
 export function Space({ v, change, done }: { v: Got<T.DockerSpace> & { set: (x: T.DockerSpace) => void }; change: boolean; done?: () => void }) {
-  const [sure, ask] = useState(false), s = v.data;
+  const [sure, ask] = useState(false), s = v.data ?? kept;
+  if (v.data) kept = v.data;
+  useEffect(() => { if (v.data?.busy) { const t = setTimeout(v.again, 3000); return () => clearTimeout(t); } }, [v.data]);
   const one = (name: string, p: T.DockerPart | undefined, what: string, more?: preact.ComponentChildren) => <div><span>{name}</span><strong>{p ? bytes(p.bytes) : "…"}</strong><small>{p && what}{p && p.free > 0 && <><br />{bytes(p.free)} of it isn't used</>}</small>{more}</div>;
   return <><div class="stats">
     {one("Images", s?.images, s?.images.count === 1 ? "1 image" : `${s?.images.count} images`)}

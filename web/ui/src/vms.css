@@ -1,7 +1,7 @@
 /* vms: what only the pages of virtual machines, CPU pinning and boot options need */
 .vmsign { --tint: 210; width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 9px; background: hsl(var(--tint) 45% 50% / .16); color: color-mix(in srgb, hsl(var(--tint) 75% 48%) 62%, var(--ink)); }
 .vmsign svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .vmsign svg.icon { stroke-width: 1.5; }
-.vmsign text { fill: currentColor; stroke: none; font-weight: 700; text-anchor: middle; dominant-baseline: middle; font-family: system-ui, sans-serif; }
+.vmsign svg.solid { fill: currentColor; stroke: none; } .vmsign text { fill: currentColor; stroke: none; font-weight: 700; text-anchor: middle; dominant-baseline: middle; font-family: system-ui, sans-serif; }
 .vmsign.large { width: 56px; height: 56px; border-radius: 12px; } .vmsign.large svg { width: 42px; height: 42px; } .vmsign.plain { background: var(--accent-wash); color: var(--accent); } .vmsign.plain svg { width: 34px; height: 34px; }
 
 .vmtable td { vertical-align: top; padding: .7rem .6rem; } .vmtable tbody tr.out > td { border-bottom: 0; } .vmtable .vmname { min-width: 15rem; } .vmtable .vmname > .row { flex-wrap: nowrap; gap: .8rem; } .vmtable .vmname strong { font-size: 1.05em; } .vmtable .vmname .menu { flex: none; } .vmtable .small.soft, .vmtable .warn { max-width: 26rem; }

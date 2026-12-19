@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -506,10 +507,15 @@ func TestDrivers(t *testing.T) {
 	iso := make([]byte, 3<<20)
 	copy(iso[markAt:], "CD001")
 	short := 0
-	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+	var plain atomic.Int32
+	p := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { plain.Add(1) }))
+	defer p.Close()
+	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 		switch q.URL.Path {
-		case "/stable-virtio/virtio-win.iso":
-			http.Redirect(w, q, "/archive-virtio/virtio-win-0.1.285-1/virtio-win-0.1.285.iso", http.StatusFound)
+		case "/stable-virtio/virtio-win.iso": // as the makers do, to plain HTTP
+			http.Redirect(w, q, "http://"+q.Host+"/archive-virtio/virtio-win-0.1.285-1/virtio-win-0.1.285.iso", http.StatusMovedPermanently)
+		case "/elsewhere.iso":
+			http.Redirect(w, q, p.URL+"/x.iso", http.StatusFound)
 		case "/archive-virtio/virtio-win-0.1.285-1/virtio-win-0.1.285.iso", "/archive-virtio/virtio-win-0.1.96-1/virtio-win-0.1.96.iso":
 			b := iso
 			if strings.Contains(q.URL.Path, "0.1.96") {
@@ -523,10 +529,19 @@ func TestDrivers(t *testing.T) {
 		}
 	}))
 	defer s.Close()
-	d := Depot{Base: s.URL + "/"}
+	d := Depot{Base: s.URL + "/", HTTP: s.Client()}
 	x, err := d.Newest(t.Context())
-	if err != nil || x.Version != "0.1.285" || x.Bytes != int64(len(iso)) || !strings.HasSuffix(x.From, "0.1.285.iso") {
+	if err != nil || x.Version != "0.1.285-1" || x.Bytes != int64(len(iso)) || !strings.HasPrefix(x.From, "https://") || !strings.HasSuffix(x.From, "0.1.285.iso") {
 		t.Fatal(x, err)
+	}
+	if y, err := d.One(t.Context(), x.Version); err != nil || y != x {
+		t.Error("the newest by its version", y, err)
+	}
+	if _, err := d.head(t.Context(), "elsewhere.iso", ""); err == nil || plain.Load() != 0 {
+		t.Error("plain HTTP was used", err, plain.Load())
+	}
+	if _, err := (Depot{Base: p.URL + "/"}).Newest(t.Context()); err == nil {
+		t.Error("plain HTTP was used")
 	}
 	l, err := d.Older(t.Context())
 	if err != nil || len(l) != 3 || l[0].Version != "0.1.285-1" || l[1].Version != "0.1.271-2" || l[2].Version != "0.1.96-1" {
@@ -543,6 +558,9 @@ func TestDrivers(t *testing.T) {
 	}
 	if err := m.GetDrivers(t.Context(), "", step); err == nil {
 		t.Error("it was loaded twice")
+	}
+	if err := m.GetDrivers(t.Context(), "0.1.285-1", step); err == nil || !strings.Contains(err.Error(), "there already") {
+		t.Error("the newest by its version isn't the same file", err)
 	}
 	if err := m.GetDrivers(t.Context(), "0.1.96-1", step); err == nil || len(c.files) != 1 {
 		t.Error("a page isn't a disc", c.files)
