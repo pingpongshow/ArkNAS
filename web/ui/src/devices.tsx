@@ -2,7 +2,7 @@
 import type { Page } from "./main";
 import { useState } from "preact/hooks";
 import { bytes, call, capital, sentence, useGet } from "./api";
-import { bayOf, Kind, kinds, known, pcie, slowLink, slowNet, speed } from "./gear";
+import { bayOf, Kind, kinds, known, linkNote, pcie, slowLink, slowNet, speed } from "./gear";
 import { Icon } from "./icons";
 import { Power } from "./power";
 import type * as T from "./types";
@@ -34,7 +34,7 @@ export function Devices({ me }: Page) {
   const one = (x: T.GearDevice) => { const [kind, says] = state(x), is = open === x.id, n = x.nets?.map(y => v.nets.find(z => z.name === y)).find(Boolean), slow = slowLink(x.link) || (n ? slowNet(n) : "");
     return <section key={x.id} class="gearRow"><div class="top"><button type="button" class="quiet" aria-expanded={is} onClick={() => show(is ? "" : x.id)}><Kind of={x.sort} /><span class="name"><strong>{known(x.name) || word("Unknown")}</strong><span class="small soft">{x.class && known(x.name) !== x.name ? `${x.class}. ` : ""}{x.name}</span></span><span class={"small " + (kind || "soft")}>{says}{slow && <><br /><span class="warn">Slower than it could be</span></>}</span></button><span class="do">{reserve(x)}</span></div>
       {is && <div class="in"><dl class="facts"><dt>Kind</dt><dd>{x.class}</dd><dt>Address</dt><dd class="mono">{x.id}</dd><dt>Number</dt><dd class="mono">{x.number}</dd><dt>Driver</dt><dd>{x.driver ? <Link to={"/tools/drivers?find=" + encodeURIComponent(x.driver)}><span class="mono">{x.driver}</span></Link> : "none"}</dd>{x.link && <><dt>Connection</dt><dd>{pcie(x.link.speed, x.link.width)} now, at most {pcie(x.link.most_speed, x.link.most_width)}</dd></>}{n && <><dt>Network</dt><dd><span class="mono">{n.name}</span>, {n.plugged ? n.mbit ? speed(n.mbit) : word("connected") : "no cable"}</dd></>}{x.group && <><dt>Group</dt><dd>{x.group}{same(x).length > 0 ? <>, together with {same(x).map(y => known(y.name)).join(", ")}</> : ", alone"}</dd></>}</dl>
-        {slow && <p class="warn small">{slow}</p>}{x.busy && x.sort !== "board" && <p class="small soft">It can't be given to a machine, because {x.busy}.</p>}
+        {slow ? <p class="warn small">{slow}</p> : linkNote(x.link) && <p class="small soft">{linkNote(x.link)}</p>}{x.busy && x.sort !== "board" && <p class="small soft">It can't be given to a machine, because {x.busy}.</p>}
         {x.disks.length > 0 && <ul class="plainList small">{x.disks.map(disk)}</ul>}{!!x.ports && <p class="small soft">{x.ports === 1 ? "1 port" : `${x.ports} ports`}, {x.ports - (x.ports_used ?? 0)} free</p>}
         {change && x.can_reset && (!x.driver || x.held) && <p><button type="button" onClick={() => again(x)}>Reset it …</button></p>}</div>}
       {!is && x.sort === "drives" && x.disks.length > 0 && <ul class="plainList small under">{x.disks.map(disk)}</ul>}</section>; };

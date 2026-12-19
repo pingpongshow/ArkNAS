@@ -86,6 +86,7 @@ func (s *Server) place(_ http.ResponseWriter, q *http.Request) (any, error) {
 	}
 	if s.Pools != nil {
 		if x, ok := s.Pools.Standing(name); ok {
+			p.Pool = name
 			p.Ready, p.Health, p.Why = x.Why == "" && x.Open, string(x.Grade), x.Why
 			if p.Ready && on == "" { // it was just closed
 				p.Ready, p.Why = false, "the pool isn't open"

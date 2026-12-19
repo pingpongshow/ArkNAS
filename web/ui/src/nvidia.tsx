@@ -16,7 +16,7 @@ export function Nvidia({ me }: Page) {
     <PackWrong p={p} /><PackNotes v={v} next="The new one is used as soon as no container needs the cards, or after a restart." />
     <div class="plugtwo"><div>
       <Card title="Driver" icon="chip" right={<PackState v={v} />}><div class="stack">
-        {v.package ? <dl class="plugfacts"><dt>Version</dt><dd>{v.package.version}</dd><dt>Kind</dt><dd>{v.package.kind === "open" ? "Nvidia's open kernel module" : "Nvidia's closed kernel module"}</dd><dt>For the kernel</dt><dd class="mono">{v.package.kernel}</dd><dt>Licence</dt><dd>{v.package.licence}</dd></dl>
+        {v.package ? <dl class="plugfacts"><dt>Version</dt><dd>{v.package.version}</dd><dt>Kind</dt><dd>{v.package.kind === "open" ? "Nvidia's open kernel module" : "Nvidia's closed kernel module"}</dd><dt>For the kernel</dt><dd class="mono">{v.package.kernel}</dd><dt>Licence</dt><dd>{v.package.licence}</dd>{v.folder && <><dt>Kept in</dt><dd class="mono">{v.folder}</dd></>}</dl>
           : <p>Nvidia's proprietary driver, built and signed for each ArkNAS version and kept on the boot drive.</p>}
         {change && <PackGet p={p} first="Install the driver" />}
         {change && v.package && <PackRemove p={p} title="Remove Nvidia's driver?"><p>Containers that use a card don't start without it.{boxes.length > 0 && ` Now these use one: ${boxes.join(", ")}.`}</p></PackRemove>}</div></Card>

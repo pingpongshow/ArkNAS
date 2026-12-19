@@ -56,7 +56,7 @@ export function DockerSettings({ me, pools }: Page) {
     <Card title="Where files are kept" icon="folder"><div class="stack">
       <Field label="Docker's files" help={open.length || x.pool ? "An SSD is best." : "Make or open a pool first. An SSD is best."}><Select value={x.pool} set={pool => put({ pool })} of={(x.pool ? open : ["", ...open]).map((p): [string, string] => [p, p || "no pool"])} /></Field>
       {was.enabled && was.pool && x.pool !== was.pool && <Note kind="warn">All containers are made anew on the pool {x.pool}, and their images are loaded again. Their folders stay where they are. What a container stored anywhere else is left behind on {was.pool}.</Note>}
-      <Folder label="App files" help="Default folder for app files." value={x.appdata} set={appdata => put({ appdata })} of="docker" required /></div></Card>
+      <Folder label="App files" help="Default folder for app files: in a share, or a pool's top folder." value={x.appdata} set={appdata => put({ appdata })} of="docker" required /></div></Card>
     {about.data && !about.data.data && shareOf(was.appdata) && me.can.includes("shares:change") && <Place path={was.appdata} change={change} again={about.again} />}
     <Card title="Limits" icon="gauge"><div class="stack">
       <Field label="Container processes limit" help="0 is no limit.">{few("processes", 0, 4194304)}</Field></div></Card>

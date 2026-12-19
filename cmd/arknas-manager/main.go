@@ -57,6 +57,7 @@ import (
 	"arrayinspect/internal/settings"
 	"arrayinspect/internal/sshd"
 	"arrayinspect/internal/stick"
+	"arrayinspect/internal/sysdir"
 	"arrayinspect/internal/tailnet"
 	"arrayinspect/internal/task"
 	"arrayinspect/internal/terminal"
@@ -294,6 +295,8 @@ func run() error {
 	tasks := &task.Runner{File: filepath.Join(private, "tasks")}
 	boxes := &docker.Manager{Probe: docker.Probe, Safe: s.IsSafe, Dir: filepath.Join(config, "docker"), Run: filepath.Join(private, "docker"), Persist: persistSoon, Engine: docker.Dial(docker.Socket), Tasks: tasks,
 		Host: &docker.Linux{Storage: patient(), Run: "/run/arknas/docker"}, Log: func(s string) { log.Print(s) }}
+	boxes.Pool = boxes.Host.(*docker.Linux).Pool
+	system := &sysdir.Finder{Storage: patient(), Ready: place, Docker: func() string { return boxes.Settings().Pool }}
 	boxes.Shipped = appstore.Picture
 	boxes.Home = func() (out []string) {
 		for _, a := range (&names.Avahi{}).Addresses() {
@@ -332,7 +335,7 @@ func run() error {
 	tasks.Handle(manage.SetupTask, s.SetupWork)
 	tasks.Handle(manage.BringApps, s.SaveTask)
 	s.Saves = &appsave.Manager{File: filepath.Join(config, "appsave.toml"), Persist: persist, Boxes: boxes, Tar: appsave.GNU{}, Log: func(s string) { log.Print(s) }, Told: s.Saved,
-		Server: func() (string, []byte, error) { n, b, _, err := s.Packed(""); return n, b, err }}
+		Server: func() (string, []byte, error) { n, b, _, err := s.Packed(""); return n, b, err }, AppFiles: func() string { return boxes.Settings().Data }}
 	if err := s.Saves.Load(); err != nil {
 		log.Print(err)
 	}
@@ -355,7 +358,7 @@ func run() error {
 		log.Print(err)
 	}
 	s.Scripts = own
-	s.Python = &python.Manager{File: filepath.Join(config, "python.toml"), Persist: persist, Host: python.Linux{Ready: place}, Scripts: own.List, Log: func(s string) { log.Print(s) }}
+	s.Python = &python.Manager{File: filepath.Join(config, "python.toml"), Persist: persist, Host: python.Linux{System: system.Folder}, Scripts: own.List, Log: func(s string) { log.Print(s) }}
 	if err := s.Python.Load(); err != nil {
 		log.Print(err)
 	}
@@ -596,7 +599,7 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 	s.Extra = &extra.Manager{Name: extra.Nvidia, What: "the driver for graphics cards", Safe: s.IsSafe, File: filepath.Join(config, "extra.toml"), Persist: persist, Run: "/run/arknas/extra", Trust: s.Update.Trust, From: s.Update.From, Client: &http.Client{Timeout: time.Hour}, Log: func(s string) { log.Print(s) },
-		Host: &extra.Linux{Run: "/run/arknas/extra", Ready: place}, Away: &extra.Away{Flag: filepath.Join(config, "nouveau-off"), Conf: "/run/modprobe.d/arknas-nouveau.conf", Sys: "/sys"}}
+		Host: &extra.Linux{Run: "/run/arknas/extra", System: system.Folder}, Away: &extra.Away{Flag: filepath.Join(config, "nouveau-off"), Conf: "/run/modprobe.d/arknas-nouveau.conf", Sys: "/sys"}}
 	if err := s.Extra.Load(); err != nil {
 		log.Print(err)
 	}
@@ -610,7 +613,7 @@ func run() error {
 	// Programs for graphics of Intel and AMD. Nothing needs them to run, so they wait for the storage.
 	tools := func(name, what string) *extra.Manager {
 		m := &extra.Manager{Name: name, What: what, Safe: s.IsSafe, File: filepath.Join(config, "extra-"+name+".toml"), Persist: persist, Run: "/run/arknas/extra", Trust: s.Update.Trust, From: s.Update.From, Client: &http.Client{Timeout: time.Hour}, Log: func(s string) { log.Print(s) },
-			Host: &extra.Tools{Linux: extra.Linux{Run: "/run/arknas/extra", Ready: place}}}
+			Host: &extra.Tools{Linux: extra.Linux{Run: "/run/arknas/extra", System: system.Folder}}}
 		if err := m.Load(); err != nil {
 			log.Print(err)
 		}

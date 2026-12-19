@@ -1,7 +1,7 @@
 // Containers: the list, and where its parts are.
 import type { Page } from "./main";
 import { useState } from "preact/hooks";
-import { ago, bytes, call, sentence, useGet, spell } from "./api";
+import { ago, bytes, call, sentence, useGet, spell, when } from "./api";
 import { Icon } from "./icons";
 import { Saves } from "./appsave";
 import { Compose } from "./dockercompose";
@@ -54,6 +54,7 @@ const Ports = ({ l, few }: { l: { o: T.DockerSeen; q: T.DockerPortSeen }[]; few?
 
 function List({ me }: Page) {
   const v = useGet<T.DockerView>("/docker", 3), d = useDo(), [gone, drop] = useState<{ app?: T.DockerSeen; group?: T.DockerStackSeen }>(), [log, read] = useState<{ name: string; stack?: boolean }>(), [all, ask] = useState(false), [add, adding] = useState(false), [find, seek] = useState(""), [look, picture] = useState<T.DockerSeen>(), [tie, bind] = useState<{ was?: string; name: string; apps: string[] }>();
+  const [busy, step] = useState<string>(), [failed, fail] = useState<string[]>([]);
   const [wide, fold] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("open groups") ?? "[]"); } catch { return []; } }), use = useGet<Record<string, T.DockerLoad>>(v.data?.state === "running" && v.data.apps.some(a => a.state === "running") ? "/docker/use" : null, 5);
   const change = me.can.includes("docker:change"), x = v.data;
   const act = (path: string) => d.go(async () => { await call("POST", path); v.again(); });
@@ -102,12 +103,29 @@ function List({ me }: Page) {
       <td data-label="Starts with the server" class="small">{s ? <input type="checkbox" aria-label={`${b.name} starts with the server`} checked={s.start} disabled={!change || d.busy} onChange={() => d.go(async () => { const o = await call<T.DockerStack>("GET", group(s.name)); await call("PUT", group(s.name), { ...o, start: !s.start, go: false }); v.again(); })} /> : mine.length ? <input type="checkbox" aria-label={`${b.name} starts with the server`} checked={starts === mine.length} ref={e => { if (e) e.indeterminate = starts > 0 && starts < mine.length; }} disabled={!change || d.busy} onChange={() => d.go(async () => { for (const o of mine) await call("PUT", at(o.name, "/start"), { start: starts < mine.length, order: o.order, wait_seconds: o.wait_seconds ?? 0 }); v.again(); })} /> : <span class="soft">–</span>}</td>
     </tr>, ...(on ? b.apps.filter(o => !words.length || fits(o) || words.every(w => b.name.toLowerCase().includes(w))).map(o => row(o, true)) : [])];
   };
+  // One after the other: groups, then containers. One that fails doesn't stop the others.
+  const updateAll = () => d.go(async () => {
+    const l: [string, string][] = [...newer.map((s): [string, string] => [s.name, group(s.name, "/update")]), ...updates.map((a): [string, string] => [a.name, at(a.name, "/update")])], bad: string[] = [];
+    fail([]);
+    try {
+      for (const [i, [name, path]] of l.entries()) {
+        step(`Updating ${i + 1} of ${l.length} …`);
+        try {
+          let t = (await call<{ task?: T.TaskTask }>("POST", path)).task;
+          while (t && (t.state === "waiting" || t.state === "running")) { await new Promise(r => setTimeout(r, 2000)); t = await call<T.TaskTask>("GET", "/tasks/" + t.id); }
+          if (t?.state === "failed") bad.push(name);
+        } catch { bad.push(name); }
+      }
+    } finally { step(undefined); fail(bad); v.again(); }
+  });
   const none = !x.apps.length && !x.stacks.length, ready = updates.length + newer.length, shown = bunches(x.apps, x.stacks).filter(o => !words.length || ("key" in o ? o.apps.some(fits) || words.every(w => o.name.toLowerCase().includes(w)) : fits(o)));
   return <>
     <Subs now="">{change && !none && <div class="row acts"><Menu label="All containers" items={[
-      up && ["Look for updates", () => act("/docker/updates"), "search"], up && ready > 0 && [`Update all (${ready})`, () => d.go(async () => { for (const s of newer) await call("POST", group(s.name, "/update")); for (const a of updates) await call("POST", at(a.name, "/update")); v.again(); }), "arrive"], "-",
       up && stopped.length > 0 && ["Start all that are stopped", () => each(stopped, "/start"), "start"], up && runs.length > 0 && ["Stop all …", () => ask(true), "stop"], "-",
       x.apps.filter(a => a.app && !a.stack).length > 1 && ["Group some …", () => bind({ name: "", apps: [] }), "cubes"]]} />
+      {up && <span class="small soft" title={x.checked ? when(x.checked) : undefined}>{x.checking ? "Checking …" : x.checked ? `Checked ${ago(x.checked)}` : ""}</span>}
+      {up && <button type="button" disabled={x.checking || d.busy} onClick={() => act("/docker/updates")}>Check for updates</button>}
+      {up && ready > 0 && <button type="button" disabled={d.busy} onClick={updateAll}>{busy ?? `Update all (${ready})`}</button>}
       <button type="button" class="main" onClick={() => adding(true)}>Add</button></div>}</Subs>
     <h1 class="unseen">Docker containers</h1>
     <Wrong error={v.error ?? d.error} />
@@ -116,6 +134,8 @@ function List({ me }: Page) {
     {x.state === "waiting" && <Note kind="warn">Docker isn't running yet. {x.why && sentence(x.why)}</Note>}{x.state === "starting" && <Note>Docker is starting …</Note>}
     {x.state === "failed" && <Note kind="bad">Docker doesn't run. {x.why && sentence(x.why)}</Note>}
     {x.notes.map(n => <Note key={n} kind="warn">{sentence(n)}</Note>)}
+    {failed.length > 0 && <Note kind="bad">These weren't updated: {failed.join(", ")}. The reason is under each one.</Note>}
+    {up && ready > 0 && !busy && <p class="small warn">{ready === 1 ? "1 container has an update." : `${ready} containers have updates.`}</p>}
     {none ? <div class="begin"><h2>There are no containers yet</h2><p class="soft">Ways to add a container:</p>{change && <Ways />}</div> : <>
       {x.apps.length + x.stacks.length > 5 && <div class="row sum"><span class="soft">{runs.length} started{x.apps.length > runs.length && `, ${x.apps.length - runs.length} not`}{ready > 0 && <>, <span class="warn">{ready === 1 ? "1 update" : `${ready} updates`} ready</span></>}</span><Text type="search" value={find} set={seek} placeholder="Look for a name, an image or a port" aria-label="Look for a container" /></div>}
       {shown.length ? <div class="over stacked"><table class="boxes"><thead><tr><th>Container</th><th>Version</th><th>Network</th><th>Ports <small>(server → container)</small></th><th>Folders <small>(container → server)</small></th><th>Load</th><th>Autostart</th></tr></thead><tbody>{shown.map(o => "key" in o ? bunch(o) : row(o))}</tbody></table></div> : <p class="soft">No container has that.</p>}</>}

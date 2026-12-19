@@ -27,11 +27,14 @@ import (
 
 // Settings say what is backed up, when, and where to.
 type Settings struct {
-	On     bool     `toml:"on" json:"on"`                           // by the plan
-	When   string   `toml:"when" json:"when"`                       // a plan such as "0 3 * * *"
-	To     string   `toml:"to" json:"to"`                           // a folder below /mnt
-	Keep   int      `toml:"keep" json:"keep"`                       // so many, then the oldest goes
-	Share  string   `toml:"share" json:"share"`                     // folders of containers below this share are taken by themselves
+	On    bool   `toml:"on" json:"on"`       // by the plan
+	When  string `toml:"when" json:"when"`   // a plan such as "0 3 * * *"
+	To    string `toml:"to" json:"to"`       // a folder below /mnt
+	Keep  int    `toml:"keep" json:"keep"`   // so many, then the oldest goes
+	Share string `toml:"share" json:"share"` // folders of containers below this share are taken by themselves. "" follows Docker's App files
+	// From is where the containers' own folders are now, as Share or Docker's App files say:
+	// a share's folder such as /mnt/user/appdata, or a pool's top folder such as /mnt/docker.
+	From   string   `toml:"-" json:"from"`
 	Leave  []string `toml:"leave,omitempty" json:"leave,omitempty"` // containers and groups that aren't backed up
 	Also   []string `toml:"also,omitempty" json:"also,omitempty"`   // other folders of containers that are
 	Skip   []string `toml:"skip,omitempty" json:"skip,omitempty"`   // folders, or patterns such as "*/cache", that aren't
@@ -40,7 +43,19 @@ type Settings struct {
 }
 
 // Usual is what a new server has.
-var Usual = Settings{When: "0 3 * * *", Keep: 7, Share: "appdata", Server: true}
+var Usual = Settings{When: "0 3 * * *", Keep: 7, Server: true}
+
+// usualShare was the setting of every server before it followed Docker's App files. Nobody
+// chose it, so it follows them too.
+const usualShare = "appdata"
+
+// from says where the containers' own folders are. appFiles is Docker's setting, or "".
+func (s Settings) from(appFiles string) string {
+	if s.Share != "" && s.Share != usualShare {
+		return "/mnt/user/" + s.Share // chosen on purpose
+	}
+	return cmp.Or(appFiles, "/mnt/user/"+usualShare)
+}
 
 var shareName = regexp.MustCompile(`^[\pL\pN_][\pL\pN _.-]{0,59}$`)
 
@@ -52,7 +67,7 @@ func (s Settings) Valid() error {
 	if s.Keep < 1 || s.Keep > 365 {
 		return errors.New("1 to 365 backups can be kept")
 	}
-	if !shareName.MatchString(s.Share) {
+	if s.Share != "" && !shareName.MatchString(s.Share) {
 		return fmt.Errorf("%q can't be a share", s.Share)
 	}
 	if s.To == "" {
@@ -62,7 +77,7 @@ func (s Settings) Valid() error {
 	} else if p := strings.Split(s.To, "/"); path.Clean(s.To) != s.To || len(p) < 4 || p[1] != "mnt" {
 		return fmt.Errorf("%q can't be the folder for backups. It has to be in a share or on a drive, such as /mnt/user/backups/containers", s.To)
 	}
-	if s.To != "" && slices.ContainsFunc(append([]string{"/mnt/user/" + s.Share}, s.Also...), func(f string) bool { return within(everywhere(s.To), everywhere(f)) }) {
+	if s.To != "" && slices.ContainsFunc(append([]string{cmp.Or(s.From, s.from(""))}, s.Also...), func(f string) bool { return within(everywhere(s.To), everywhere(f)) || within(s.To, f) }) {
 		return errors.New("the backups can't be in one of the folders that are backed up")
 	}
 	for _, f := range s.Also {
@@ -106,7 +121,9 @@ type Manager struct {
 	Tar     Tar
 	Log     func(string)
 	Server  func() (name string, content []byte, err error) // the server's settings as a file
-	Now     func() time.Time
+	// AppFiles is Docker's folder for the files of programs, such as /mnt/docker.
+	AppFiles func() string
+	Now      func() time.Time
 	// Told is called when a backup by the plan has ended.
 	Told func(r Last)
 
@@ -118,6 +135,14 @@ type Manager struct {
 	stop context.CancelCauseFunc // ends what is being done
 	over chan struct{}
 	busy sync.Mutex // one thing at a time
+
+	sizes  map[string]sized // of the containers' own folders
+	sizing bool
+}
+
+type sized struct {
+	bytes int64
+	at    time.Time
 }
 
 // Last is how the last backup went.
@@ -159,8 +184,17 @@ func (m *Manager) Load() error {
 // Settings are the present ones.
 func (m *Manager) Settings() Settings {
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.set
+	s := m.set
+	m.mu.Unlock()
+	s.From = s.from(m.appFiles())
+	return s
+}
+
+func (m *Manager) appFiles() string {
+	if m.AppFiles == nil {
+		return ""
+	}
+	return m.AppFiles()
 }
 
 // Times are the last backup that was made or tried, and when the plan makes the next one.
@@ -183,6 +217,7 @@ func (m *Manager) Set(s Settings) error {
 	if len(s.To) > 1 {
 		s.To = strings.TrimRight(s.To, "/")
 	}
+	s.From = s.from(m.appFiles())
 	if err := s.Valid(); err != nil {
 		return err
 	}
@@ -224,9 +259,11 @@ func (m *Manager) Due() bool {
 
 // FolderSeen is one folder of a container.
 type FolderSeen struct {
-	Path string `json:"path"`
-	In   bool   `json:"in"`
-	Why  string `json:"why,omitempty"` // it can't be, or is by itself
+	Path  string `json:"path"`
+	In    bool   `json:"in"`
+	Own   bool   `json:"own"`             // it's in the containers' place, so it's in unless it's left out
+	Bytes int64  `json:"bytes,omitempty"` // as it was counted last, for the containers' own folders
+	Why   string `json:"why,omitempty"`   // it can't be, or is by itself
 }
 
 // UnitSeen is a container or group with what of it is backed up.
@@ -251,11 +288,15 @@ type View struct {
 	Last     *Last      `json:"last,omitempty"`
 }
 
-// inside says whether a folder is one of a container in the share with their files. The share
+// inside says whether a folder is one of a container in the place with their files. The place
 // itself isn't, because it holds those of all others.
 func (s Settings) inside(p string) bool {
-	q := strings.SplitN(p, "/", 5)
-	return len(q) == 5 && q[0] == "" && q[1] == "mnt" && q[3] == s.Share && q[4] != ""
+	b := cmp.Or(s.From, s.from(""))
+	if q := strings.Split(b, "/"); len(q) == 4 && q[1] == "mnt" { // a share's folder: on any disk or pool too
+		r := strings.SplitN(p, "/", 5)
+		return len(r) == 5 && r[0] == "" && r[1] == "mnt" && r[3] == q[3] && r[4] != ""
+	}
+	return strings.HasPrefix(p, b+"/") // such as a pool's top folder
 }
 
 // takes says what of a unit is backed up.
@@ -270,6 +311,7 @@ func (s Settings) takes(u docker.Unit) UnitSeen {
 		case s.inside(f) || slices.Contains(s.Also, f):
 			y.In = true
 		}
+		y.Own = s.inside(f)
 		x.Folders = append(x.Folders, y)
 	}
 	return x
@@ -277,8 +319,9 @@ func (s Settings) takes(u docker.Unit) UnitSeen {
 
 // Look is everything for the page.
 func (m *Manager) Look(ctx context.Context) View {
+	v := View{Settings: m.Settings(), Units: []UnitSeen{}, Backups: []Backup{}}
 	m.mu.Lock()
-	v := View{Settings: m.set, Units: []UnitSeen{}, Backups: []Backup{}, Last: m.last}
+	v.Last = m.last
 	m.mu.Unlock()
 	if v.Settings.On {
 		v.Next, _ = script.Next(v.Settings.When, m.Now())
@@ -287,8 +330,21 @@ func (m *Manager) Look(ctx context.Context) View {
 	if err != nil {
 		v.UnitsWhy = err.Error()
 	}
+	var own []string
 	for _, u := range us {
-		v.Units = append(v.Units, v.Settings.takes(u))
+		x := v.Settings.takes(u)
+		for _, f := range x.Folders {
+			if f.Own {
+				own = append(own, f.Path)
+			}
+		}
+		v.Units = append(v.Units, x)
+	}
+	sizes := m.sized(own)
+	for _, u := range v.Units {
+		for i, f := range u.Folders {
+			u.Folders[i].Bytes = sizes[f.Path]
+		}
 	}
 	if v.Settings.To != "" {
 		if err := m.Boxes.Ready(v.Settings.To); err != nil {
@@ -389,4 +445,53 @@ func list(to string) ([]Backup, error) {
 	}
 	slices.SortFunc(out, func(a, b Backup) int { return cmp.Compare(b.ID, a.ID) })
 	return out, nil
+}
+
+// sized says how large folders were when they were counted last. Those that weren't counted
+// for a while are counted in the background, one after the other, so pages don't wait.
+func (m *Manager) sized(dirs []string) map[string]int64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.sizes == nil {
+		m.sizes = map[string]sized{}
+	}
+	out := map[string]int64{}
+	var old []string
+	for _, d := range dirs {
+		x, ok := m.sizes[d]
+		if ok {
+			out[d] = x.bytes
+		}
+		if !ok || m.Now().Sub(x.at) > 6*time.Hour {
+			old = append(old, d)
+		}
+	}
+	if len(old) > 0 && !m.sizing {
+		m.sizing = true
+		go func() {
+			for _, d := range old {
+				n := count(d)
+				m.mu.Lock()
+				m.sizes[d] = sized{n, m.Now()}
+				m.mu.Unlock()
+			}
+			m.mu.Lock()
+			m.sizing = false
+			m.mu.Unlock()
+		}()
+	}
+	return out
+}
+
+// count adds up what is in a folder, without following links.
+func count(dir string) (n int64) {
+	filepath.WalkDir(dir, func(_ string, e fs.DirEntry, err error) error {
+		if err == nil && e.Type().IsRegular() {
+			if i, err := e.Info(); err == nil {
+				n += i.Size()
+			}
+		}
+		return nil
+	})
+	return n
 }

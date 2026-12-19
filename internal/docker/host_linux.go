@@ -39,6 +39,21 @@ func (l *Linux) Ready(path string) (bool, string) {
 	return p.Ready, p.Why
 }
 
+// Pool says why name isn't a known pool that is open now.
+func (l *Linux) Pool(name string) error {
+	var p api.Place
+	if err := l.Storage.Do("GET", "/place?path="+url.QueryEscape("/mnt/"+name), nil, &p); err != nil {
+		return err
+	}
+	if p.Pool != name {
+		return fmt.Errorf("there is no pool named %s", name)
+	}
+	if !p.Ready {
+		return errors.New(p.Why)
+	}
+	return nil
+}
+
 func (l *Linux) Running() (bool, string) {
 	b, _ := exec.Command("systemctl", "show", "-p", "ActiveState", "-p", "InvocationID", unit).Output()
 	_, run, _ := strings.Cut(string(b), "InvocationID=")

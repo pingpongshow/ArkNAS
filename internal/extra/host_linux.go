@@ -21,15 +21,12 @@ import (
 // Linux is the real system.
 type Linux struct {
 	Run string
-	// Ready says why a folder on a share can't be used now, or "".
-	Ready func(path string) string
+	// System is the folder where the server keeps what it adds to itself, made if it's missing.
+	System func() (string, error)
 }
 
 // Top is where a package's files are.
 func Top(run string) string { return filepath.Join(run, Nvidia) }
-
-// Share has the packages, next to Docker and virtual machines.
-const Share = "/mnt/user/system"
 
 func (l *Linux) Kernel() string {
 	b, _ := os.ReadFile("/proc/sys/kernel/osrelease")
@@ -49,15 +46,17 @@ func (l *Linux) Cards() (out []string) {
 }
 
 func (l *Linux) Place() (string, error) {
-	if why := l.Ready(Share); why != "" {
-		return "", errors.New(why)
+	sys, err := l.System()
+	if err != nil {
+		return "", err
 	}
-	d := Share + "/packages"
+	d := sys + "/packages"
 	f, err := mnt.MakeFolder("/mnt", d)
 	if err != nil {
 		return "", err
 	}
-	return d, f.Close()
+	defer f.Close()
+	return d, errors.Join(f.Chmod(0o755), f.Chown(0, 0))
 }
 
 func run(name string, args ...string) error {

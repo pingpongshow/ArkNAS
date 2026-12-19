@@ -4,7 +4,7 @@ import type { Page } from "./main";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bytes, call, number, sentence, useGet, when } from "./api";
-import { above, Amount, base, brief, called, Carry, failure, film, former, inWords, join, lately, music, Name, picture, q, Remove, Rights, roots, same, Show, small, Twice, used, Uses, Versions, Words, words } from "./filebox";
+import { above, Amount, base, brief, called, Carry, failure, film, former, inWords, join, music, Name, picture, q, Remove, Rights, roots, same, Show, small, Twice, Uses, Versions, Words, words } from "./filebox";
 import { Icon } from "./icons";
 import { upload } from "./send";
 import type * as T from "./types";
@@ -30,9 +30,9 @@ const fetchIt = (paths: string[]) => { const a = document.createElement("a"); a.
 export function Files({ me }: Page) {
   const [at, set] = useState(here()), [two, split] = useState<string>(), [side, turn] = useState(0), [tick, step] = useState(0), again = () => step(x => x + 1), [jobs, every] = useJobs(again), d = useDo();
   const [view, look] = useState(keep("files-view", "list")), [more, tell] = useState(keep("files-more", "1") === "1"), [picked, pick] = useState<[string, T.FilesEntry[]]>(["", []]), [box, open] = useState<Box>(), [sends, send] = useState<Sending[]>([]);
-  useEffect(() => { const f = () => { const p = here(); set(p); used(p); }; addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  useEffect(() => { const f = () => set(here()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   if (me.role !== "admin" || !me.can.includes("shares:change")) return <Note>Only administrators can use this page.</Note>;
-  const now = side && two ? two : at, go = (p: string, to = side) => { if (to && two !== undefined) { split(p); used(p); } else leadTo(p); };
+  const now = side && two ? two : at, go = (p: string, to = side) => { if (to && two !== undefined) split(p); else leadTo(p); };
   const done = () => { open(undefined); pick(["", []]); every(); again(); };
 
   /** Dropped things: on the same storage they move at once, unless there's something to decide. */
@@ -119,25 +119,24 @@ async function dropped(t: DataTransfer): Promise<Sent[]> {
   return out;
 }
 
-/** Where everything begins: shares, disks and pools, and the folders used last. */
-function usePlaces(at: string): [string, [string, string, string][]][] {
+/** Where everything begins: shares, disks and pools. */
+function usePlaces(): [string, [string, string, string][]][] {
   const top = useGet<T.FilesView>("/files?path=/mnt", 60), names = top.data?.entries.map(e => e.name) ?? [], disks = useGet<T.FilesView>(names.includes("disks") ? "/files?path=/mnt/disks" : null, 60), far = useGet<T.FilesView>(names.includes("remotes") ? "/files?path=/mnt/remotes" : null, 60);
-  const last = useMemo(lately, [at]), own = names.filter(n => !["user", "user0", "disks", "remotes"].includes(n)), p = (path: string, icon: string): [string, string, string] => [path, called(path), icon];
+  const own = names.filter(n => !["user", "user0", "disks", "remotes"].includes(n)), p = (path: string, icon: string): [string, string, string] => [path, called(path), icon];
   return ([
     [word("Storage"), [...names.includes("user") ? [p("/mnt/user", "share")] : [], ...own.filter(n => /^disk\d+$/.test(n)).map(n => p("/mnt/" + n, "disk")), ...own.filter(n => !/^disk\d+$/.test(n)).map(n => p("/mnt/" + n, "disks"))]],
     [word("Other drives"), (disks.data?.entries ?? []).filter(e => e.kind === "folder").map(e => p("/mnt/disks/" + e.name, "disk"))],
     [word("Other computers"), (far.data?.entries ?? []).filter(e => e.kind === "folder").map(e => p("/mnt/remotes/" + e.name, "globe"))],
-    [word("Used last"), last.map(x => p(x, "history"))],
   ] as [string, [string, string, string][]][]).filter(g => g[1].length);
 }
 
 function Column({ at, go, bring }: { at: string; go: (p: string) => void; bring: (from: string[], to: string) => void }) {
-  const gs = usePlaces(at), [over, hover] = useState("");
+  const gs = usePlaces(), [over, hover] = useState("");
   return <nav class="column" aria-label="Places">{gs.map(([title, l], i) => <div key={title}><h3>{title}</h3><ul>{l.map(([p, name, icon]) => <li key={p}><button type="button" title={p} aria-current={p === at ? "page" : undefined} class={over === i + p ? "over" : ""} onClick={() => go(p)}
     onDragOver={e => { if (dragged.length && p !== "/mnt/user") { e.preventDefault(); hover(i + p); } }} onDragLeave={() => hover("")} onDrop={e => { e.preventDefault(); hover(""); bring(dragged, p); }}><Icon name={icon} size={17} /><span>{name}</span></button></li>)}</ul></div>)}</nav>;
 }
 /** The same on narrow screens. */
-const PlacesMenu = ({ at, go }: { at: string; go: (p: string) => void }) => { const gs = usePlaces(at); return <div class="narrowonly"><Menu label="Places" items={gs.flatMap(([, l]) => ["-" as const, ...l.map(([p, name, icon]): Choosable => [name, () => go(p), icon])])} /></div>; };
+const PlacesMenu = ({ at, go }: { at: string; go: (p: string) => void }) => { const gs = usePlaces(); return <div class="narrowonly"><Menu label="Places" items={gs.flatMap(([, l]) => ["-" as const, ...l.map(([p, name, icon]): Choosable => [name, () => go(p), icon])])} /></div>; };
 
 /** One folder. */
 function Pane({ at, go, active, wake, alone, view, tick, act, picked, close }: { at: string; go: (p: string) => void; active: boolean; wake: () => void; alone: boolean; view: string; tick: number; act: Acts; picked: (l: T.FilesEntry[]) => void; close?: () => void }) {

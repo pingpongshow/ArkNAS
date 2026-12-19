@@ -265,6 +265,7 @@ type Place struct {
 	Real   string `json:"real,omitempty"`   // the path without links, as far as it exists
 	Health string `json:"health,omitempty"` // as for pools
 	Why    string `json:"why,omitempty"`    // why it isn't ready
+	Pool   string `json:"pool,omitempty"`   // the known pool that it is on
 }
 
 type PoolDrive struct {

@@ -142,7 +142,9 @@ export interface AppsaveBackup {
 }
 
 export interface AppsaveFolderSeen {
+  bytes?: number;
   in: boolean;
+  own: boolean;
   path: string;
   why?: string;
 }
@@ -172,6 +174,7 @@ export interface AppsaveSaved {
 
 export interface AppsaveSettings {
   also?: string[];
+  from: string;
   keep: number;
   leave?: string[];
   on: boolean;
@@ -1798,6 +1801,8 @@ export interface DockerVersion {
 
 export interface DockerView {
   apps: DockerSeen[];
+  checked?: string;
+  checking?: boolean;
   notes: string[];
   stacks: DockerStackSeen[];
   state: string;
@@ -1929,6 +1934,7 @@ export interface ExtraView {
   ahead?: ExtraAhead;
   auto: boolean;
   choice: string;
+  folder?: string;
   from: string;
   kernel: string;
   loaded?: string;
@@ -2234,12 +2240,19 @@ export interface GearDriver {
 }
 
 export interface GearLink {
+  drives?: number;
+  gbs?: number;
+  inside?: boolean;
   most_speed: number;
   most_width: number;
+  narrow?: boolean;
+  need?: number;
+  nets?: number;
   slot_speed?: number;
   slot_width?: number;
   slow?: string;
   speed: number;
+  ssds?: boolean;
   width: number;
 }
 
@@ -3948,6 +3961,7 @@ export interface ShareSeen {
   set: boolean;
   size?: ShareRoom;
   smb: ShareSMB;
+  system?: boolean;
   why?: string;
 }
 

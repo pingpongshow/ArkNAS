@@ -50,14 +50,18 @@ const tabs: [string, string, (p: Page) => preact.JSX.Element][] = [
 type Quick = [string, string, () => void];
 
 const states: Record<string, [string, string]> = {
-  started: ["good", "Storage is running"], working: ["good", "Storage is running"], paused: ["good", "Storage is running"], maintenance: ["warn", "Storage is in maintenance mode"],
-  stopped: ["", "The array is stopped"], empty: ["", "No array is set up"], unassigned: ["warn", "The array is waiting for its disks"], changed: ["warn", "The array's disks have changed"],
+  started: ["good", "Array started"], working: ["good", "Array started"], paused: ["good", "Array started"], maintenance: ["warn", "Storage is in maintenance mode"],
+  stopped: ["", "Array stopped"], empty: ["", "No array is set up"], unassigned: ["warn", "The array is waiting for its disks"], changed: ["warn", "The array's disks have changed"],
   blocked: ["bad", "The array can't start"], unsettled: ["warn", "A change was cut short"], unknown: ["bad", "The array's state is unknown"],
 };
 
 export const stateOf = (a?: T.Array, pools?: T.Pool[]): [string, string] => {
   if (!a) return ["", "Looking …"];
-  if (a.state === "empty" && pools?.some(p => p.state === "open")) return ["good", "Pools are open"];
+  // As the buttons Start and Stop say. Without an array, the pools are what is started.
+  const known = (pools ?? []).filter(p => p.known), moving = known.find(p => p.busy);
+  if (a.state === "empty" && moving) return ["", moving.state === "open" ? "Stopping …" : "Starting …"];
+  if (a.state === "empty" && known.some(p => p.state === "open")) return ["good", "Pools started"];
+  if (a.state === "empty" && known.length && !known.some(p => p.state === "locked")) return ["", "Pools stopped"];
   if (a.slots.some(s => s.locked) || pools?.some(p => p.state === "locked")) return ["warn", "Storage is locked"];
   return states[a.state] ?? ["", a.state];
 };

@@ -1,7 +1,6 @@
 package manage
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -10,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -186,14 +186,7 @@ func problems(a answers, now time.Time) []Finding {
 		if d.Link == nil || d.Link.Slow == "" || d.By != "" || d.Held {
 			continue
 		}
-		why := "Its slot can't do what the card could. For most uses that doesn't matter."
-		l := "tip"
-		if d.Link.Slow == "seat" {
-			l, why = "warn", fmt.Sprintf("Only %d of %d lanes are in use. Often the card doesn't sit firmly, or another slot takes some of them.", d.Link.Width, min(d.Link.MostWidth, cmp.Or(d.Link.SlotWidth, d.Link.MostWidth)))
-		}
-		if l == "warn" || d.Sort == "drives" || d.Sort == "network" {
-			add("hardware:slot "+d.ID, l, d.Name+" is slower than it could be", why, "", "/tools/hardware", "")
-		}
+		add("hardware:slot "+d.ID, slotLevel(d.Link), d.Name+" is slower than it could be", slotWhy(d.Link), slotDo(d.Link), "/tools/hardware", "")
 	}
 	for _, n := range a.nets {
 		if n.Slow == "cable" && n.Mbit > 0 {
@@ -430,4 +423,34 @@ func problemRoutes() []Route {
 			return s.problems(q.Context()), nil
 		}),
 	}
+}
+
+// slotLevel: a card that doesn't sit firmly can be helped. A slot with fewer lanes is how the
+// board is.
+func slotLevel(l *gear.Link) string {
+	if l.Slow == "seat" {
+		return "warn"
+	}
+	return "tip"
+}
+
+func slotWhy(l *gear.Link) string {
+	gb := func(x float64) string { return strconv.FormatFloat(x, 'f', 1, 64) }
+	switch {
+	case l.Need == 0:
+		return fmt.Sprintf("It runs with %d of %d lanes, about %s GB/s.", l.Width, l.MostWidth, gb(l.GBs))
+	case l.Need < l.GBs*1.25:
+		return fmt.Sprintf("It runs with %d of %d lanes, about %s GB/s. What is on it could use up to %s GB/s, so large copies may be slightly limited.", l.Width, l.MostWidth, gb(l.GBs), gb(l.Need))
+	}
+	return fmt.Sprintf("It runs with %d of %d lanes, about %s GB/s. What is on it could use up to %s GB/s, so it's limited.", l.Width, l.MostWidth, gb(l.GBs), gb(l.Need))
+}
+
+func slotDo(l *gear.Link) string {
+	switch {
+	case l.Slow == "seat":
+		return "Often the card doesn't sit firmly, or another slot takes some of them"
+	case l.SlotWidth == l.Width:
+		return fmt.Sprintf("The slot has only %d lanes. A slot with more would help", l.SlotWidth)
+	}
+	return "The slot is slower than the card. A faster one would help"
 }

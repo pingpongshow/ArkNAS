@@ -22,7 +22,21 @@ type Link struct {
 	MostWidth int     `json:"most_width"`
 	Slot      float64 `json:"slot_speed,omitempty"` // what the slot can do
 	SlotWidth int     `json:"slot_width,omitempty"`
-	Slow      string  `json:"slow,omitempty"` // "slot" if the slot can't do what the card could, or "seat" if the card uses fewer lanes than both can
+	// Slow is "slot" if the slot can't do what the card could, or "seat" if the card uses fewer
+	// lanes than both can, and only if that limits what hangs on it.
+	Slow string `json:"slow,omitempty"`
+	// Inside is a link on the card's own board, behind a switch, such as between the parts of
+	// a controller with 16 ports. Nobody can change it by putting the card into another slot.
+	Inside bool `json:"inside,omitempty"`
+	// Narrow says that it runs with fewer lanes or slower than the card could.
+	Narrow   bool    `json:"narrow,omitempty"`
+	GBs      float64 `json:"gbs,omitempty"`  // what goes through in GB/s, at its best
+	Need     float64 `json:"need,omitempty"` // what the drives and network ports behind it could use at most, in GB/s
+	Drives   int     `json:"drives,omitempty"`
+	SSDs     bool    `json:"ssds,omitempty"` // they're all SSDs
+	Nets     int     `json:"nets,omitempty"`
+	could    string  // what Slow would be if nothing were known about its use
+	measured bool    // what is on it says how much it's used: drives, network ports, or a bridge to them
 }
 
 // Device is one in the server, with everything that is known about it.
@@ -88,18 +102,87 @@ func link(dir string) *Link {
 	if at, err := filepath.EvalSymlinks(dir); err == nil && pci.MatchString(filepath.Base(filepath.Dir(at))) {
 		up := filepath.Dir(at)
 		l.Slot, l.SlotWidth = speed(up+"/max_link_speed"), num(up+"/max_link_width")
+		// Only a root port leads to a slot. Below another bridge, it's a switch's port.
+		l.Inside = pci.MatchString(filepath.Base(filepath.Dir(up)))
 	}
-	if l.Slot == 0 || l.SlotWidth == 0 {
+	best := l.Most
+	if l.Slot > 0 {
+		best = min(l.Slot, l.Most)
+	}
+	l.GBs = through(best, l.Width) / 8
+	l.Narrow = l.Width < l.MostWidth || best < l.Most
+	if l.Slot == 0 || l.SlotWidth == 0 || l.Inside {
 		return &l
 	}
 	can, gives := through(l.Most, l.MostWidth), through(min(l.Slot, l.Most), min(l.SlotWidth, l.MostWidth))
 	switch {
 	case l.Width < min(l.MostWidth, l.SlotWidth):
-		l.Slow = "seat"
-	case gives < can*.95:
-		l.Slow = "slot"
+		l.could = "seat"
+	case gives < can*.95 || l.Width < l.MostWidth:
+		l.could = "slot"
 	}
+	l.Slow = l.could
 	return &l
+}
+
+// use says what the drives and network ports behind a place could use at most, in GB/s.
+func use(sys, at string) (gbs float64, drives int, ssds bool, nets int) {
+	ssds = true
+	bs, _ := filepath.Glob(filepath.Join(sys, "class/block/*"))
+	for _, b := range bs {
+		p, err := filepath.EvalSymlinks(b)
+		if err != nil || !strings.HasPrefix(p, at+"/") || strings.Contains(p, "/virtual/") {
+			continue
+		}
+		if _, err := os.Stat(p + "/partition"); err == nil {
+			continue
+		}
+		drives++
+		spins := word(p+"/queue/rotational") == "1"
+		ssds = ssds && !spins
+		switch {
+		case spins:
+			gbs += .27 // a fast hard disk
+		case strings.Contains(p, "/nvme"):
+			gbs += 3.5
+		case strings.Contains(p, "/ata"):
+			gbs += .55 // SATA
+		default:
+			gbs += 1.1 // SAS with 12 Gbit/s
+		}
+	}
+	ns, _ := filepath.Glob(filepath.Join(sys, "class/net/*/device"))
+	for _, n := range ns {
+		if p, err := filepath.EvalSymlinks(n); err == nil && (p == at || strings.HasPrefix(p, at+"/")) {
+			nets++
+			if m := num(filepath.Join(filepath.Dir(n), "speed")); m > 0 {
+				gbs += float64(m) / 8000 * 2 // both ways at once
+			}
+		}
+	}
+	return gbs, drives, ssds && drives > 0, nets
+}
+
+// judge decides whether a link limits what hangs on it. Only that of a slot is told: those
+// inside a card can't be changed.
+func (l *Link) judge(sys, at string) {
+	l.Need, l.Drives, l.SSDs, l.Nets = use(sys, at)
+	switch {
+	case !l.Narrow || l.Inside:
+		l.Slow = ""
+	case l.Drives+l.Nets == 0:
+		// Nothing is known about how much it's used, such as of a graphics card: as before,
+		// unless it's a controller or bridge with nothing on it.
+		if !l.measured {
+			l.Slow = l.could
+		} else {
+			l.Slow = ""
+		}
+	case l.GBs >= l.Need:
+		l.Slow = "" // enough for what is on it
+	default:
+		l.Slow = l.could
+	}
 }
 
 // sorted says to what a class of PCI devices belongs.
@@ -167,6 +250,12 @@ func Look(sys string, ds []vm.Device) []Device {
 		}
 		dir := filepath.Join(sys, "bus/pci/devices", d.ID)
 		x := Device{Device: d, Sort: sorted(strings.TrimPrefix(word(dir+"/class"), "0x")), Link: link(dir), Disks: disks[d.ID], Nets: nets[d.ID], Held: d.Runs == "vfio-pci", Screen: word(dir+"/boot_vga") == "1"}
+		if x.Link != nil {
+			at, _ := filepath.EvalSymlinks(dir)
+			class := strings.TrimPrefix(word(dir+"/class"), "0x")
+			x.Link.measured = x.Sort == "drives" || x.Sort == "network" || strings.HasPrefix(class, "0604")
+			x.Link.judge(sys, at)
+		}
 		if x.Disks == nil {
 			x.Disks = []string{}
 		}

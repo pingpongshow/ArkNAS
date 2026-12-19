@@ -2,6 +2,7 @@ package manage
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -74,8 +75,9 @@ func signRoutes(read, change Right) []Route {
 				if !strings.HasPrefix(x.Address, "https://") && !strings.HasPrefix(x.Address, "http://") {
 					return nil, rest.Invalid("the address has to begin with https://")
 				}
-				if b = s.picture(q.Context(), x.Address); len(b) == 0 {
-					return nil, refuse(errors.New("there is no picture at this address, or it can't be reached now. The server only asks addresses on the internet. For one at home, save the picture and upload it"))
+				var why string
+				if b, why = s.picture(q.Context(), x.Address, s.Docker.Picture(q.PathValue("name")).Ports); len(b) == 0 {
+					return nil, refuse(errors.New(why))
 				}
 			case b == nil:
 				return nil, rest.Invalid("there is no such program in the list")
@@ -84,6 +86,10 @@ func signRoutes(read, change Right) []Route {
 				return nil, err
 			}
 			return set(s, q, b)
+		}),
+		r("GET", "/docker/apps/{name}/icon/why", "Why its picture can't be loaded from the address that its description names, if it can't.", read, nil, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
+			_, why := s.signFrom(q.Context(), s.Docker.Picture(q.PathValue("name")))
+			return IconWhy{why}, nil
 		}),
 		r("DELETE", "/docker/apps/{name}/icon", "Goes back to the usual picture.", change, nil, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
 			return set(s, q, nil)
@@ -155,18 +161,33 @@ func (s *Server) icon(w http.ResponseWriter, q *http.Request, _ access.Who) (any
 	return show(w, q, s.signOf(q.Context(), s.Docker.Picture(name)))
 }
 
+// IconWhy says why the picture that a container's description names isn't used.
+type IconWhy struct {
+	Why string `json:"why,omitempty"`
+}
+
 func (s *Server) signOf(ctx context.Context, p docker.Picture) []byte {
 	if p.Own != "" {
 		if b, err := os.ReadFile(p.Own); err == nil {
 			return b
 		}
 	}
-	for _, at := range p.Places {
-		if b := s.picture(ctx, at); len(b) > 0 {
-			return b
-		}
+	if b, _ := s.signFrom(ctx, p); len(b) > 0 {
+		return b
 	}
 	return p.Shipped
+}
+
+// signFrom loads the first picture of the addresses that can be loaded, or says why none can.
+func (s *Server) signFrom(ctx context.Context, p docker.Picture) (b []byte, why string) {
+	for _, at := range p.Places {
+		var w string
+		if b, w = s.picture(ctx, at, p.Ports); len(b) > 0 {
+			return b, ""
+		}
+		why = cmp.Or(why, w)
+	}
+	return nil, why
 }
 
 // show sends it. Browsers ask each time whether it's still the same, as somebody can change it.
@@ -182,34 +203,56 @@ func show(w http.ResponseWriter, q *http.Request, b []byte) (any, error) {
 }
 
 // picture loads one, or takes the copy of it. If the other server doesn't answer, it's asked
-// again the next time, but not if it has no picture there.
-func (s *Server) picture(ctx context.Context, at string) []byte {
+// again the next time, but not if it has no picture there. ports are those of the container
+// itself on this server, where it may have its own picture.
+func (s *Server) picture(ctx context.Context, at string, ports []int) ([]byte, string) {
 	dir := filepath.Join(s.Docker.Run, "icons")
 	f := filepath.Join(dir, fmt.Sprintf("%x", sha256.Sum256([]byte(at))))
 	if b, err := os.ReadFile(f); err == nil {
-		return b
+		if len(b) == 0 {
+			w, _ := os.ReadFile(f + ".why")
+			return nil, cmp.Or(string(w), "there is no picture at "+at)
+		}
+		return b, ""
 	}
 	ctx, end := context.WithTimeout(ctx, 10*time.Second)
 	defer end()
 	r, err := http.NewRequestWithContext(ctx, "GET", at, nil)
 	if err != nil {
-		return nil
+		return nil, at + " isn't an address"
 	}
-	a, err := s.outside().Do(r)
+	a, err := s.pictureClient(ports).Do(r)
+	if errors.Is(err, errHome) {
+		return nil, "the server only loads pictures from the internet, or from the container's own port on this server. For one from elsewhere at home, save it and upload it"
+	}
 	if err != nil {
-		return nil
+		return nil, at + " can't be reached now"
 	}
 	defer a.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(a.Body, 2<<20))
 	if err != nil || a.StatusCode >= 500 || a.StatusCode == http.StatusTooManyRequests {
-		return nil
+		return nil, at + " can't be reached now"
 	}
-	if a.StatusCode != http.StatusOK || !slices.Contains(pictures, http.DetectContentType(b)) {
-		b = nil
+	why := ""
+	switch kind := http.DetectContentType(b); {
+	case a.StatusCode != http.StatusOK:
+		b, why = nil, "there is no picture at "+at
+	case drawing(b, a.Header.Get("Content-Type")):
+		b, why = nil, "the picture is a drawing (SVG), which the server doesn't convert. Save it and upload it here: it's turned into a PNG then"
+	case !slices.Contains(pictures, kind):
+		b, why = nil, "there is no picture at "+at
 	}
 	os.MkdirAll(dir, 0o700)
+	if why != "" {
+		os.WriteFile(f+".why", []byte(why), 0o600)
+	}
 	if os.WriteFile(f+".new", b, 0o600) == nil {
 		os.Rename(f+".new", f)
 	}
-	return b
+	return b, why
+}
+
+// drawing says whether a file is an SVG drawing.
+func drawing(b []byte, kind string) bool {
+	return strings.Contains(kind, "svg") || bytes.Contains(b[:min(len(b), 1024)], []byte("<svg"))
 }

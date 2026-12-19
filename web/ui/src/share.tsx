@@ -187,7 +187,7 @@ const Fact = ({ name, children }: { name: string; children?: ComponentChildren }
 export function One({ share, list, me, users, pools, array, set, size, counting }: Page & { share: T.ShareSeen; list: T.ShareSeen[]; users: T.UsersUser[]; set: (x: T.Shares) => void; size: (names: string[]) => Promise<unknown>; counting: Error | undefined }) {
   const [base, begin] = useState<T.ShareShare>(() => plain(share)), f = useShare(share), d = useDo(), m = useDo(), e = useGet<T.Hollow>(`/shares/${encodeURIComponent(share.name)}/empty`);
   const [ask, about] = useState<"rename" | "remove" | "from" | "to">(), [saved, done] = useState(false), [left, gone] = useState(false), mover = useGet<T.Mover>("/mover", 5);
-  const change = me.can.includes("shares:change"), i = list.findIndex(s => s.name === share.name), before = list[i - 1], after = list[i + 1];
+  const change = me.can.includes("shares:change") && !share.system, i = list.findIndex(s => s.name === share.name), before = list[i - 1], after = list[i + 1];
   const people = new Set([...base.smb.write, ...base.smb.read, ...f.whole.smb.write, ...f.whole.smb.read]), changes = change && !left ? differs(base, f.whole).map(c => c[0]) : [], there = JSON.stringify(plain(share)), moved = there !== JSON.stringify(base);
   useEffect(() => { if (moved && !changes.length) { begin(plain(share)); f.put(share); } }, [there]);
   const save = () => d.go(async () => { const x = await call<T.Shares>("PUT", "/shares/" + encodeURIComponent(share.name), f.whole), s = x.shares.find(q => q.name === share.name); if (s) { begin(plain(s)); f.put(s); } set(x); done(true); });
@@ -197,6 +197,7 @@ export function One({ share, list, me, users, pools, array, set, size, counting 
       <button type="button" class="step" disabled={!before} aria-label={before ? `Previous share: ${before.name}` : "Previous share"} title={before?.name} onClick={() => go(address(before!.name))}><Icon name="left" thick={2.4} /></button>
       <button type="button" class="step" disabled={!after} aria-label={after ? `Next share: ${after.name}` : "Next share"} title={after?.name} onClick={() => go(address(after!.name))}><Icon name="right" thick={2.4} /></button></div></div>
     <Wrong error={m.error ?? counting} />
+    {share.system && <Note>The server keeps its own packages here, such as drivers. It isn't shared on the network, and its settings stay as they are.</Note>}
     <Card title="The share" right={<>{me.role === "admin" && share.ready && <Link class="button" to={"/tools/files#/mnt/user/" + encodeURIComponent(share.name)}>Look at its files</Link>}{change && share.placement.mover !== "off" && <button type="button" disabled={m.busy || !!mover.data?.now} onClick={() => m.go(() => call("POST", "/mover/start", { shares: [share.name] })).then(mover.again)}>{mover.data?.now ? "The mover is running" : "Move its files now"}</button>}</>}><dl class="facts">
       <Fact name="State">{share.ready ? <span class="good">ready</span> : <span class="warn">{share.why ? sentence(share.why) : "It can't be used now."}</span>}{e.data && <div>{e.data.empty ? "It's empty" : "It has files"}</div>}{!share.set && <div class="soft">It has no settings of its own yet</div>}</Fact>
       <Fact name="Size">{z?.now ? <span class="soft">{z.now === "waiting" ? word("waiting") : word("counting")} …</span> : z?.ended ? <>{bytes(z.bytes)}<div class="soft">{number(z.files)} files, counted {ago(z.ended)}{z.why && ", not complete"}</div>{z.on.length > 1 && <div class="small soft">{z.on.map(p => `${p.name}: ${bytes(p.bytes)}`).join(", ")}</div>}</> : <span class="soft">not counted yet</span>}{change && !z?.now && <div><button type="button" title="It reads every folder, so it wakes sleeping disks" onClick={() => size([share.name])}>{z?.ended ? "Count again" : "Count"}</button></div>}</Fact>
@@ -215,4 +216,4 @@ export function One({ share, list, me, users, pools, array, set, size, counting 
   </div>;
 }
 
-export const Exported = ({ x }: { x: T.ShareSeen }) => x.smb.export === "no" ? <span class="soft">disabled</span> : <>enabled{x.smb.export === "hidden" && <> <Tag>hidden</Tag></>}{x.smb.time_machine && <> <Tag>Time Machine</Tag></>}</>;
+export const Exported = ({ x }: { x: T.ShareSeen }) => x.smb.export === "no" || x.system ? <span class="soft">disabled</span> : <>enabled{x.smb.export === "hidden" && <> <Tag>hidden</Tag></>}{x.smb.time_machine && <> <Tag>Time Machine</Tag></>}</>;

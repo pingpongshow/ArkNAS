@@ -424,3 +424,45 @@ func (w *toy) Clean(*Pool) error                       { return nil }
 func (w *toy) Fit(*Pool) error                         { return nil }
 func (w *toy) Renew(*Pool, *Change, luks.Secret) error { return nil }
 func (w *toy) Fill(*Pool, *Change, luks.Secret) error  { return nil }
+
+// A pool that is only found on the drives can be used without Unraid's settings.
+func TestFound(t *testing.T) {
+	w, m := newToy(t)
+	w.cfg = nil
+	tank := func(n int) Drive {
+		return drive(n, zfs(uint64(n), 9, fsprobe.Vdev{Type: "mirror", GUID: 9, Children: leaves(1, 2)}, 1, ""))
+	}
+	w.drives = []Drive{tank(1), tank(2)}
+	must(t, m.Boot(true))
+	refuses(t, do(m, CmdImport, Args{}), "Found: tank")
+	refuses(t, do(m, CmdImport, Args{Name: "other"}), `no pool named "other" was found on the drives. Found: tank`)
+	p, err := m.Plan(CmdImport, Args{Name: "tank"})
+	must(t, err)
+	if len(p.Steps) != 2 || !strings.Contains(p.Steps[0], "Open the pool tank at /mnt/tank (zfs on 2 drives") || !slices.ContainsFunc(p.Risks, func(r string) bool { return strings.Contains(r, "Nothing is upgraded") }) {
+		t.Errorf("%+v", p)
+	}
+	must(t, m.Confirm(p.Token))
+	if len(w.stored) != 1 || w.stored[0].Name != "tank" || w.opened["77"] != "/mnt/tank" {
+		t.Errorf("%+v %v", w.stored, w.opened)
+	}
+	refuses(t, do(m, CmdImport, Args{Name: "tank"}), "in use here already")
+	refuses(t, do(m, CmdImport, Args{}), "No other pool was found")
+
+	w, m = newToy(t) // its own encryption is opened by dataset, later
+	w.cfg = nil
+	w.drives = []Drive{tank(1), tank(2)}
+	for _, d := range w.drives {
+		d.On[0].Info.ZFS.Features = []string{"com.datto:encryption"}
+	}
+	p, err = m.Plan(CmdImport, Args{Name: "tank"})
+	must(t, err)
+	if !slices.ContainsFunc(p.Risks, func(r string) bool { return strings.Contains(r, "encrypted datasets stay locked") }) {
+		t.Errorf("%+v", p)
+	}
+
+	w, m = newToy(t)
+	w.cfg = nil
+	l := fsprobe.Info{Type: "luks", State: fsprobe.Locked, UUID: "l", Label: "safe"}
+	w.drives = []Drive{drive(1, l)}
+	refuses(t, do(m, CmdImport, Args{Name: "safe"}), "encrypted with LUKS")
+}

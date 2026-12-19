@@ -270,7 +270,12 @@ type Seen struct {
 	Why    string   `json:"why,omitempty"`
 	Free   int64    `json:"free_bytes"` // where its new files can go, also what others may use
 	Size   *Room    `json:"size,omitempty"`
+	// System says that it is the server's own folder, which isn't shared on the network.
+	System bool `json:"system,omitempty"`
 }
+
+// System is the share where the server keeps what it adds to itself, such as drivers.
+const System = "system"
 
 func hidden(name string) bool { return strings.HasPrefix(name, ".") || name == "lost+found" }
 
@@ -325,7 +330,7 @@ func (m *Manager) List() ([]Seen, []string, error) {
 		if s.Place.Exclude == nil {
 			s.Place.Exclude = []string{}
 		}
-		x := Seen{Share: s, Set: set, Exists: len(on[n]) > 0, On: append([]string{}, on[n]...)}
+		x := Seen{Share: s, Set: set, Exists: len(on[n]) > 0, On: append([]string{}, on[n]...), System: n == System}
 		if z, ok := sizes[n]; ok {
 			if z.On == nil {
 				z.On = []Part{}
@@ -408,6 +413,9 @@ func (m *Manager) Set(s Share) error {
 	m.mu.Unlock()
 	if twin != "" {
 		return no("there is a share %q already. Windows can't tell them apart", twin)
+	}
+	if s.Name == System && (s.SMB.Export != "no" || s.NFS.Export != "no") {
+		return no("the share %s has the server's own drivers, so it isn't shared on the network", System)
 	}
 	if slices.ContainsFunc(st.Pools, func(p Pool) bool { return strings.EqualFold(p.Name, s.Name) }) {
 		return no("%q is the name of a pool", s.Name)
@@ -691,6 +699,9 @@ func (m *Manager) Rename(name, to string) error {
 	if err := named(to); err != nil {
 		return no("%v", err)
 	}
+	if name == System {
+		return no("the share %s has the server's own drivers, so it keeps its name", System)
+	}
 	if m.Moving != nil && m.Moving() {
 		return no("the mover is running. Stop it first, or wait for its end")
 	}
@@ -794,7 +805,7 @@ func (m *Manager) Settings() []Share {
 func (m *Manager) Served() (out []Share) {
 	st := m.Storage()
 	for _, s := range m.Settings() {
-		if s.SMB.Export == "no" && s.NFS.Export == "no" || lacks(s, st) != "" {
+		if s.SMB.Export == "no" && s.NFS.Export == "no" || s.Name == System || lacks(s, st) != "" {
 			continue
 		}
 		there := slices.ContainsFunc(st.Pools, func(p Pool) bool { return is(p.Dir, s.Name) }) ||

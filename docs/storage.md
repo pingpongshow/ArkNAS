@@ -49,6 +49,10 @@ What to do when a disk fails is in the guide "When something goes wrong".
 
 Later, in the pool's menu: "Add drives …", "Replace a drive …", "Remove a drive …", "Change its protection …", and a scrub, which finds silent corruption and repairs it from the second copy.
 
+Without an array, Main and the status line say "Pools started" or "Pools stopped", and there is no Start button: open or close each pool from its menu.
+
+A pool found on the drives but not set up here, such as a ZFS pool from another system, shows on Main with "Use this pool …" (or `arknas pool import NAME`). Its format and features stay as they are; LUKS-encrypted ones need the Unraid config folder.
+
 ## Shares
 
 ![Shares](images/shares.webp)

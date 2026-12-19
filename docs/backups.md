@@ -15,6 +15,10 @@ A good rule: three copies of what you can't replace, on two kinds of drives, one
 
 The first run copies everything and takes longest. Later ones only copy what is new.
 
+## Containers
+
+Docker, Backup copies the containers' own folders on a plan, such as weekly, into a folder you choose. Their own folders are those in Docker's App files, such as `/mnt/user/appdata` or a pool's top folder like `/mnt/docker`; the page says which. Others, such as media shares, only if you tick them. Each folder shows its size, counted in the background, so large ones that can be downloaded again, such as models, are easy to leave out.
+
 ## Where to
 
 | Destination | Good for | Good to know |

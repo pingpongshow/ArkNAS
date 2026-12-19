@@ -13,6 +13,9 @@ type Picture struct {
 	Own     string   // the file of one that somebody chose for this container
 	Places  []string // the addresses that its description or its image name
 	Shipped []byte   // the one that came with the list
+	// Ports are those that the container itself publishes on the server. Its own picture
+	// may be there, such as at http://server:8080/icon.png.
+	Ports []int
 }
 
 func (m *Manager) iconFile(name string) string {
@@ -41,6 +44,11 @@ func (m *Manager) pictured(name string, a App, labels map[string]string) (p Pict
 	for _, at := range []string{a.Icon, labels[IconLabel], labels["net.unraid.docker.icon"]} {
 		if address(at) {
 			p.Places = append(p.Places, at)
+		}
+	}
+	for _, x := range a.Ports {
+		if x.Outside > 0 {
+			p.Ports = append(p.Ports, x.Outside)
 		}
 	}
 	from, part := a.From, ""

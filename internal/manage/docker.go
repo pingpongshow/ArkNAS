@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -386,9 +387,60 @@ func (s *Server) outside() *http.Client {
 func onlyOutside(_, at string, _ syscall.RawConn) error {
 	a, err := netip.ParseAddrPort(at)
 	if ip := a.Addr().Unmap(); err != nil || !ip.IsGlobalUnicast() || ip.IsPrivate() || shared.Contains(ip) {
-		return errors.New("only addresses on the internet are asked")
+		return errHome
 	}
 	return nil
+}
+
+var errHome = errors.New("only addresses on the internet are asked")
+
+// pictureClient is outside, but it may also ask this server itself on the ports of the
+// container whose picture it is: many programs have their own picture there.
+func (s *Server) pictureClient(ports []int) *http.Client {
+	ok := func(at string) error { return ownPort(at, ownAddress, ports) }
+	d := &net.Dialer{Timeout: 10 * time.Second, Control: func(_, at string, _ syscall.RawConn) error { return ok(at) }}
+	return &http.Client{Transport: &http.Transport{DisableKeepAlives: true, Proxy: func(q *http.Request) (*url.URL, error) {
+		if h := q.URL.Hostname(); h == "localhost" || ownHost(h) {
+			return nil, nil // a proxy can't reach it
+		}
+		return s.Outgoing.Proxy(q)
+	}, DialContext: func(ctx context.Context, how, at string) (net.Conn, error) {
+		if s.Outgoing.At(at) {
+			return (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, how, at)
+		}
+		return d.DialContext(ctx, how, at)
+	}}}
+}
+
+// ownPort allows an address on the internet, or one of this server's own on one of ports.
+func ownPort(at string, own func(netip.Addr) bool, ports []int) error {
+	if onlyOutside("", at, nil) == nil {
+		return nil
+	}
+	a, err := netip.ParseAddrPort(at)
+	if err == nil && own(a.Addr().Unmap()) && slices.Contains(ports, int(a.Port())) {
+		return nil
+	}
+	return errHome
+}
+
+func ownHost(h string) bool {
+	a, err := netip.ParseAddr(h)
+	return err == nil && ownAddress(a.Unmap())
+}
+
+// ownAddress says whether an address is this server's.
+func ownAddress(a netip.Addr) bool {
+	if a.IsLoopback() {
+		return true
+	}
+	l, _ := net.InterfaceAddrs()
+	for _, x := range l {
+		if p, err := netip.ParsePrefix(x.String()); err == nil && p.Addr().Unmap() == a {
+			return true
+		}
+	}
+	return false
 }
 
 var shared = netip.MustParsePrefix("100.64.0.0/10") // also home networks, such as those of VPNs

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 )
 
 // told is what diskutil says about a drive.
@@ -73,7 +74,14 @@ func Disks() ([]Disk, error) {
 
 type raw struct{ *os.File }
 
-func (r raw) Settle() error { return r.Sync() } // rdisk doesn't go through the memory
+// Settle uses a plain fsync: Go's Sync asks for F_FULLFSYNC, which a whole raw drive refuses
+// with ENOTTY. rdisk doesn't go through the memory, and the stick is read back afterwards.
+func (r raw) Settle() error {
+	if err := syscall.Fsync(int(r.Fd())); err != nil && !errors.Is(err, syscall.ENOTTY) && !errors.Is(err, syscall.ENOTSUP) {
+		return err
+	}
+	return nil
+}
 
 // Open lets go of what is on the drive and opens it as a whole.
 func Open(d Disk) (Raw, error) {

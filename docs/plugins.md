@@ -31,6 +31,10 @@ Has the server no internet? Load the package on another computer, choose "From a
 
 A card that a virtual machine has for itself can't be used by containers.
 
+### Where the driver is kept
+
+In the folder `system` at the top of a pool or array disk, such as `/mnt/data/system/packages`; the driver's page shows it. ArkNAS loads it from there at every start. A `system` folder that is there already is used. A new one goes on the pool with Docker's files, else on the first pool by name, else on the first array disk. Nothing is chosen while a pool or disk is still closed. Its `README.txt` says what it is. The share `system` is never shared on the network, and only root may change it. Don't delete or rename it.
+
 ## From your lists
 
 Plugins in the lists under Apps, Sources are shown at Plugins, Available, "From your lists". Choose "Install …", read what it wants, and agree, or leave it. Updates come with the list, and you're asked again if a new version wants more.

@@ -109,6 +109,7 @@ type View struct {
 	// Nouveau are the cards that the free driver has although this one is installed, such as
 	// "0000:01:00.0". It isn't loaded after the next restart.
 	Nouveau []string `json:"nouveau,omitempty"`
+	Folder  string   `json:"folder,omitempty"` // where its files are kept
 }
 
 // Nvidia is the name of the package with the driver for graphics cards.
@@ -165,6 +166,9 @@ func (m *Manager) View() View {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	v := View{Kernel: m.Host.Kernel(), Package: m.seen, State: m.state, Why: m.why, From: m.From(), Choice: m.choice, Auto: m.auto, Offers: []Seen{}}
+	if d, err := m.Host.Place(); err == nil {
+		v.Folder = d
+	}
 	cards := m.Host.Cards()
 	for _, o := range m.list {
 		x := Seen{o, o.knows(cards), ""}

@@ -318,3 +318,27 @@ func TestMeasure(t *testing.T) {
 		t.Errorf("%+v", x.Size)
 	}
 }
+
+// The server's own folder is listed, but never shared on the network.
+func TestSystemShare(t *testing.T) {
+	m, _, st := world(t)
+	must(t, os.Mkdir(st.Pools[0].Dir+"/system", 0o755))
+	if s := find(t, m, System); !s.System || !s.Exists || s.SMB.Export != "no" || s.NFS.Export != "no" {
+		t.Errorf("%+v", s)
+	}
+	s := Usual(System)
+	s.Place.Primary = "pool:cache"
+	s.SMB.Export = "yes"
+	refuses(t, "isn't shared on the network", m.Set(s))
+	s.SMB.Export = "no"
+	must(t, m.Set(s))
+	refuses(t, "keeps its name", m.Rename(System, "other"))
+	m.mu.Lock()
+	x := m.shares[System]
+	x.SMB.Export = "yes" // as from older settings
+	m.shares[System] = x
+	m.mu.Unlock()
+	if slices.ContainsFunc(m.Served(), func(s Share) bool { return s.Name == System }) {
+		t.Error("served")
+	}
+}

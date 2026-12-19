@@ -12,7 +12,7 @@ Programs run in containers. Each has its own surroundings, sees only the folders
 
 If one of its ports is already used, by another container or by the server, the page says by whom and proposes a free one. It isn't installed until each port is free: click "Use port …", or change it under All settings. This also holds for containers and Compose groups made by hand. Programs come with their standard ports, such as 8096 for Emby. Only the server's own ports are never used: its pages (80 and 443, and the ports set for them), SSH (22), the shares (111, 137–139, 445, 2049, 20048–20050), being found in the network (3702, 5353, 5355, 5357), the home page (8800), the battery backup (3493), logs of other devices (514), the VPN (51820 UDP), Tailscale (41641 UDP) and the screens of virtual machines (5900–5999). They are kept for the server also while the service is off. Name servers such as Pi-hole and AdGuard Home need port 53 to be reached by your devices, so only one of them can have it.
 
-The programs' own files go to the share `appdata`, each into a folder of its own. Keep that share on an SSD.
+The programs' own files go to the share `appdata`, each into a folder of its own. Keep that share on an SSD. Under Docker, Settings, "App files" can also be a pool's top folder, such as `/mnt/docker`: each app then gets `/mnt/docker/NAME`.
 
 ## Where the list comes from
 
@@ -146,11 +146,11 @@ To use one, open Docker, Add, "A single container", and choose the file or its a
 
 ## Icons
 
-Programs from the list bring their own. For others, choose "Change the icon …" in the container's menu, and upload one or give its address.
+Programs from the list bring their own. For others, choose "Change the icon …" in the container's menu, and upload one or give its address. An address works if it's on the internet, or on this server at a port that the container itself publishes, such as `http://server:8080/icon.png`; other addresses at home don't. An SVG at an address isn't converted: save it and upload it, it becomes a PNG then. The dialog says why an icon isn't used.
 
 ## Updates
 
-The page Docker shows which containers have a newer image. You update one, or all, or let the server do it by itself under Docker, Settings. Programs can change their data with a new version, so have a backup of `appdata`: Docker, Backup.
+The page Docker shows which containers have a newer image, and when it last looked. "Check for updates" looks now; "Update all (N)" updates groups, then containers, one after the other, and names those that failed. Stopped containers are updated too and stay stopped. Or update one, or let the server do it by itself under Docker, Settings. Programs can change their data with a new version, so have a backup of the App files: Docker, Backup takes every container's folders in them, also on a pool's top folder such as `/mnt/docker`.
 
 ## If it doesn't start
 

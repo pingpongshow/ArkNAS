@@ -245,6 +245,9 @@ func (s *Server) Look() Array {
 		a.Error = v.Err.Error()
 	}
 	for _, c := range array.Possible(v.State) {
+		if v.State == array.Empty && !v.Laid && (c == array.CmdStart || c == array.CmdStartMaintenance) {
+			continue // there is nothing to start: it would only be refused
+		}
 		a.Commands = append(a.Commands, string(c))
 	}
 	if v.Adrift != nil {

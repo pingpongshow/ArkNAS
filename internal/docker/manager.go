@@ -9,7 +9,9 @@ import (
 	"maps"
 	"net/netip"
 	"os"
+	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -104,6 +106,9 @@ func (n Network) body() map[string]any {
 	return b
 }
 
+// notPool are the folders below /mnt that are never a pool of their own.
+var notPool = regexp.MustCompile(`^(disk[0-9]*|disks|user|user0|parity[0-9]*|remotes|rootshare|addons|flash|boot)$`)
+
 func (s Daemon) Valid() error {
 	if s.Enabled && s.Pool == "" {
 		return errors.New("choose a pool on which Docker keeps its files")
@@ -123,8 +128,8 @@ func (s Daemon) Valid() error {
 	if s.Keep < 0 || s.Keep > 50 {
 		return errors.New("up to 50 earlier versions of a Compose file can be kept")
 	}
-	if d := s.Data; d != "" && (!within(d, "/mnt") || strings.Count(d, "/") < 3 || filepath.Clean(d) != d || strings.ContainsAny(d, "\x00\n\"'$:") || banned(d) != nil) {
-		return fmt.Errorf("%q can't be the place for the programs' own files. Choose a share or a folder in one, such as /mnt/user/appdata", d)
+	if d := s.Data; d != "" && (!within(d, "/mnt") || strings.Count(d, "/") < 2 || strings.Count(d, "/") == 2 && notPool.MatchString(path.Base(d)) || filepath.Clean(d) != d || strings.ContainsAny(d, "\x00\n\"'$:") || banned(d) != nil) {
+		return fmt.Errorf("%q can't be the place for the programs' own files. Choose a share, a folder in one such as /mnt/user/appdata, or a pool", d)
 	}
 	if err := s.Renew.Valid(); err != nil {
 		return err
@@ -189,6 +194,8 @@ type Manager struct {
 	Every func() time.Duration
 	// Probe asks in the network of a connection whether a device answers to an address.
 	Probe func(ctx context.Context, parent string, ip netip.Addr) (bool, error)
+	// Pool says why a name isn't that of a known pool which is open now, or nil.
+	Pool func(name string) error
 
 	mu       sync.Mutex
 	set      Daemon
@@ -397,6 +404,14 @@ func (m *Manager) SetSettings(s Daemon) error {
 	}
 	if err := s.Valid(); err != nil {
 		return err
+	}
+	if old := m.Settings(); s.Data != old.Data && strings.Count(s.Data, "/") == 2 { // a pool's top folder
+		if m.Pool == nil {
+			return fmt.Errorf("%s can't be checked", s.Data)
+		}
+		if err := m.Pool(path.Base(s.Data)); err != nil {
+			return fmt.Errorf("%s can't be the place for the programs' own files: %w", s.Data, err)
+		}
 	}
 	m.act.Lock()
 	defer m.act.Unlock()

@@ -19,9 +19,8 @@ export const former = (p: string) => /\/(?:\.zfs\/snapshot|\.snapshots|\.btrbk_s
 export const same = (a: string, b: string) => { const at = (p: string) => p.split("/").slice(0, /^\/mnt\/(disks|remotes)\//.test(p) ? 4 : 3).join("/"); return at(a) === at(b); };
 const things = (l: string[]) => l.length === 1 ? base(l[0]!) : `${number(l.length)} things`;
 
-/** The folders that were used last, only in this browser. */
-export const lately = (): string[] => { try { return JSON.parse(localStorage.getItem("files-last") ?? "[]"); } catch { return []; } };
-export const used = (p: string) => { if (roots.includes(p) || p === "/mnt/user" || former(p)) return; try { localStorage.setItem("files-last", JSON.stringify([p, ...lately().filter(x => x !== p)].slice(0, 6))); } catch { /* private window */ } };
+// Earlier versions kept the folders used last in the browser.
+try { localStorage.removeItem("files-last"); } catch { /* private window */ }
 export const brief = (p: string) => p.replace(/^\/mnt\/user\//, "").replace(/^\/mnt\//, "").replace(/\//g, " / ");
 
 const total = (s: T.FilesSize) => <>{s.part && "at least "}<strong>{bytes(s.bytes)}</strong> in {number(s.files)} {s.files === 1 ? "file" : "files"}{s.folders > 0 && <> and {number(s.folders)} {s.folders === 1 ? "folder" : "folders"}</>}</>;
@@ -51,9 +50,9 @@ export function Carry({ from, at, to: first, move, ask, close, done }: { from: s
     return () => { on = false; clearTimeout(t); };
   }, [to]);
   const start = (m: boolean) => d.go(async () => { await call("POST", "/files/jobs", { what: m ? "move" : "copy", from, to, clash: all, each }); used(to); done(); close(); });
-  const full = v && v.free_bytes && v.size.bytes > v.free_bytes && !from.every(f => same(f, to) && move), last = lately().filter(p => p !== at && p !== to && !from.includes(p)).slice(0, 4);
+  const full = v && v.free_bytes && v.size.bytes > v.free_bytes && !from.every(f => same(f, to) && move);
   return <Dialog wide title={ask ? `Copy or move ${things(from)}?` : `${move ? "Move" : "Copy"} ${things(from)}`} close={close} submit={() => start(!!move)}><div class="stack"><Wrong error={d.error ?? why} />
-    {first ? <p>To <strong>{brief(to)}</strong>{ask && ". That's on other storage, so it can be there as well or instead."}</p> : <>{last.length > 0 && <div class="row"><span class="small soft">Used last:</span>{last.map(p => <button type="button" key={p} class="quiet" onClick={() => set(p)}>{brief(p)}</button>)}</div>}<Tree key={last.includes(to) ? to : ""} id="carry" at={to} set={set} of="shares" />{bad ? <p class="soft">Open the folder into which it should go.</p> : <p>It goes to <strong>{brief(to)}</strong>.</p>}</>}
+    {first ? <p>To <strong>{brief(to)}</strong>{ask && ". That's on other storage, so it can be there as well or instead."}</p> : <><Tree id="carry" at={to} set={set} of="shares" />{bad ? <p class="soft">Open the folder into which it should go.</p> : <p>It goes to <strong>{brief(to)}</strong>.</p>}</>}
     {v ? <><p>{total(v.size)}{v.free_bytes ? <span class="soft">. {bytes(v.free_bytes)} are free there.</span> : "."}</p>{full && <Note kind="warn">There isn't enough room for everything.</Note>}{(move || ask) && <Uses uses={v.uses} />}<Twice list={v.twice} more={v.more} late={v.late} all={all} setAll={setAll} each={each} setEach={setEach} /></> : !bad && !why && <p class="soft">Looking …</p>}
     <footer><button type="button" onClick={close}>Cancel</button>{ask && <button type="button" disabled={d.busy || !v} onClick={() => start(true)}>Move</button>}<button class="main" disabled={d.busy || bad || !v || !!move && stays}>{move && !ask ? "Move it here" : "Copy it here"}</button></footer></div></Dialog>;
 }

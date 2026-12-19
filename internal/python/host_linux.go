@@ -14,13 +14,10 @@ import (
 	"arrayinspect/internal/mnt"
 )
 
-// Share has the sets, beside Docker's files and packages.
-const Share = "/mnt/user/system"
-
 // Linux is the running system.
 type Linux struct {
-	// Ready says why a folder on a share can't be used now, or "".
-	Ready func(path string) string
+	// System is the folder where the server keeps what it adds to itself, made if it's missing.
+	System func() (string, error)
 }
 
 func (Linux) Version() string {
@@ -48,14 +45,18 @@ func (Linux) Tool() bool {
 }
 
 func (l Linux) Place() (string, error) {
-	if why := l.Ready(Share); why != "" {
-		return Share + "/python", errors.New(why)
+	sys, err := l.System()
+	if err != nil {
+		return "", err
 	}
-	return Share + "/python", nil
+	return sys + "/python", nil
 }
 
 // Pool looks where the files of a share really are.
 func (l Linux) Pool(dir string) string {
+	if p := strings.Split(dir, "/"); len(p) > 2 && p[1] == "mnt" && p[2] != "user" && p[2] != "user0" {
+		return p[2]
+	}
 	fs, _ := filepath.Glob("/mnt/*" + strings.TrimPrefix(dir, "/mnt/user") + "/" + mark)
 	for _, f := range fs {
 		if n := strings.Split(f, "/")[2]; n != "user" && n != "user0" {

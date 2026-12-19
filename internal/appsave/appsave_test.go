@@ -217,3 +217,60 @@ func TestDamaged(t *testing.T) {
 		}
 	}
 }
+
+// The containers' own folders are where Docker keeps App files, also on a pool's top folder,
+// unless a share was chosen on purpose.
+func TestFrom(t *testing.T) {
+	u := docker.Unit{Name: "comfy", Folders: []string{"/mnt/docker/comfy", "/mnt/docker/comfy/models", "/mnt/data/Video", "/mnt/docker", "/mnt/user/appdata/comfy"}}
+	in := func(s Settings) (out []bool) {
+		for _, f := range s.takes(u).Folders {
+			out = append(out, f.In && f.Own)
+		}
+		return out
+	}
+	s := Settings{Share: "appdata"} // as every server had it
+	s.From = s.from("/mnt/docker")
+	if s.From != "/mnt/docker" || !slices.Equal(in(s), []bool{true, true, false, false, false}) {
+		t.Error(s.From, in(s))
+	}
+	s = Usual
+	s.From = s.from("")
+	if s.From != "/mnt/user/appdata" || !slices.Equal(in(s), []bool{false, false, false, false, true}) {
+		t.Error(s.From, in(s))
+	}
+	s = Settings{Share: "apps"} // chosen
+	s.From = s.from("/mnt/docker")
+	if s.From != "/mnt/user/apps" || slices.Contains(in(s), true) {
+		t.Error(s.From, in(s))
+	}
+	s = Settings{Share: "", Skip: []string{"/mnt/docker/comfy/models"}}
+	s.From = s.from("/mnt/docker")
+	if f := s.takes(u).Folders[1]; f.In || !f.Own {
+		t.Errorf("left out: %+v", f)
+	}
+	// The backups can't be in what is backed up.
+	s = Settings{When: "0 3 * * *", Keep: 1, To: "/mnt/docker/backups"}
+	s.From = s.from("/mnt/docker")
+	if s.Valid() == nil {
+		t.Error("backups in the App files")
+	}
+}
+
+func TestSized(t *testing.T) {
+	d := t.TempDir()
+	os.WriteFile(filepath.Join(d, "a"), make([]byte, 1000), 0o600)
+	os.MkdirAll(filepath.Join(d, "b"), 0o700)
+	os.WriteFile(filepath.Join(d, "b", "c"), make([]byte, 24), 0o600)
+	now := time.Now()
+	m := &Manager{Now: func() time.Time { return now }}
+	if got := m.sized([]string{d}); len(got) != 0 {
+		t.Error("counted on the page's time", got)
+	}
+	for range 500 {
+		if got := m.sized([]string{d}); got[d] == 1024 {
+			return
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+	t.Error("not counted")
+}

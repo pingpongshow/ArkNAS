@@ -293,7 +293,13 @@ func TestFirstArray(t *testing.T) {
 		w.spare(s, testKB)
 	}
 	w.refuses(t, "there is no array yet", CmdStart, Args{})
+	if v := w.e.View(); v.State != Empty || v.Laid {
+		t.Error("something to start", v.State)
+	}
 	must(t, w.do(CmdConfigNew, lay("parity A, disk 1 B, disk 2 C")))
+	if v := w.e.View(); v.State != Empty || !v.Laid {
+		t.Error("nothing to start", v.State)
+	}
 	w.refuses(t, "no earlier layout", CmdConfigRestore, Args{})
 	must(t, w.do(CmdStart, Args{}))
 	w.end(t)

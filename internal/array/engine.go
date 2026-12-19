@@ -191,6 +191,9 @@ type View struct {
 	Adrift   *Adrift   // the boot stick can't be written
 	// Recovery says what to do when more than one disk has failed, or is nil.
 	Recovery *Recovery
+	// Laid says that a new layout waits to be started, which is all that starting does while
+	// there is no array.
+	Laid bool
 }
 
 func (e *Engine) View() View {
@@ -224,6 +227,10 @@ func (e *Engine) View() View {
 	}
 	v.Adrift = e.adrift.Load()
 	v.Recovery = e.recovery(v)
+	if v.State == Empty {
+		p, err := e.awaiting()
+		v.Laid = err == nil && p != nil
+	}
 	return v
 }
 

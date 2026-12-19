@@ -55,6 +55,7 @@ type toyBox struct {
 	Pids                        *int64
 	Nets                        map[string]string
 	Spec                        Spec // as it was made
+	Started                     time.Time
 }
 
 func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
@@ -164,7 +165,7 @@ func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 		}
 		switch what {
 		case "json":
-			send(map[string]any{"Id": b.ID, "Name": "/" + b.Name, "Image": b.Image, "State": map[string]any{"Status": b.State, "Running": b.State == "running", "ExitCode": b.Code}, "Config": map[string]any{"Labels": b.Labels, "Image": b.Ref, "Env": b.Spec.Env}, "HostConfig": map[string]any{"PidsLimit": b.Pids, "PortBindings": b.Spec.HostConfig.PortBindings, "Runtime": b.Spec.HostConfig.Runtime, "DeviceRequests": b.Spec.HostConfig.DeviceRequests, "Devices": b.Spec.HostConfig.Devices}})
+			send(map[string]any{"Id": b.ID, "Name": "/" + b.Name, "Image": b.Image, "State": map[string]any{"Status": b.State, "Running": b.State == "running", "ExitCode": b.Code, "StartedAt": b.Started}, "Config": map[string]any{"Labels": b.Labels, "Image": b.Ref, "Env": b.Spec.Env}, "HostConfig": map[string]any{"PidsLimit": b.Pids, "PortBindings": b.Spec.HostConfig.PortBindings, "Runtime": b.Spec.HostConfig.Runtime, "DeviceRequests": b.Spec.HostConfig.DeviceRequests, "Devices": b.Spec.HostConfig.Devices}})
 		case "update":
 			var x struct{ PidsLimit int64 }
 			json.NewDecoder(q.Body).Decode(&x)
@@ -184,7 +185,7 @@ func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 					d.t.Errorf("two of %s run", b.Labels[ours])
 				}
 			}
-			b.State = "running"
+			b.State, b.Started = "running", time.Now()
 			d.starts = append(d.starts, b.Name)
 		case "stop":
 			b.State, b.Code = "exited", 143

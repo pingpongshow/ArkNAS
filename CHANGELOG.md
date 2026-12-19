@@ -1,5 +1,21 @@
 # Changes
 
+## 0.3.6
+
+Not for daily use yet. Tested in emulated PCs and on a real server (Intel with an Nvidia RTX 3080) that was moved from Unraid to ArkNAS.
+
+- The stick writer for Macs no longer stops at the end with "inappropriate ioctl for device": macOS refuses a full flush on a whole raw drive, so a plain one is used, and the stick is read back as before.
+- A pool that is only found on the drives, such as a ZFS pool without Unraid's config folder, can be used: "Use this pool …" on Main, or `pool import NAME`. It is never upgraded; LUKS-encrypted ones are refused.
+- "App files" under Docker, Settings can be a pool's top folder, such as `/mnt/docker`, so each new app gets `/mnt/docker/NAME`. The pool must be known and open when it is chosen.
+- The folder `system` for drivers and Python's libraries is found by a fixed rule: one that is there already, else the pool with Docker's files, else the first pool, else the first array disk. It's addressed on its pool, not through `/mnt/user`, belongs to root (0755), has a `README.txt`, and the share `system` is never shared on the network or renamed. The Nvidia page shows where the driver is kept.
+- The Docker page has "Check for updates" with the time of the last check, and "Update all (N)" with a count above the list. Updating all goes on past a failure, shows its progress, and names those that failed.
+- A container's failed change is no longer shown once it was started again after it, from the menu, by Docker itself, or with Docker.
+- Containers' icons on the server itself, at a port that the container publishes, are loaded now, as many self-made and Unraid containers have them. "Change the icon" says why the icon of the description isn't used, such as an SVG at an address, which has to be uploaded.
+- The storage state reads like the buttons: "Array started" or "Array stopped", and without an array "Pools started", "Pools stopped", "Starting …" or "Stopping …". Without an array, Start is no longer offered when there's nothing to start; it only led to "there is no array yet".
+- "Slower than it could be" for PCI Express cards only judges the link into the slot, compares it with what the drives and network ports behind it could use, and only tells when that limits them. Links inside a card, such as behind the switch of a 16-port controller, controllers without drives and empty ports aren't told about any more. A slot with fewer lanes says so instead of suggesting to reseat the card; the device page shows how it runs.
+- Backups of containers take their folders from Docker's App files, also when that is a pool's top folder such as `/mnt/docker`; until now only the share appdata counted. A share chosen on purpose stays. The page says where they're taken from, and shows each folder's size, counted in the background.
+- The file browser no longer lists the folders used last, beside the places and in "Copy or move"; what the browser had kept of them is deleted.
+
 ## 0.3.5
 
 Not for daily use yet. Tested in emulated PCs and on two real computers.

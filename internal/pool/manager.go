@@ -724,7 +724,7 @@ func (m *Manager) ready(c Command, p *Pool, a Args) (risks []string, err error) 
 
 func (m *Manager) planImport(a Args) (*draft, error) {
 	if a.From == "" {
-		return nil, &Refused{CmdImport, "say where the copy of Unraid's config folder is"}
+		return m.planFound(a)
 	}
 	cfg, err := m.h.Config(a.From)
 	if err != nil {
@@ -765,6 +765,56 @@ func (m *Manager) planImport(a Args) (*draft, error) {
 		return nil, &Refused{CmdImport, "every pool of Unraid's settings is in use here already"}
 	}
 	d.risks = append(d.risks, "The pool's format and features stay as they are, so Unraid can use it again after it was closed here")
+	return d, nil
+}
+
+// planFound uses a pool that was only found on the drives, as from a system whose settings
+// are lost, or from another one with ZFS, Btrfs or XFS. Its name is that of the pool.
+func (m *Manager) planFound(a Args) (*draft, error) {
+	ps, err := m.find(nil)
+	if err != nil {
+		return nil, err
+	}
+	m.mu.Lock()
+	have := slices.Clone(m.saved)
+	m.mu.Unlock()
+	known := func(p Pool) bool {
+		return slices.ContainsFunc(have, func(s Saved) bool { return s.Name == p.Name || s.UUID != "" && s.UUID == p.UUID })
+	}
+	var free []string
+	for _, p := range ps {
+		if p.Name != "" && !known(p) {
+			free = append(free, p.Name)
+		}
+	}
+	others := "No other pool was found on the drives"
+	if len(free) > 0 {
+		others = "Found: " + strings.Join(free, ", ")
+	}
+	if a.Name == "" {
+		return nil, &Refused{CmdImport, "say which pool, or where the copy of Unraid's config folder is. " + others}
+	}
+	i := slices.IndexFunc(ps, func(p Pool) bool { return p.Name == a.Name })
+	if i < 0 {
+		return nil, &Refused{CmdImport, fmt.Sprintf("no pool named %q was found on the drives. %s", a.Name, others)}
+	}
+	p := ps[i]
+	switch {
+	case known(p):
+		return nil, &Refused{CmdImport, p.Name + " is in use here already"}
+	case p.Vault:
+		return nil, &Refused{CmdImport, p.Name + " is encrypted with LUKS. Without the settings of the system that made it, it isn't known which drives and key belong together"}
+	}
+	d := &draft{}
+	if err := m.importOne(d, p, a); err != nil {
+		return nil, err
+	}
+	if slices.ContainsFunc(p.Devices, func(x Device) bool {
+		return x.Info.ZFS != nil && slices.Contains(x.Info.ZFS.Features, "com.datto:encryption")
+	}) {
+		d.risks = append(d.risks, "Its encrypted datasets stay locked until their key is given on the page ZFS")
+	}
+	d.risks = append(d.risks, "The pool's format and features stay as they are. Nothing is upgraded")
 	return d, nil
 }
 

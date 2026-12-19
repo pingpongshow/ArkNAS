@@ -55,7 +55,7 @@ Change something. Each command first shows what it would do, and asks.
   disk clear --disk SERIAL         disk clear --stop --disk SERIAL
   disk test SLOT | --disk SERIAL [--long]             disk test --stop SLOT | --disk SERIAL
   disk accept SERIAL               Its present numbers of errors are normal from now on
-  pool import --from FOLDER [NAME]  Use the pools of an Unraid system; the folder as above
+  pool import [--from FOLDER] [NAME]  Use the pools of an Unraid system; without FOLDER, the pool NAME found on the drives
   pool open NAME | close NAME      pool forget NAME
       [--degraded]  Open it although a drive is missing
       [--force]     Open it although the system that used it last didn't close it

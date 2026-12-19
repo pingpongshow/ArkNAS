@@ -81,6 +81,9 @@ type View struct {
 	Apps   []Seen      `json:"apps"`
 	Stacks []StackSeen `json:"stacks"`
 	Notes  []string    `json:"notes"` // descriptions that can't be used
+	// Checked is when updates were looked for last, and Checking says that it's being done now.
+	Checked  time.Time `json:"checked,omitzero"`
+	Checking bool      `json:"checking,omitempty"`
 }
 
 // Look puts everything together. host is how the server was reached.
@@ -101,15 +104,24 @@ func (m *Manager) Look(ctx context.Context, host string) (View, error) {
 	}
 	tasks := map[string]*task.Task{}
 	for _, t := range m.Tasks.List() {
+		if t.Kind == "docker check" && (t.State == task.Waiting || t.State == task.Running) {
+			v.Checking = true
+		}
 		if t.State == task.Waiting || t.State == task.Running || t.State == task.Failed && time.Since(t.Ended) < time.Hour {
 			tasks[t.About] = &t
 		} else {
 			delete(tasks, t.About)
 		}
 	}
+	m.cleared(ctx, bs, tasks)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	v.State, v.Why, v.Notes = m.state, m.why, append([]string{}, m.broken...)
+	for _, u := range m.updates {
+		if u.Checked.After(v.Checked) {
+			v.Checked = u.Checked
+		}
+	}
 	newerImage := func(b Box) bool {
 		u, ok := m.updates[b.Image]
 		i := digests[b.ImageID]
@@ -158,6 +170,13 @@ func (m *Manager) Look(ctx context.Context, host string) (View, error) {
 			a = App{}
 		}
 		pictures[n] = m.pictured(n, a, b.Labels)
+		if p := pictures[n]; len(s.Ports) > 0 { // what is published really
+			p.Ports = nil
+			for _, x := range s.Ports {
+				p.Ports = append(p.Ports, x.Outside)
+			}
+			pictures[n] = p
+		}
 		s.Icon, s.OwnIcon = pictures[n].there(), m.icons[n]
 		s.Task = tasks[n]
 		slices.SortFunc(s.Ports, func(a, b PortSeen) int { return cmp.Compare(a.Outside, b.Outside) })
@@ -379,4 +398,33 @@ func (m *Manager) Bundle(was, name string, apps []string) error {
 		}
 	}
 	return nil
+}
+
+// cleared forgets a failed task of a container, or of a group, that was started anew after it:
+// from the menu, by Docker itself, or with Docker. What it said doesn't matter any more.
+func (m *Manager) cleared(ctx context.Context, bs []Box, tasks map[string]*task.Task) {
+	later := func(b Box, t *task.Task) bool {
+		if b.State != "running" {
+			return false
+		}
+		x, err := m.Engine.Inspect(ctx, b.ID)
+		return err == nil && x.State.StartedAt.After(t.Ended)
+	}
+	groups := map[string]bool{}
+	for _, b := range bs {
+		if t := tasks[b.Name()]; t != nil && t.State == task.Failed && later(b, t) {
+			delete(tasks, b.Name())
+		}
+		if p := b.Labels[project]; p != "" {
+			if t := tasks[group+p]; t != nil && t.State == task.Failed {
+				ok, seen := groups[p]
+				groups[p] = (ok || !seen) && later(b, t)
+			}
+		}
+	}
+	for p, ok := range groups {
+		if ok {
+			delete(tasks, group+p)
+		}
+	}
 }
