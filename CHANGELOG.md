@@ -1,8 +1,15 @@
 # Changes
 
+## 1.0.2
+
+- Boot drives: the spare is kept up to date again after a restart. The drive guard makes it read-only at each start, and a save of the settings that came in the middle of a sync locked it again, so the sync couldn't write which copy starts ("write /dev/sda1: operation not permitted"). Now everything that writes another ArkNAS drive waits for the others, unlocks only the partitions it writes, and locks the drive again when the last one is done. A new boot drive or spare made under Tools, Boot drive is locked again after it was written, too.
+- Boot drives: after an update or new boot options are confirmed, the spare gets them at once instead of at the next hourly comparison.
+- Boot drives: no more false "Replace the stick soon". Read and write errors are now the kernel's "I/O error" lines for the drive since the start, not the drive's error counter, which USB sticks raise for commands they don't know.
+- Boot drives: no more false "It wasn't closed in order". That flag is only a warning if `fsck.fat` also finds faults, and the faults are shown. When the spare is compared, the flag is taken away on both drives if nothing else is wrong. Linux keeps the flag once it's set, and a copy of a drive took it over.
+
 ## 1.0.1
 
-Not for daily use yet. Tested in emulated PCs and on a real server (Intel with an Nvidia RTX 3080) that was moved from Unraid to ArkNAS. Public addresses (Let's Encrypt), the home page's widgets for other programs, and turning the TV drivers back on haven't run against the real services or hardware yet.
+Public addresses (Let's Encrypt), the home page's widgets for other programs, and turning the TV drivers back on haven't run against the real services or hardware yet.
 
 - Signed in for longer: a sign-in now outlasts a restart of the server and closing the browser. Until now the sessions were only kept in memory, so every restart of the computer signed everybody out, and the cookie ended with the browser, which phones close often. The server keeps a hash of each session on the stick (when someone signs in or out, at most once an hour while it's used, and at shutdown), and the cookie lasts 30 days, the longest a sign-in can last. "Sign out after" (12 hours by default) still ends one that isn't used. Backups of the settings leave the sessions out.
 - Settings, User settings: a new place for what holds for everybody who signs in: "Sign out after" (moved from Management access) and the minimum password length (moved from Users). People and adding them stay on Users.
@@ -26,7 +33,7 @@ Not for daily use yet. Tested in emulated PCs and on a real server (Intel with a
 
 ## 1.0.0
 
-Not for daily use yet. Tested in emulated PCs and on a real server (Intel with an Nvidia RTX 3080) that was moved from Unraid to ArkNAS. Moving an XFS pool to a new drive is new and hasn't run on real drives yet.
+Moving an XFS pool to a new drive is new and hasn't run on real drives yet.
 
 - Tools, Move to a new drive: move a pool to another drive, to replace an old one or to have more room. Its name and folder, such as `/mnt/docker`, stay, so containers, shares and settings are as before. Btrfs and ZFS pools replace the drive while they're used, as "Replace a drive …" does, and grow on a larger one. A pool on one XFS drive is copied while it's used (`pool move NAME --disk SERIAL`); then "Switch over …" stops what uses it for a few minutes, copies what changed from the old drive read-only, and opens the pool from the new one. If that fails, the pool opens again from the old drive, which is never changed. See Storage in the guides.
 - Main, Array operation reads shorter: Spin up, Spin down, Restart and Switch off stand alone without a sentence that repeated their names, Move says "Starts the mover now.", and More has no note beside it.

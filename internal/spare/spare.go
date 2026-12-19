@@ -118,11 +118,11 @@ type Listed struct {
 	Role   string `json:"role"` // "running", "spare" or "other"
 	Slots  []Slot `json:"slots"`
 	// Of the first partition, which keeps the settings.
-	Size   int64  `json:"size"`
-	Free   int64  `json:"free"`
-	Dirty  bool   `json:"dirty,omitempty"`  // it wasn't closed in order
-	Errors int    `json:"errors,omitempty"` // that Linux had while reading or writing it since the start
-	Why    string `json:"why,omitempty"`    // what couldn't be read
+	Size   int64    `json:"size"`
+	Free   int64    `json:"free"`
+	Damage []string `json:"damage,omitempty"` // what fsck.fat found in it, besides that it wasn't closed
+	Errors int      `json:"errors,omitempty"` // lines of the kernel since the start that say that reading or writing it failed
+	Why    string   `json:"why,omitempty"`    // what couldn't be read
 }
 
 // Slot is one of the two copies of the system on a drive.

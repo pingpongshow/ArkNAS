@@ -4270,8 +4270,8 @@ export interface SnapshotsGone {
 
 export interface SpareListed {
   bytes: number;
+  damage?: string[];
   device: string;
-  dirty?: boolean;
   errors?: number;
   free: number;
   model: string;

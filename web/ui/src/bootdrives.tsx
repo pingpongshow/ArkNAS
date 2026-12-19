@@ -27,8 +27,8 @@ export function BootDrives({ change }: { change: boolean }) {
     <div class="over"><table><thead><tr><th>Drive</th><th>Role</th><th>Copies of the system</th><th class="n">Free</th><th /></tr></thead><tbody>
       {l.data.map(x => <tr key={x.device}>
         <td>{x.model || x.device} <span class="soft small">{x.serial}, {bytes(x.bytes)}</span>{x.usb && <> <Tag>USB</Tag></>}
-          {x.dirty && <div class="small warn">{word("It wasn't closed in order, as after a power cut. If this stays, replace it.")}</div>}
-          {(x.errors ?? 0) > 0 && <div class="small warn">{x.errors} {word("read or write errors since the start. Replace the stick soon.")}</div>}
+          {(x.damage?.length ?? 0) > 0 && <div class="small warn">{word("A check of its first partition found faults:")} <span class="mono">{x.damage!.slice(0, 3).join(" · ")}</span></div>}
+          {(x.errors ?? 0) > 0 && <div class="small warn">{x.errors === 1 ? word("Reading or writing it failed once since the start. If that happens again, replace it.") : word(`Reading or writing it failed ${x.errors} times since the start. Replace it soon.`)}</div>}
           {x.why && <div class="small soft">{x.why}</div>}</td>
         <td>{role(x)}{x.role === "spare" && s && !s.takes && <div class="small"><Tag kind={state[s.state]?.[0]}>{state[s.state]?.[1] ?? s.state}</Tag>{s.seen && <span class="soft"> {ago(s.seen)}</span>}</div>}</td>
         <td class="small">{x.slots.map(c => <div key={c.name}><strong>{c.name.toUpperCase()}</strong> {c.version || <span class="soft">{word("none")}</span>}{c.starts && <> <Tag kind="good">{x.role === "running" ? word("running") : word("starts")}</Tag></>}{c.confirmed && !c.starts && <span class="soft"> {word("confirmed")}</span>}{c.starts && !c.confirmed && <> <Tag kind="warn">{word("on trial")}</Tag></>}{c.failed && <> <Tag kind="bad">{word("failed")}</Tag></>}</div>)}</td>

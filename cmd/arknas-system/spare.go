@@ -84,17 +84,15 @@ func mirror(b []byte) (dev string, err error) {
 			return dev, errNewer
 		}
 	}
-	if err := guard.Unlock(dev); err != nil {
-		return dev, err
-	}
-	defer guard.LockNew(dev)
-	d, done, err := openSettings(dev, true)
-	if err != nil {
-		return dev, err
-	}
-	defer done()
-	_, err = settings.Save(d, b)
-	return dev, err
+	return dev, tryParts(dev, []int{1}, func() error {
+		d, done, err := openSettings(dev, true)
+		if err != nil {
+			return err
+		}
+		defer done()
+		_, err = settings.Save(d, b)
+		return err
+	})
 }
 
 func tell(s spare.State) {
@@ -152,8 +150,18 @@ func syncSpare() error {
 		tell(s)
 		return nil
 	}
+	if flagged(now) { // the boot drive isn't locked
+		if e := cleanFlag(now); e != nil {
+			fmt.Println("the boot drive's flag that it wasn't closed stays:", e)
+		}
+	}
 	if _, err = saveAll(); err == nil {
 		err = sameVersion(now, dev)
+	}
+	if err == nil && flagged(dev) {
+		if e := writeParts(dev, []int{1}, func() error { return cleanFlag(dev) }); e != nil {
+			fmt.Println("the spare's flag that it wasn't closed stays:", e)
+		}
 	}
 	if err != nil {
 		s.State, s.Why = "failed", err.Error()
@@ -204,12 +212,22 @@ func sameVersion(from, to string) error {
 	if err == nil && m.Build == have.Build && used == theirs && t.Next == "" {
 		return nil
 	}
-	if err := guard.Unlock(to); err != nil {
-		return err
+	copying := err != nil || m.Build != have.Build
+	slot := stick.Other(t.Good)
+	parts := []int{1}
+	if copying {
+		n := 2
+		if slot == "b" {
+			n = 3
+		}
+		parts = append(parts, n)
 	}
-	defer guard.LockNew(to)
-	if err != nil || m.Build != have.Build {
-		slot := stick.Other(t.Good)
+	return writeParts(to, parts, func() error { return giveVersion(from, to, slot, copying, b, t, have, used, theirs) })
+}
+
+// giveVersion writes the version and the boot options to the spare, while it can be written.
+func giveVersion(from, to, slot string, copying bool, b, t stick.Boot, have *bundle.Manifest, used, theirs string) error {
+	if copying {
 		if err := stick.WriteBoot(to, stick.Boot{Good: t.Good}); err != nil {
 			return err
 		}

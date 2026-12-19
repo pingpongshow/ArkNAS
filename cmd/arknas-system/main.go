@@ -525,7 +525,9 @@ func saving(always bool) (uint64, error) {
 		}
 	}
 	if err == nil {
-		if _, e := mirror(b); e != nil && !errors.Is(e, stick.ErrAbsent) && !errors.Is(e, errNewer) {
+		if _, e := mirror(b); errors.Is(e, errWriting) {
+			fmt.Println("the spare is being written just now; it gets the newest settings at the end of that, or with the next save")
+		} else if e != nil && !errors.Is(e, stick.ErrAbsent) && !errors.Is(e, errNewer) {
 			fmt.Println("the spare doesn't have the newest settings:", e)
 		}
 	}
@@ -578,13 +580,15 @@ func saveTo(id string, b []byte) error {
 	if err != nil {
 		return err
 	}
-	d, done, err := openSettings(disk, true)
-	if err != nil {
+	return tryParts(disk, []int{1}, func() error {
+		d, done, err := openSettings(disk, true)
+		if err != nil {
+			return err
+		}
+		defer done()
+		_, err = settings.Save(d, b)
 		return err
-	}
-	defer done()
-	_, err = settings.Save(d, b)
-	return err
+	})
 }
 
 // other finds one of our drives that isn't the one from which the server was started.
@@ -645,9 +649,12 @@ func startCopy(disk, how string) error {
 		return err
 	}
 	os.Remove(runDir + "/start-copy")
-	if err := guard.Unlock(disk); err != nil {
-		return err
-	}
+	// The new drive stays locked like any other, except while it's written here.
+	return writeAll(disk, func() error { return copyStart(disk, how, id, now) })
+}
+
+// copyStart writes the new drive, while it can be written.
+func copyStart(disk, how, id, now string) error {
 	said := -1
 	fresh, err := stick.Copy(now, disk, func() (func(), error) {
 		l, err := os.OpenFile(runDir+"/settings.lock", os.O_CREATE|os.O_RDWR, 0o600)
@@ -663,6 +670,9 @@ func startCopy(disk, how string) error {
 	})
 	if err != nil {
 		return err
+	}
+	if err := cleanFlag(disk); err != nil { // the copy has the flag of the boot drive
+		fmt.Printf("{\"note\":%q}\n", "The flag that the drive wasn't closed stays: "+err.Error())
 	}
 	if err := os.MkdirAll(configDir, 0o700); err != nil {
 		return err
@@ -730,11 +740,13 @@ func age() {
 		return // it isn't plugged in
 	}
 	// Like every drive that isn't used, it can't be written until then.
-	if err := guard.Unlock(disk); err != nil {
+	if err := writeParts(disk, []int{1}, func() error { formerAged(disk, f); return nil }); err != nil {
 		fmt.Println("the former start drive can't be written:", err)
-		return
 	}
-	defer guard.LockNew(disk)
+}
+
+// formerAged marks the settings on the former start drive as old, while it can be written.
+func formerAged(disk, f string) {
 	dir, err := os.MkdirTemp(runDir, "former")
 	if err != nil {
 		return
@@ -1290,6 +1302,7 @@ func health() error {
 		} else {
 			announce("the new boot options work and are kept")
 		}
+		syncLater()
 		return nil
 	}
 	if trial && !version {
@@ -1310,6 +1323,21 @@ func health() error {
 		exec.Command("systemctl", "reboot", "--force").Run()
 	}
 	return err
+}
+
+// syncLater gives the spare what was just confirmed, without waiting for the hourly look. It
+// runs on its own, because copying a version takes minutes.
+func syncLater() {
+	if _, ok := spare.Read(configDir); !ok {
+		return
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return
+	}
+	if out, err := exec.Command("systemd-run", "--no-block", "--collect", "--quiet", "--unit", "arknas-spare-sync", self, "start", "sync").CombinedOutput(); err != nil {
+		fmt.Println("the spare gets this version with the next hourly look:", strings.TrimSpace(string(out)))
+	}
 }
 
 func status() error {

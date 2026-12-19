@@ -258,3 +258,59 @@ func Look(r io.ReaderAt) (Space, error) {
 	}
 	return s, nil
 }
+
+// Clean takes away the flags that say that the filesystem wasn't closed: Linux's in the boot
+// sector and its backup, and Windows' in each file table. Only call it when nothing has it
+// open, and fsck found nothing else (Damage). It says whether something was changed.
+func Clean(rw interface {
+	io.ReaderAt
+	io.WriterAt
+}) (bool, error) {
+	f, err := openFAT(rw)
+	if err != nil {
+		return false, err
+	}
+	le := binary.LittleEndian
+	b := make([]byte, 512)
+	if _, err := rw.ReadAt(b, 0); err != nil {
+		return false, err
+	}
+	changed := false
+	clear := func(at int64) error {
+		var one [1]byte
+		if _, err := rw.ReadAt(one[:], at); err != nil {
+			return err
+		}
+		if one[0]&1 == 0 {
+			return nil
+		}
+		one[0] &^= 1
+		changed = true
+		_, err := rw.WriteAt(one[:], at)
+		return err
+	}
+	if err := clear(65); err != nil {
+		return changed, err
+	}
+	if backup := int64(le.Uint16(b[50:])); backup > 0 && backup*f.sector < f.fatStart {
+		if err := clear(backup*f.sector + 65); err != nil {
+			return changed, err
+		}
+	}
+	fats, size := int64(b[16]), int64(le.Uint32(b[36:]))*f.sector
+	for i := range fats {
+		at := f.fatStart + i*size + 4
+		var v [4]byte
+		if _, err := rw.ReadAt(v[:], at); err != nil {
+			return changed, err
+		}
+		if x := le.Uint32(v[:]); x&0x08000000 == 0 {
+			le.PutUint32(v[:], x|0x08000000)
+			if _, err := rw.WriteAt(v[:], at); err != nil {
+				return changed, err
+			}
+			changed = true
+		}
+	}
+	return changed, nil
+}

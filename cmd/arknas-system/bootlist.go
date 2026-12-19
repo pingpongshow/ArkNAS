@@ -5,8 +5,6 @@ import (
 	"io"
 	"os"
 	"slices"
-	"strconv"
-	"strings"
 
 	"arrayinspect/internal/bundle"
 	"arrayinspect/internal/disk"
@@ -28,6 +26,7 @@ func startList() error {
 	id := option("id")
 	p, paired := spare.Read(configDir)
 	out := []spare.Listed{}
+	errs := kernelErrors()
 	for _, n := range names {
 		l := spare.Listed{Device: n, Slots: []spare.Slot{}}
 		if i := slices.IndexFunc(ds, func(d *disk.Disk) bool { return d.Name == n }); i >= 0 {
@@ -35,14 +34,16 @@ func startList() error {
 		}
 		own, _ := stick.DiskID(n)
 		l.Role = spare.Role(own, id, p, paired)
-		if b, err := os.ReadFile("/sys/block/" + n + "/device/ioerr_cnt"); err == nil {
-			v, _ := strconv.ParseInt(strings.TrimSpace(strings.TrimPrefix(string(b), "0x")), 16, 64)
-			l.Errors = int(v)
-		}
+		l.Errors = stick.IOErrors(errs, n)
 		if part, err := stick.Partition(n, 1); err == nil {
 			if f, err := os.Open("/dev/" + part); err == nil {
 				if s, err := stick.Look(f); err == nil {
-					l.Size, l.Free, l.Dirty = s.Size, s.Free, s.Dirty
+					l.Size, l.Free = s.Size, s.Free
+					// The flag alone says little: Linux keeps it once it's set. Only what fsck
+					// finds is damage.
+					if s.Dirty && !mountedRW(part) {
+						l.Damage, _ = fatDamage(part)
+					}
 				} else {
 					l.Why = err.Error()
 				}

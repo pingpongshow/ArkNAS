@@ -96,6 +96,11 @@ func Unlock(name string) error { return writable(devices(name)) }
 // UnlockPart lets only one partition of a drive be written, and leaves the others locked.
 func UnlockPart(drive, part string) error { return writable([]string{drive, part}) }
 
+// UnlockParts lets some partitions of a drive be written, and leaves the others locked.
+func UnlockParts(drive string, parts ...string) error {
+	return writable(append([]string{drive}, parts...))
+}
+
 func writable(devs []string) error {
 	if err := May(devs[0]); err != nil {
 		return err
