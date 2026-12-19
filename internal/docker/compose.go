@@ -520,8 +520,12 @@ func (m *Manager) outer(ctx context.Context, u used) error {
 }
 
 // StackLog copies what all containers of a group write to w, each line with the name of its
-// container in front.
-func (m *Manager) StackLog(ctx context.Context, name string, lines int, follow bool, w io.Writer) error {
+// container in front. With mark, lines of stderr have ErrMark after the name.
+func (m *Manager) StackLog(ctx context.Context, name string, lines int, follow, mark bool, w io.Writer) error {
+	logs := m.Engine.Logs
+	if mark {
+		logs = m.Engine.LogsMarked
+	}
 	bs, err := m.Engine.Boxes(ctx)
 	if err != nil {
 		return err
@@ -541,7 +545,7 @@ func (m *Manager) StackLog(ctx context.Context, name string, lines int, follow b
 	var old []string
 	for _, b := range all {
 		var s strings.Builder
-		if err := m.Engine.Logs(ctx, b.id, lines, false, &s); err != nil {
+		if err := logs(ctx, b.id, lines, false, &s); err != nil {
 			return err
 		}
 		for l := range strings.Lines(s.String()) {
@@ -564,14 +568,14 @@ func (m *Manager) StackLog(ctx context.Context, name string, lines int, follow b
 		wait.Add(1)
 		go func() {
 			defer wait.Done()
-			m.Engine.Logs(ctx, b.id, 0, true, &named{to: w, mu: &mu, name: b.title})
+			logs(ctx, b.id, 0, true, &named{to: w, mu: &mu, name: b.title})
 		}()
 	}
 	wait.Wait()
 	return nil
 }
 
-func first(l string) string { t, _, _ := strings.Cut(l, " "); return t }
+func first(l string) string { t, _, _ := strings.Cut(strings.TrimPrefix(l, ErrMark), " "); return t }
 
 // named puts a name before each line, and writes only whole ones.
 type named struct {

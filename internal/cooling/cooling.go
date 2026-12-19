@@ -51,12 +51,14 @@ type Rule struct {
 
 // Settings are kept on the stick.
 type Settings struct {
-	Chips []string `toml:"chips,omitempty" json:"chips"` // drivers that somebody has looked for and found
-	Rules []Rule   `toml:"fan,omitempty" json:"fans"`
+	Chips []string `toml:"chips,omitempty" json:"chips"` // drivers that were looked for and found
+	// Board is the motherboard they were looked for on. On another one, they're looked for again.
+	Board string `toml:"board,omitempty" json:"board,omitempty"`
+	Rules []Rule `toml:"fan,omitempty" json:"fans"`
 }
 
 // Drivers are for chips on motherboards. They can't be recognised by their connection, so
-// they are only tried when somebody asks for it.
+// they are tried once on each motherboard, and again when somebody asks for it.
 var Drivers = []string{"nct6775", "nct6683", "it87", "f71882fg", "f71805f", "w83627ehf", "w83627hf", "smsc47m1", "sch5627", "sch5636", "asus_ec_sensors", "asus_wmi_sensors", "gigabyte_wmi", "dell_smm_hwmon", "hp_wmi_sensors"}
 
 var keyName = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,80}/(temp|pwm)\d{1,3}$`)
@@ -114,19 +116,28 @@ func Load(file string) (s Settings, err error) {
 // Sys is the kernel's folder, usually /sys.
 type Sys string
 
+// Board names the motherboard, as its maker does: "" if the computer doesn't say.
+func (s Sys) Board() string {
+	d := filepath.Join(string(s), "class/dmi/id")
+	return strings.TrimSpace(s.text(d, "board_vendor") + " " + s.text(d, "board_name"))
+}
+
 func (s Sys) text(p ...string) string {
 	b, _ := os.ReadFile(filepath.Join(p...))
 	return strings.TrimSpace(string(b))
 }
 
 // chip is one of the kernel's folders with readings.
-type chip struct{ dir, name, key string }
+type chip struct {
+	dir, name, key string
+	nth            int // 1 for the first chip with this name, 2 for the next
+}
 
 // chips lists them. Their numbers change from start to start, so each gets a name from where
 // it's connected.
 func (s Sys) chips() (out []chip) {
 	ds, _ := filepath.Glob(filepath.Join(string(s), "class/hwmon/hwmon*"))
-	n := map[string]int{}
+	n, seen := map[string]int{}, map[string]int{}
 	slices.SortFunc(ds, func(a, b string) int { return cmp.Or(len(a)-len(b), strings.Compare(a, b)) })
 	for _, d := range ds {
 		c := chip{dir: d, name: s.text(d, "name")}
@@ -138,6 +149,8 @@ func (s Sys) chips() (out []chip) {
 			where = "-" + filepath.Base(l)
 		}
 		c.key = regexp.MustCompile(`[^A-Za-z0-9_.:-]`).ReplaceAllString(c.name+where, "_")
+		seen[c.name]++
+		c.nth = seen[c.name]
 		if n[c.key]++; n[c.key] > 1 {
 			c.key += "." + strconv.Itoa(n[c.key])
 		}
@@ -162,6 +175,100 @@ func kind(name string) string {
 	return "other"
 }
 
+// boardLabels are the usual names of the inputs of motherboard chips (Nuvoton, ITE, Fintek …).
+var boardLabels = map[string]string{
+	"SYSTIN": "System", "CPUTIN": "Processor socket", "PECI Agent 0": "Processor", "PECI Agent 1": "Processor 2",
+	"PCH_CHIP_TEMP": "Chipset", "PCH_CPU_TEMP": "Processor, seen by the chipset", "PCH_MCH_TEMP": "Memory controller", "PCH_CHIP_CPU_MAX_TEMP": "Chipset, highest",
+	"PECI 0.0": "Processor", "PECI 1.0": "Processor 2", "PCH CHIP": "Chipset", "PCH CPU": "Processor, seen by the chipset", "PCH MCH": "Memory controller", "Diode 0 (curr)": "Processor socket", "Diode 1 (curr)": "Extra sensor 2",
+	"SMBUSMASTER 0": "Processor", "SMBUSMASTER 1": "Processor 2", "TSI0_TEMP": "Processor", "Virtual_TEMP": "Virtual",
+}
+
+// tempName is a name a person understands. The kernel's own names, such as "acpitz 1", are
+// kept only for chips nobody knows.
+func tempName(c chip, label string, i int) string {
+	more := func(s string) string { // a second chip of the same kind gets its number
+		if c.nth > 1 {
+			return fmt.Sprintf("%s (%d)", s, c.nth)
+		}
+		return s
+	}
+	switch {
+	case c.name == "acpitz":
+		if i > 1 {
+			return more(fmt.Sprintf("Motherboard, zone %d", i))
+		}
+		return more("Motherboard")
+	case c.name == "spd5118" || c.name == "jc42":
+		return fmt.Sprintf("Memory module %d", c.nth)
+	case c.name == "coretemp" || c.name == "via_cputemp":
+		if n, ok := strings.CutPrefix(label, "Core "); ok {
+			return more("Processor core " + n)
+		}
+		if strings.HasPrefix(label, "Package id") || label == "" {
+			return more("Processor")
+		}
+	case c.name == "k10temp" || c.name == "zenpower":
+		switch {
+		case label == "Tctl" || label == "Tdie" || label == "":
+			return more("Processor")
+		case strings.HasPrefix(label, "Tccd"):
+			return more("Processor die " + strings.TrimPrefix(label, "Tccd"))
+		}
+	case c.name == "cpu_thermal":
+		return more("Processor")
+	case c.name == "amdgpu" || c.name == "radeon" || c.name == "nouveau" || c.name == "i915" || c.name == "xe":
+		switch label {
+		case "edge", "":
+			return more("Graphics card")
+		case "junction":
+			return more("Graphics card, hottest spot")
+		case "mem":
+			return more("Graphics card memory")
+		}
+	case c.name == "pch_cannonlake" || strings.HasPrefix(c.name, "pch_"):
+		return more("Chipset")
+	case strings.HasPrefix(c.name, "iwlwifi") || strings.HasPrefix(c.name, "mt7") || strings.HasPrefix(c.name, "ath"):
+		return more("Wi-Fi card")
+	case kind(c.name) == "network":
+		return more("Network card")
+	case kind(c.name) == "board":
+		if l, ok := boardLabels[label]; ok {
+			return more(l)
+		}
+		if n, ok := strings.CutPrefix(label, "Thermistor "); ok {
+			if k, err := strconv.Atoi(n); err == nil {
+				return more(fmt.Sprintf("Motherboard sensor %d", k+1))
+			}
+		}
+		if n, ok := strings.CutPrefix(label, "AUXTIN"); ok {
+			if k, err := strconv.Atoi(n); err == nil {
+				return more(fmt.Sprintf("Extra sensor %d", k+1))
+			}
+		}
+		if label == "" {
+			return more(fmt.Sprintf("Motherboard sensor %d", i))
+		}
+	}
+	if label != "" {
+		return label
+	}
+	return fmt.Sprintf("%s %d", c.name, i)
+}
+
+// fanName is the same for fans: the board's chips have them, numbered as on the board.
+func fanName(c chip, label string, i int) string {
+	if label != "" {
+		return label
+	}
+	switch {
+	case kind(c.name) == "board":
+		return fmt.Sprintf("Fan %d", i)
+	case kind(c.name) == "graphics":
+		return "Graphics card fan"
+	}
+	return fmt.Sprintf("%s %d", c.name, i)
+}
+
 func numbers(dir, pattern, before, after string) (out []int) {
 	fs, _ := filepath.Glob(filepath.Join(dir, pattern))
 	for _, f := range fs {
@@ -179,7 +286,7 @@ func (s Sys) Look() (temps []Sensor, fans []Fan) {
 	for _, c := range s.chips() {
 		for _, i := range numbers(c.dir, "temp*_input", "temp", "_input") {
 			p := fmt.Sprintf("temp%d_", i)
-			x := Sensor{Key: fmt.Sprintf("%s/temp%d", c.key, i), Kind: kind(c.name), Name: cmp.Or(s.text(c.dir, p+"label"), fmt.Sprintf("%s %d", c.name, i))}
+			x := Sensor{Key: fmt.Sprintf("%s/temp%d", c.key, i), Kind: kind(c.name), Name: tempName(c, s.text(c.dir, p+"label"), i)}
 			if v, ok := s.celsius(c.dir, i); ok {
 				x.Celsius = &v
 			} else if kind(c.name) == "board" {
@@ -192,7 +299,7 @@ func (s Sys) Look() (temps []Sensor, fans []Fan) {
 		}
 		pwms := numbers(c.dir, "pwm[0-9]*", "pwm", "")
 		for _, i := range numbers(c.dir, "fan*_input", "fan", "_input") {
-			x := Fan{Key: fmt.Sprintf("%s/fan%d", c.key, i), Name: cmp.Or(s.text(c.dir, fmt.Sprintf("fan%d_label", i)), fmt.Sprintf("%s %d", c.name, i))}
+			x := Fan{Key: fmt.Sprintf("%s/fan%d", c.key, i), Name: fanName(c, s.text(c.dir, fmt.Sprintf("fan%d_label", i)), i)}
 			if n, err := strconv.Atoi(s.text(c.dir, fmt.Sprintf("fan%d_input", i))); err == nil {
 				x.RPM = &n
 			}
@@ -203,7 +310,7 @@ func (s Sys) Look() (temps []Sensor, fans []Fan) {
 			fans = append(fans, x)
 		}
 		for _, i := range pwms {
-			x := Fan{Name: fmt.Sprintf("%s %d", c.name, i)}
+			x := Fan{Name: fanName(c, "", i)}
 			s.power(&x, c, i)
 			fans = append(fans, x)
 		}

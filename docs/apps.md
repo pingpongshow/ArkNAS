@@ -173,9 +173,25 @@ Programs from the list bring their own. For others, choose "Change the icon …"
 
 The page Docker shows which containers have a newer image, and when it last looked. "Check for updates" looks now; "Update all (N)" updates groups, then containers, one after the other, and names those that failed. Stopped containers are updated too and stay stopped. With "Look for updates every day" (Docker, Settings) the server looks by itself. What it found is kept on the stick, so "Update available" stays after a restart until the container is updated. A check that gets no answer keeps what was found before, says "The last check failed", and is tried again after 15 minutes, then less often. Or update one, or let the server do it by itself under Docker, Settings. Programs can change their data with a new version, so have a backup of the App files: Docker, Backup takes every container's folders in them, also on a pool's top folder such as `/mnt/docker`.
 
+## Its log
+
+"Log" in a container's menu shows what it writes, live, from its last 1,000 lines on. A group shows all its containers together under "What all of them write", with a choice of one. Above the lines:
+
+| Control | What it does |
+|---|---|
+| Only lines with … | Shows only lines with these words |
+| Warnings and errors | Only lines with words such as error, failed, fatal or warning. They're also coloured in the full view |
+| Times | The time of each line, in your time zone |
+| Wrap | Long lines go on in the next line instead of scrolling sideways |
+| Pause / Go on | Holds the view still while you read; it says how many lines came meanwhile |
+| Download | Saves all lines that are there, as a text file |
+
+A line on the left marks what went to stderr. That's often normal output, not an error. The view stops reading when it's closed. Anyone who may see Docker may see the logs.
+
 ## If it doesn't start
 
 1. Choose "Log" in its menu. The last lines usually say why.
 2. **A port is in use:** the form says so before it is saved; choose another one at the left. The list "Ports in use" in the form shows what is free.
 3. **It may not write:** compare the user that it runs as with the owner of the folder.
 4. **It began to fail after an update:** write the earlier version behind the image's name, such as `:1.4` instead of `:latest`. Bring back its folder from the backup too if its data has changed.
+5. **A radio app can't open its RTL-SDR stick** ("usb_claim_interface error -6"): the kernel's TV driver has the stick. ArkNAS keeps those drivers (`dvb_usb_rtl28xxu`, `rtl2832_sdr`, `rtl2832`, `rtl2830`) off, unless they were loaded again under Settings, System drivers, "Off as usual". Turn them off there, and plug the stick in again.

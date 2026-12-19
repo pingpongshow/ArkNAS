@@ -6,7 +6,7 @@ import { Copy, Fold, Line, Tabs, useTab } from "./netparts";
 import { Programs } from "./programs";
 import { terminal } from "./terminal";
 import type * as T from "./types";
-import { Card, Check, Dialog, Field, Link, Note, Select, Sure, Tag, Text, useDo, useProof, Wrong } from "./ui";
+import { Card, Check, Dialog, Field, Link, Note, Sure, Tag, Text, useDo, useProof, Wrong } from "./ui";
 
 export function Access(p: Page) {
   const { me, path, reload } = p, admin = me.role === "admin", change = me.can.includes("settings:change"), [tab, turn] = useTab("/settings/access", path, ["api"]);
@@ -41,7 +41,7 @@ function Pages({ change }: { change: boolean }) {
       <Check on={x.https} set={on => put({ https: on, http_port: on || x.http_port ? x.http_port : 80 })} help="The server makes its own certificate, so browsers warn about it once, unless you add your own below.">Use HTTPS</Check>
       <div class="two">{x.https ? <Field label="HTTPS://" help="443 is default"><input type="number" class="short" min={1} max={65535} value={x.https_port} onInput={e => put({ https_port: +e.currentTarget.value })} /></Field>
         : <Field label="HTTP://" help="80 is default"><input type="number" class="short" min={1} max={65535} value={x.http_port} onInput={e => put({ http_port: +e.currentTarget.value })} /></Field>}
-      <Field label="Sign out after"><Select value={String(x.idle_minutes)} set={v => put({ idle_minutes: +v })} of={[["15", "15 minutes"], ["60", "1 hour"], ["240", "4 hours"], ["720", "12 hours"], ["1440", "1 day"], ["10080", "1 week"], ["43200", "30 days"]]} /></Field></div>
+      <p class="small soft">How long a sign-in lasts is under <Link to="/settings/people">User settings</Link>.</p></div>
       {x.https && <><Check on={x.http_port !== 0} set={on => put({ http_port: on ? 80 : 0 })} help="Redirects to HTTPS.">Also answer on HTTP</Check>
       {x.http_port !== 0 && <Field label="Port for http://"><input type="number" class="short" min={1} max={65535} value={x.http_port} onInput={e => put({ http_port: +e.currentTarget.value })} /></Field>}</>}</fieldset>
     <Wrong error={d.error} />{change && <div class="row"><button class="main" disabled={d.busy}>Save</button>{saved && <span class="good" role="status">Saved</span>}</div>}</form></Fold>

@@ -8,6 +8,7 @@ import { useEffect, useState } from "preact/hooks";
 import { call, onLeft, useGet } from "./api";
 import { Icon } from "./icons";
 import { Apps, Picture } from "./homeparts";
+import { WidgetList, Widgets } from "./homewidgets";
 import type * as T from "./types";
 import { language, word } from "./words";
 import { dress, pictureOf } from "./homelook";
@@ -52,7 +53,7 @@ function Everybody() {
   if (!v.data) return <main class="wrap">{!out && <Wrong error={v.error} />}</main>;
   return <Hearth of={v.data}><Top title={v.data.title}><a class="button" href="/admin">Administrator</a></Top><main class="wrap home"><Great of={v.data} />
     {v.error && v.error.status === 404 ? <Note>There is no home page any more.</Note> : <Wrong error={v.error} />}
-    <Find of={v.data.apps}>{l => <Apps of={l} />}</Find>{!v.data.apps.length && <p class="soft">Nothing is running at the moment. As soon as a program with a page of its own starts, it's here.</p>}</main></Hearth>;
+    <Widgets admin={false} apps={v.data.apps} /><Find of={v.data.apps}>{l => <Apps of={l} />}</Find>{!v.data.apps.length && <p class="soft">Nothing is running at the moment. As soon as a program with a page of its own starts, it's here.</p>}</main></Hearth>;
 }
 
 /** The administrator's: all that run, and who sees them. */
@@ -72,7 +73,7 @@ function All({ leave }: { leave: () => void }) {
   if (edit) return <Hearth of={v.data}><Arrange from={v.data} close={x => { if (x) v.set(x); arrange(false); }} /></Hearth>;
   const { title } = v.data, apps = v.data.apps.filter(a => a.page); // those without a page are only in Arrange, where one can be given
   return <Hearth of={v.data}><Top title={title}><button type="button" onClick={() => arrange(true)}>Arrange</button><a class="button" href="/">As others see it</a><button type="button" onClick={leave}>Sign out</button></Top><main class="wrap home"><Great of={v.data} /><Wrong error={v.error} />
-    <Find of={apps}>{l => <Apps of={l} />}</Find>{!apps.length && <p class="soft">No container with a page of its own is running. Containers without one can be given one under Arrange.</p>}</main></Hearth>;
+    <Widgets admin apps={apps} /><Find of={apps}>{l => <Apps of={l} />}</Find>{!apps.length && <p class="soft">No container with a page of its own is running. Containers without one can be given one under Arrange.</p>}</main></Hearth>;
 }
 
 interface Shelf { id: number; name: string; apps: string[] }
@@ -86,6 +87,7 @@ function Arrange({ from, close }: { from: T.HomeSeen; close: (x?: T.HomeSeen) =>
     const all = [...s.apps.map(a => a.name), ...from.apps.map(a => a.name).filter(n => !s.apps.some(a => a.name === n))], of = (n: string) => s.apps.find(a => a.name === n)?.group ?? "";
     return [...s.groups, ""].map(name => ({ id: name ? ids++ : 0, name, apps: all.filter(n => of(n) === name) }));
   });
+  const [widgets, place] = useState<T.HomeWidget[]>(() => s.widgets ?? []), [page, turnPage] = useState("admin");
   const [cards, set] = useState<Record<string, T.HomeCard>>(() => Object.fromEntries(s.apps.map(a => [a.name, a]))), [held, hold] = useState<{ name: string; x: number; y: number }>(), [one, open] = useState<string>(), [said, say] = useState("");
   const card = (n: string): T.HomeCard => cards[n] ?? { name: n }, change = (n: string, y: Partial<T.HomeCard>) => set({ ...cards, [n]: { ...card(n), ...y } }), title = (n: string) => card(n).title || n;
   const move = (n: string, to: number, at: number) => put(l => { // at counts without the one that moves
@@ -122,11 +124,12 @@ function Arrange({ from, close }: { from: T.HomeSeen; close: (x?: T.HomeSeen) =>
   const save = () => d.go(async () => {
     const kept = groups.filter(g => g.name.trim() || g.apps.length);
     if (kept.some(g => !g.name.trim())) { scrollTo(0, 0); throw new Error("Each group needs a name."); }
-    close(await call<T.HomeSeen>("PUT", "/home/settings", { ...s, groups: kept.map(g => g.name.trim()), apps: shelves.flatMap(g => g.apps.map(n => ({ ...card(n), group: g.name.trim() || undefined }))) }));
+    close(await call<T.HomeSeen>("PUT", "/home/settings", { ...s, widgets, groups: kept.map(g => g.name.trim()), apps: shelves.flatMap(g => g.apps.map(n => ({ ...card(n), group: g.name.trim() || undefined }))) }));
   });
   const tile = (n: string) => { const a = shown.get(n); return <><Picture of={{ name: n, title: title(n), icon: a ? a.icon : true }} /><strong>{title(n)}</strong></>; };
   return <><Top title={from.title}><button type="button" onClick={() => close()}>Cancel</button><button type="button" class="main" disabled={d.busy} onClick={save}>Done</button></Top><main class={"wrap home arranging" + (held ? " holding" : "")}>
     <p class="soft">Drag icons, or select one and use the arrow keys. The eye shows whether everybody sees it.</p><Wrong error={d.error} /><div class="unseen" role="status">{said}</div>
+    <section class="shelf"><header><h2>Widgets</h2><span class="does"><Select aria-label={word("Page")} value={page} set={turnPage} of={[["admin", word("Administrator's page")], ["everyone", word("Page for everybody")]]} /></span></header><WidgetList value={widgets} set={place} everyone={page === "everyone"} /></section>
     {shelves.map((g, i) => <section key={g.id} class="shelf" data-shelf={g.id}><header>{g.id ? <><Text aria-label="Name of the group" placeholder="Name of the group" value={g.name} maxLength={40} set={name => put(shelves.map(x => x.id === g.id ? { ...x, name } : x))} />
       <span class="does"><button type="button" class="quiet" disabled={!i} aria-label={`Move ${g.name} up`} title="Up" onClick={() => turn(i, -1)}><Icon name="up" size={18} thick={2.2} /></button><button type="button" class="quiet" disabled={i >= groups.length - 1} aria-label={`Move ${g.name} down`} title="Down" onClick={() => turn(i, 1)}><Icon name="down" size={18} thick={2.2} /></button>
         <button type="button" class="quiet" onClick={() => put(shelves.filter(x => x.id !== g.id).map(x => x.id ? x : { ...x, apps: [...g.apps, ...x.apps] }))}>Remove</button></span></> : <h2>In no group</h2>}</header>

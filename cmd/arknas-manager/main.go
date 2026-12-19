@@ -4,8 +4,12 @@
 package main
 
 import (
+	"arrayinspect/internal/ddns"
 	"arrayinspect/internal/extra"
+	"arrayinspect/internal/gear"
+	"arrayinspect/internal/history"
 	"arrayinspect/internal/plugin"
+	"arrayinspect/internal/public"
 	"arrayinspect/internal/python"
 	"arrayinspect/internal/tune"
 	"bytes"
@@ -399,7 +403,7 @@ func run() error {
 		log.Print(err)
 	}
 	s.Themes = looks
-	page := &home.Book{File: filepath.Join(config, "home.toml"), Persist: persist}
+	page := &home.Book{File: filepath.Join(config, "home.toml"), Keys: filepath.Join(config, "home-keys.toml"), Persist: persist}
 	if err := page.Load(); err != nil {
 		log.Print(err)
 	}
@@ -439,6 +443,13 @@ func run() error {
 		log.Print(err)
 	}
 	tasks.Handle(manage.FindSensors, s.FindTask)
+	if s.Cooler.Unsearched() { // once on each motherboard, when the server has settled
+		time.AfterFunc(2*time.Minute, func() {
+			if _, err := s.Tasks.Add(manage.FindSensors, "sensors", "ArkNAS", nil); err != nil {
+				log.Print(err)
+			}
+		})
+	}
 	s.Bays = &bays.Manager{File: filepath.Join(config, "bays.toml"), Persist: persist, Sys: "/sys", Dev: "/dev", Read: bays.Read}
 	s.Tune = &tune.Manager{File: filepath.Join(config, "tune.toml"), Persist: persist, Proc: "/proc/sys", Before: "/run/arknas/tune.json", Cards: idle.Wired, Card: ownWork}
 	if err := s.Tune.Load(); err != nil {
@@ -460,6 +471,20 @@ func run() error {
 		log.Print(err)
 	}
 	s.Names = local
+	s.Graphs = &manage.Graphs{File: filepath.Join(config, "history.toml"), Persist: persist, Store: &history.Store{}}
+	s.Graphs.Store.Dir = s.HistoryPlace
+	if err := s.Graphs.Load(); err != nil {
+		log.Print(err)
+	}
+	s.DDNS = &ddns.Manager{File: filepath.Join(config, "ddns.toml"), Persist: persist, Log: func(s string) { log.Print(s) }}
+	if err := s.DDNS.Load(); err != nil {
+		log.Print(err)
+	}
+	certDNS := &public.Records{Token: func(p string) (string, bool) { _, t, ok := s.DDNS.Credentials(p); return t, ok }}
+	s.Public = &public.Manager{File: filepath.Join(config, "public.toml"), Dir: filepath.Join(config, "public"), Persist: persist, Log: func(s string) { log.Print(s) }, DNS: certDNS.Set, Local: s.LocalNames}
+	if err := s.Public.Load(); err != nil {
+		log.Print(err)
+	}
 	records := &journal.Manager{File: filepath.Join(config, "log.toml"), Mark: filepath.Join(private, "log.mark"), Mnt: "/mnt/user", Server: host.Name, Persist: persist, Log: func(s string) { log.Print(s) }, Follow: journal.Journal, Taken: manage.Taken, Runs: journal.Stick(s.Start)}
 	if err := records.Load(); err != nil {
 		log.Print(err)
@@ -601,6 +626,10 @@ func run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+	s.SDR = &gear.SDR{Flag: filepath.Join(config, "sdr-tv"), Conf: "/run/modprobe.d/arknas-sdr.conf", Sys: "/sys"}
+	if err := s.SDR.Start(); err != nil {
+		log.Print("TV drivers for RTL2832 sticks: ", err)
+	}
 	s.Extra = &extra.Manager{Name: extra.Nvidia, What: "the driver for graphics cards", Safe: s.IsSafe, File: filepath.Join(config, "extra.toml"), Persist: persist, Run: "/run/arknas/extra", Trust: s.Update.Trust, From: s.Update.From, Client: &http.Client{Timeout: time.Hour}, Log: func(s string) { log.Print(s) },
 		Host: &extra.Linux{Run: "/run/arknas/extra", System: system.Folder}, Away: &extra.Away{Flag: filepath.Join(config, "nouveau-off"), Conf: "/run/modprobe.d/arknas-nouveau.conf", Sys: "/sys"}}
 	if err := s.Extra.Load(); err != nil {
@@ -688,6 +717,8 @@ func run() error {
 			tails.Tick()
 			s.TailBoxes.Tick()
 			local.Tick()
+			s.DDNS.Tick()
+			s.Public.Tick()
 			s.Extra.Tick()
 			s.Intel.Tick()
 			s.AMD.Tick()
@@ -752,7 +783,11 @@ func run() error {
 	err = web.Close()
 	work.Wait()
 	tasks.Wait()
+	s.FlushHistory()
 	if b, _ := exec.Command("systemctl", "is-system-running").Output(); strings.TrimSpace(string(b)) == "stopping" {
+		if err := keeper.Flush(); err != nil { // so that nobody has to sign in again after the start
+			log.Print(err)
+		}
 		if err := notices.Save(true); err != nil {
 			log.Print(err)
 		}

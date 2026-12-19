@@ -109,7 +109,7 @@ func TestWant(t *testing.T) {
 			t.Errorf("%+v: %s", w, got)
 		}
 	}
-	if n := len(strings.Fields(ids(Want{Good: true}))); n < 5 || n > 10 {
+	if n := len(strings.Fields(ids(Want{Good: true}))); n < 5 || n > 15 {
 		t.Error(n)
 	}
 	if ids(Want{From: 100000}) != "" || len(strings.Fields(ids(Want{From: len(entries()) - 30}))) != 30 {

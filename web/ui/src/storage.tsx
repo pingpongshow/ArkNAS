@@ -10,6 +10,8 @@ import { Guests } from "./guests";
 import { Plan } from "./plan";
 import { Alerts } from "./dashboard";
 import { word } from "./words";
+import { DriveHistory } from "./history";
+import { BootDrives } from "./bootdrives";
 
 export function Main({ me, path, array, pools, again }: Page) {
   const drives = useGet<T.Drive[]>("/drives", 30), unlock = useGet<T.Unlocking>("/unlock", 10), mover = useGet<T.Mover>("/mover", 5);
@@ -42,12 +44,13 @@ export function Main({ me, path, array, pools, again }: Page) {
     {mover.data?.now && !mover.data.now.what && <Note>The mover is {mover.data.now.state === "waiting" ? `waiting: ${mover.data.now.why}.` : `moving files${mover.data.now.file ? `: ${mover.data.now.file}` : ""}.`} So far {mover.data.now.files} files, {bytes(mover.data.now.bytes)}.</Note>}
     {array.state === "empty" && !array.slots.length ? <Card title="Array">
       <p>Disks of different sizes protected by parity. Each disk keeps its own files and can spin down.</p>
-      {can("config new") && <div class="row"><button class="main" onClick={() => open("array")}>Set up an array</button><Link to="/tools/unraid">Coming from Unraid?</Link></div>}
+      {can("config new") && <div class="row"><button class="main" onClick={() => open("array")}>Set up an array</button></div>}
     </Card> : <ArrayTable array={array} pools={pools} d={health} can={can} plan={plan} look={at} show={show} change={change} turn={turn} flow={flow} total={total} right={[<>{can("array start") && <button class="main" onClick={() => plan({ title: "Start the array", yes: "Start", ask: { command: "array start" } })}>Start the array</button>}{button}</>, change ? [can("disk add") && ["Add a disk to the array …", () => show({ kind: "add" })], ...more] : []]} />}
     {array.jobs.filter(j => !j.ended || j.problem).map(j => <Note key={j.what + j.disk} kind={j.problem ? "bad" : ""}><div class="row"><strong>{capital(j.what)}</strong><span class="mono small">{j.disk}</span><Meter part={j.percent} label={j.what} /><span class="num">{j.percent}%</span></div>{j.problem && sentence(j.problem)}</Note>)}
     {pools && <PoolTable pools={pools} d={health} plan={plan} look={at} show={show} change={change} turn={turn} flow={flow} total={total} right={button} make={() => open("pool")} />}
     <ZFSPart me={me} pools={pools} />
     <Guests change={change} me={me} plan={plan} pool={() => open("pool")} />
+    <BootDrives change={me.can.includes("system:change")} />
     <Checks />
     {(change || me.can.includes("shares:change") || me.can.includes("system:change")) && <Operation me={me} array={array} pools={pools} can={can} plan={plan} turn={turn} spinning={spin.busy} mover={mover} discs={discs} more={more} />}
     {wish && <Plan {...wish} close={() => plan(undefined)} done={done} />}
@@ -92,6 +95,7 @@ function DriveBox({ d, close, change, plan, turn }: { turn: Turn; d: T.Drive; cl
     {d.tests.length > 0 && <><h3>Tests</h3><table><tbody>{d.tests.slice(-5).reverse().map(t => <tr key={t.began}><td>{when(t.ended || t.began)}</td><td>{t.kind}</td><td class={t.outcome === "passed" ? "good" : "warn"}>{t.outcome}</td><td class="small">{t.text}</td></tr>)}</tbody></table></>}
     {d.wakes.length > 0 && <><h3>Woken by</h3><table><tbody>{d.wakes.slice(-5).reverse().map(w => <tr key={w.time}><td>{when(w.time)}</td><td>{w.who ?? "unknown"}</td><td class="small soft">after {spell(w.slept_seconds)} of sleep</td></tr>)}</tbody></table></>}
     <Values d={d} />
+    {!d.silent && <DriveHistory id={d.id} ssd={d.kind !== "hdd"} />}
     {change && !d.silent && <Own d={d} />}
     <footer>{change && d.kind === "hdd" && !d.silent && (d.power === "asleep" ? <button type="button" onClick={() => turn([d.id], false)}>Wake it</button> : <button type="button" onClick={() => turn([d.id], true)}>Let it sleep</button>)}{change && <><button type="button" onClick={() => plan({ title: "Short test", yes: "Start", ask: { command: "disk test", disk: d.id } })}>Short test</button><button type="button" onClick={() => plan({ title: "Long test", yes: "Start", ask: { command: "disk test", disk: d.id, test: "long" } })}>Long test</button></>}<button type="button" class="main" onClick={close}>Close</button></footer>
   </Dialog>;

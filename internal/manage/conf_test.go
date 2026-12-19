@@ -1,6 +1,7 @@
 package manage
 
 import (
+	"arrayinspect/internal/access"
 	"os"
 	"path/filepath"
 	"slices"
@@ -172,5 +173,14 @@ func TestDifferences(t *testing.T) {
 	got := strings.Join(s.differences(d.Config), "|")
 	if got != "1 user would be missing: ben|1 share with settings more than now: Music|Other settings: Network" {
 		t.Error(got)
+	}
+}
+
+// Sign-ins are on the stick, but never in a backup of the settings.
+func TestBackupWithoutSessions(t *testing.T) {
+	s, _ := confServer(t, map[string]string{"users.toml": "x", access.SessionsFile: `[{"Hash":"h"}]`})
+	b, _, err := s.plainConfig()
+	if err != nil || !strings.Contains(string(b), "users.toml") || strings.Contains(string(b), access.SessionsFile) {
+		t.Error("the sessions are in the backup", err)
 	}
 }

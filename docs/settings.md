@@ -18,7 +18,7 @@ The server can also copy its settings to a share or pool by itself, after change
 3. The assistant asks where you come from. Choose "I have a saved config", then the file, and type its password. First you see what is in it.
 4. The server restarts. The disks, shares, containers and users are as before.
 
-A **spare stick** saves even that: under Tools, Boot drive, the server keeps a second stick up to date. If the first one breaks, start from the second.
+A **spare stick** saves even that: under Tools, Boot drive, the server keeps a second stick up to date. If the first one breaks, start from the second. Main, Boot drives shows both sticks, whether the spare is in step, and the versions on each. An old Unraid stick can be used as the spare: it's offered there and under Tools, Boot drive, and is erased once you type its serial number.
 
 ## Go back to earlier settings
 

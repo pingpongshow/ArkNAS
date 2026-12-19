@@ -107,3 +107,41 @@ type State struct {
 	Seen  time.Time `json:"seen,omitzero"`
 	Takes bool      `json:"takes,omitempty"` // the server runs from the spare, and Name is the one that didn't start
 }
+
+// Listed is a drive with ArkNAS on it, as the page Main shows it.
+type Listed struct {
+	Device string `json:"device"`
+	Model  string `json:"model"`
+	Serial string `json:"serial"`
+	Bytes  int64  `json:"bytes"`
+	USB    bool   `json:"usb"`
+	Role   string `json:"role"` // "running", "spare" or "other"
+	Slots  []Slot `json:"slots"`
+	// Of the first partition, which keeps the settings.
+	Size   int64  `json:"size"`
+	Free   int64  `json:"free"`
+	Dirty  bool   `json:"dirty,omitempty"`  // it wasn't closed in order
+	Errors int    `json:"errors,omitempty"` // that Linux had while reading or writing it since the start
+	Why    string `json:"why,omitempty"`    // what couldn't be read
+}
+
+// Slot is one of the two copies of the system on a drive.
+type Slot struct {
+	Name      string `json:"name"` // "a" or "b"
+	Version   string `json:"version,omitempty"`
+	Starts    bool   `json:"starts,omitempty"`    // the one that runs, or that the drive would start
+	Confirmed bool   `json:"confirmed,omitempty"` // known to work
+	Trial     bool   `json:"trial,omitempty"`     // it's tried at the next start
+	Failed    bool   `json:"failed,omitempty"`
+}
+
+// Role tells what a drive with ArkNAS is to this server.
+func Role(id, running string, p Pair, paired bool) string {
+	switch {
+	case id == running:
+		return "running"
+	case paired && (id == p.Spare.ID || id == p.Main.ID):
+		return "spare"
+	}
+	return "other"
+}

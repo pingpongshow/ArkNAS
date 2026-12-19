@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { call, Refused, sentence } from "./api";
 import { Icon } from "./icons";
 import type * as T from "./types";
-import { Dialog, Link, Meter, Note, Sure, Text, Wrong } from "./ui";
+import { Check, Dialog, Link, Meter, Note, Select, Sure, Text, Wrong } from "./ui";
 import { word } from "./words";
 
 export const at = (name: string, rest = "") => "/docker/apps/" + encodeURIComponent(name) + rest;
@@ -69,9 +69,37 @@ export function Lines({ text, none = "Nothing yet.", tall }: { text: string; non
 }
 
 export function Log({ name, stack, close }: { name: string; stack?: boolean; close: () => void }) {
-  const s = useStream((stack ? group(name, "/log") : at(name, "/log")) + "?follow=1&lines=1000"), [find, set] = useState("");
-  const text = find ? s.text.split("\n").filter(l => l.toLowerCase().includes(find.toLowerCase())).join("\n") : s.text;
-  return <Dialog wide title={`What ${name} writes`} close={close}><Wrong error={s.error} /><div class="row logbar"><Text value={find} set={set} placeholder="Only lines with …" aria-label="Only lines with" /><button type="button" onClick={() => keep(name + ".log", s.text)}>Download</button></div><Lines text={text} none={find ? "No line has that." : undefined} /><footer><button type="button" class="main" onClick={close}>Close</button></footer></Dialog>;
+  return <Dialog wide title={`What ${name} writes`} close={close}><LiveLog path={(stack ? group(name, "/log") : at(name, "/log")) + "?follow=1&marks=1&lines=1000"} file={name + ".log"} group={stack} /><footer><button type="button" class="main" onClick={close}>Close</button></footer></Dialog>;
+}
+
+const mark = "\x1e", stamp = /^(\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-]\d\d:\d\d)) ?/;
+const bad = /\b(error|err|fatal|panic|exception|critical|crit|failed|failure)\b/i, warning = /\b(warn|warning|warnings)\b/i;
+const kept = (k: string) => { try { return localStorage.getItem(k) === "1"; } catch { return false; } }, putKept = (k: string, on: boolean) => { try { localStorage.setItem(k, on ? "1" : "0"); } catch { /* private window */ } };
+interface Said { who: string; err: boolean; time: string; text: string; kind: "" | "bad" | "warn" }
+/** One line as the server sends it: "name | " for a group, the mark for stderr, the time, the text. */
+const said = (l: string, group?: boolean): Said => {
+  let who = "";
+  if (group) { const i = l.indexOf(" | "); if (i >= 0) { who = l.slice(0, i); l = l.slice(i + 3); } }
+  const err = l.startsWith(mark); if (err) l = l.slice(1);
+  const m = stamp.exec(l), time = m?.[1] ?? "", text = m ? l.slice(m[0].length) : l;
+  return { who, err, time, text, kind: bad.test(text) ? "bad" : warning.test(text) ? "warn" : "" };
+};
+const moment = (t: string) => { const d = new Date(t); return isNaN(+d) ? t : `${d.toLocaleDateString(undefined, { month: "2-digit", day: "2-digit" })} ${d.toLocaleTimeString(undefined, { hour12: false })}`; };
+
+/** What containers write, as it comes: look for words, only warnings and errors, pause, wrap, times. */
+export function LiveLog({ path, file, group: many, tall }: { path: string; file: string; group?: boolean; tall?: boolean }) {
+  const s = useStream(path), [find, set] = useState(""), [only, choose] = useState(""), [worst, narrow] = useState(false), [still, hold] = useState<string>(), [wrap, fold] = useState(kept("log-wrap")), [times, clock] = useState(kept("log-times"));
+  const box = useRef<HTMLDivElement>(null), text = still ?? s.text, all = text.split("\n").filter(Boolean).map(l => said(l, many));
+  const who = many ? [...new Set(all.map(l => l.who))].sort() : [], f = find.toLowerCase();
+  const shown = all.filter(l => (!only || l.who === only) && (!worst || l.kind) && (!f || l.text.toLowerCase().includes(f) || l.who.toLowerCase().includes(f))).slice(-3000);
+  const behind = still === undefined ? 0 : s.text.split("\n").filter(Boolean).length - all.length;
+  useEffect(() => { const b = box.current; if (b && still === undefined && b.scrollHeight - b.scrollTop - b.clientHeight < 200) b.scrollTop = b.scrollHeight; }, [s.text, find, only, worst, wrap, times]);
+  const save = () => keep(file, s.text.split("\n").map(l => l.replace(many ? / \| \x1e/ : /^\x1e/, many ? " | " : "")).join("\n"));
+  return <><Wrong error={s.error} /><div class="row logbar">{many && <Select aria-label="Container" value={only} set={choose} of={[["", word("All containers")], ...who.map((w): [string, string] => [w, w])]} />}<Text value={find} set={set} placeholder="Only lines with …" aria-label="Only lines with" />
+    <Check on={worst} set={narrow}>Warnings and errors</Check><Check on={times} set={on => { clock(on); putKept("log-times", on); }}>Times</Check><Check on={wrap} set={on => { fold(on); putKept("log-wrap", on); }}>Wrap</Check>
+    <button type="button" aria-pressed={still !== undefined} onClick={() => hold(still === undefined ? s.text : undefined)}>{still === undefined ? "Pause" : behind > 0 ? `Go on (${behind} new)` : "Go on"}</button><button type="button" onClick={save}>Download</button></div>
+    <div class={"log live" + (wrap ? "" : " nowrap") + (tall ? " tall" : "")} ref={box} tabIndex={0} role="log" aria-live="off">{!shown.length ? <span class="soft">{find || worst || only ? word("No line has that.") : word("Nothing yet.")}</span> : shown.map((l, i) => <div key={i} class={(l.err ? "err " : "") + l.kind}>{times && l.time && <time>{moment(l.time)} </time>}{l.who && <b>{l.who} </b>}{l.text}</div>)}</div>
+    <p class="small soft">Lines with a line on the left went to stderr. Warnings and errors are marked by their words, so some may be missed. At most the last 3,000 lines are shown.</p></>;
 }
 
 /** Asks before a container or a group is removed. */

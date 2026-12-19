@@ -178,7 +178,7 @@ func (y *System) contents(d *disk.Disk, c *Candidate) error {
 			return err
 		}
 		if i.Type == "vfat" && strings.EqualFold(i.Label, "UNRAID") {
-			c.Refuse = append(c.Refuse, "that is the boot stick of another system")
+			c.Refuse, c.Other = append(c.Refuse, OtherStick), otherSystem(io.NewSectionReader(d.R, 0, d.Bytes))
 		}
 		// An empty partition table is all there is on many new disks. But someone may
 		// also have deleted a partition by mistake, with everything still behind it.
@@ -195,7 +195,10 @@ func (y *System) contents(d *disk.Disk, c *Candidate) error {
 		}
 	}
 	if d.Table.Unraid() {
-		c.Refuse = append(c.Refuse, "another system starts from that drive")
+		c.Refuse = append(c.Refuse, OtherBoots)
+		if c.Other == "" {
+			c.Other = "Unraid boot drive"
+		}
 	}
 	for _, p := range d.Table.Parts {
 		i, err := fsprobe.Probe(d.Section(p), p.Bytes)
@@ -203,7 +206,7 @@ func (y *System) contents(d *disk.Disk, c *Candidate) error {
 			return err
 		}
 		if i.Type == "vfat" && strings.EqualFold(i.Label, "UNRAID") {
-			c.Refuse = append(c.Refuse, "that is the boot stick of another system")
+			c.Refuse, c.Other = append(c.Refuse, OtherStick), otherSystem(d.Section(p))
 		}
 		c.Holds = append(c.Holds, fmt.Sprintf("a partition of %s with %s", gb(p.Bytes), what(i)))
 	}
@@ -469,4 +472,84 @@ func (y *System) Remember(b []byte) error {
 		return err
 	}
 	return replace(y.memoFile(), b)
+}
+
+// EraseOther erases the boot stick of another system, so that it can be used here. Nothing
+// else is erased this way: the drive has to be one that only that keeps from being used, and
+// confirm has to be its serial number once more. Its partition table and the beginning of
+// each partition are overwritten; the drive stays locked as every unused one.
+func (y *System) EraseOther(serial, confirm string) error {
+	c, err := y.Find(serial)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(confirm) == "" || !strings.EqualFold(strings.TrimSpace(confirm), c.Serial) {
+		return errors.New("repeat the drive's serial number, because everything on it is lost")
+	}
+	if !c.OnlyOther() {
+		if c.Other == "" {
+			return errors.New("that drive isn't the boot stick of another system")
+		}
+		return errors.New(strings.Join(slices.DeleteFunc(slices.Clone(c.Refuse), func(r string) bool { return r == OtherStick || r == OtherBoots }), ", "))
+	}
+	ds, err := disk.Scan("/sys")
+	if err != nil {
+		return err
+	}
+	defer closeAll(ds)
+	i := slices.IndexFunc(ds, func(d *disk.Disk) bool { return d.Name == c.Name && strings.EqualFold(d.Serial, c.Serial) })
+	if i < 0 {
+		return fmt.Errorf("the disk %s has gone", c.Serial)
+	}
+	d := ds[i]
+	if err := d.Open(); err != nil {
+		return err
+	}
+	starts := []int64{0, max(0, d.Bytes-1<<20)}
+	for _, p := range d.Table.Parts {
+		starts = append(starts, p.Start)
+	}
+	return wipe(c.Name, d.Bytes, starts)
+}
+
+// wipe overwrites a MiB at each of these places, which ends every partition table and
+// filesystem that the drive had.
+func wipe(name string, size int64, at []int64) (err error) {
+	f, err := os.OpenFile("/dev/"+name, os.O_RDONLY|syscall.O_EXCL, 0)
+	if err != nil {
+		return fmt.Errorf("the disk %s is in use: %w", name, err)
+	}
+	defer f.Close()
+	if err := guard.Unlock(name); err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, guard.LockNew(name)) }()
+	w, err := os.OpenFile("/dev/"+name, os.O_RDWR, 0)
+	if err != nil {
+		return err
+	}
+	defer w.Close()
+	zero := make([]byte, 1<<20)
+	for _, a := range at {
+		n := min(int64(len(zero)), size-a)
+		if a < 0 || n <= 0 {
+			continue
+		}
+		if _, err := w.WriteAt(zero[:n], a); err != nil {
+			return err
+		}
+	}
+	if err := errors.Join(w.Sync(), ioctl(w, blkFlush)); err != nil {
+		return err
+	}
+	for i := 0; ; i++ {
+		if err = ioctl(f, blkReread); err == nil {
+			break
+		}
+		if i == 50 {
+			return fmt.Errorf("Linux doesn't read the drive anew: %w", err)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return tool("udevadm", "settle")
 }

@@ -71,7 +71,13 @@ type DriversView struct {
 	Params  []bootopt.Param `json:"params"`
 	State   string          `json:"state,omitempty"`
 	Why     string          `json:"why,omitempty"`
-	Old     []gear.Old      `json:"old"` // from the stick of Unraid that was read
+	Old     []gear.Old      `json:"old"`           // from the stick of Unraid that was read
+	SDR     *gear.SDRView   `json:"sdr,omitempty"` // the TV drivers of RTL2832 sticks, which the system keeps off
+}
+
+// SDRWish says whether the TV drivers of RTL2832 sticks may be loaded.
+type SDRWish struct {
+	TV bool `json:"tv"`
 }
 
 // DriverMore is one, with all its options.
@@ -257,6 +263,10 @@ func (s *Server) driversView(ctx context.Context) (DriversView, error) {
 			}
 		}
 	}
+	if s.SDR != nil {
+		x := s.SDR.View()
+		v.SDR = &x
+	}
 	if s.Extra != nil {
 		if x := s.Extra.View(); x.State != "none" {
 			v.Nvidia = &x
@@ -405,6 +415,23 @@ func deviceRoutes() []Route {
 				return nil, err
 			}
 			if err := s.changeDrivers(q.Context(), x); err != nil {
+				return nil, refuse(err)
+			}
+			return s.driversView(q.Context())
+		}),
+		r("PUT", "/system/drivers/sdr", "Lets the kernel's TV drivers take RTL2832 sticks again, or keeps them off, as usual. Off, programs in containers can use such a stick as a radio. It counts at once, as far as no program uses the drivers.", commander, SDRWish{}, DriversView{}, func(s *Server, q *http.Request) (any, error) {
+			var x SDRWish
+			if err := rest.Read(q, &x); err != nil {
+				return nil, err
+			}
+			if s.SDR == nil {
+				return nil, rest.Fail(http.StatusNotFound, "unknown", "this can't be changed here")
+			}
+			changed, err := s.SDR.Set(x.TV)
+			if err == nil && changed {
+				err = s.Persist()
+			}
+			if err != nil {
 				return nil, refuse(err)
 			}
 			return s.driversView(q.Context())

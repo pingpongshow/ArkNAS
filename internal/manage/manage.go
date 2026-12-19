@@ -6,7 +6,9 @@ package manage
 
 import (
 	"arrayinspect/internal/bays"
+	"arrayinspect/internal/ddns"
 	"arrayinspect/internal/extra"
+	"arrayinspect/internal/gear"
 	"arrayinspect/internal/plugin"
 	"arrayinspect/internal/python"
 	"arrayinspect/internal/tune"
@@ -41,6 +43,7 @@ import (
 	"arrayinspect/internal/notify"
 	"arrayinspect/internal/outgoing"
 	"arrayinspect/internal/programs"
+	"arrayinspect/internal/public"
 	"arrayinspect/internal/rest"
 	"arrayinspect/internal/script"
 	"arrayinspect/internal/settings"
@@ -127,6 +130,9 @@ type Server struct {
 	Home      *home.Book
 	Update    *update.Manager
 	Names     *names.Manager
+	Public    *public.Manager // names reached from the internet, with their certificates
+	DDNS      *ddns.Manager
+	Graphs    *Graphs
 	Journal   *journal.Manager
 	Runs      RunBook
 	Files     *files.Manager
@@ -134,6 +140,7 @@ type Server struct {
 	Backups   *backup.Manager
 	Cooler    *Cooler
 	Plugins   *plugin.Manager
+	SDR       *gear.SDR      // the TV drivers of RTL2832 sticks
 	Extra     *extra.Manager // Nvidia's driver
 	Tail      *extra.Manager // Tailscale
 	Intel     *extra.Manager // programs for graphics of these makers
@@ -223,6 +230,8 @@ func init() {
 	pass("storage", "/shift", "POST:/shift/plan DELETE:/shift/plan POST:/shift/start")
 	pass("shares", "/shares /shares/{name}/empty /mover /mover/runs", "PUT:/shares PUT:/shares/access/{user} POST:/shares/sizes POST:/shares/sizes/stop PUT:/shares/{name} POST:/shares/{name}/rename DELETE:/shares/{name} POST:/mover/start POST:/mover/stop")
 	pass("users", "/users /domain /domain/names", "")
+	// Erasing another system's boot stick can't be undone.
+	passed["POST /disks/{serial}/erase"] = Right{Group: "storage", Change: true, Person: true, Admin: true}
 	for _, p := range []string{"PUT /users", "PUT /users/{name}", "DELETE /users/{name}", "POST /domain/join", "POST /domain/leave"} {
 		passed[p] = Right{Group: "users", Change: true, Person: true, Admin: true}
 	}
@@ -442,6 +451,12 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		p, err := s.Cert()
+		if s.Public != nil {
+			if c, k, ok := s.Public.Cert(q.URL.Query().Get("name")); ok {
+				rest.Send(w, http.StatusOK, Pair{c, k})
+				return
+			}
+		}
 		if n := q.URL.Query().Get("name"); n != "" && s.CertFor != nil {
 			var all []string
 			for _, x := range s.Names.Settings().Names {
@@ -464,7 +479,38 @@ func (s *Server) Handler() http.Handler {
 			http.NotFound(w, q)
 			return
 		}
-		rest.Send(w, http.StatusOK, s.Names.Ways(s.boxes(q.Context())))
+		ws := s.Names.Ways(s.boxes(q.Context()))
+		if s.Public != nil {
+			for i := range ws {
+				ws[i].Public, ws[i].Only = s.Public.Of(ws[i].Host)
+			}
+		}
+		rest.Send(w, http.StatusOK, ws)
+	})
+	// Whether names are reached from the internet, and the server's own pages too.
+	m.HandleFunc("GET /guard", func(w http.ResponseWriter, q *http.Request) {
+		if q.Header.Get(ClientHeader) != "" {
+			http.NotFound(w, q)
+			return
+		}
+		var g Guard
+		if s.Public != nil {
+			g.Public, g.Admin = s.Public.Guard()
+		}
+		rest.Send(w, http.StatusOK, g)
+	})
+	// What Let's Encrypt is shown on port 80, to prove a name.
+	m.HandleFunc("GET /acme/{token}", func(w http.ResponseWriter, q *http.Request) {
+		a, ok := "", false
+		if s.Public != nil && q.Header.Get(ClientHeader) == "" {
+			a, ok = s.Public.Answer(q.PathValue("token"))
+		}
+		if !ok {
+			http.NotFound(w, q)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain")
+		io.WriteString(w, a)
 	})
 	m.HandleFunc("GET /ports", func(w http.ResponseWriter, q *http.Request) {
 		if q.Header.Get(ClientHeader) != "" {

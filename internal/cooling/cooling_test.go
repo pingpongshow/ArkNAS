@@ -35,7 +35,7 @@ func TestLook(t *testing.T) {
 	for _, x := range ts {
 		l = append(l, x.Key+" "+x.Kind+" "+x.Name)
 	}
-	if x := strings.Join(l, ", "); x != "acpitz/temp1 board acpitz 1, coretemp/temp1 processor Package id 0, nct6798/temp1 board SYSTIN" || ts[1].High != 100 || *ts[1].Celsius != 41 {
+	if x := strings.Join(l, ", "); x != "acpitz/temp1 board Motherboard, coretemp/temp1 processor Processor, nct6798/temp1 board System" || ts[1].High != 100 || *ts[1].Celsius != 41 {
 		t.Error(x)
 	}
 	if len(fs) != 3 || fs[0].Can || fs[1].Key != "nct6798/pwm2" || *fs[1].RPM != 900 || fs[1].Percent != 40 || !fs[2].Can || fs[2].RPM != nil {
@@ -45,6 +45,38 @@ func TestLook(t *testing.T) {
 	os.Chmod(filepath.Join(string(s), "class/hwmon/hwmon2/pwm2"), 0o444)
 	if _, fs = s.Look(); fs[1].Can || fs[1].Key != "nct6798/fan2" || fs[1].Percent != 40 {
 		t.Errorf("read only: %+v", fs[1])
+	}
+}
+
+func TestNames(t *testing.T) {
+	for _, c := range []struct {
+		chip  chip
+		label string
+		i     int
+		want  string
+	}{
+		{chip{name: "acpitz", nth: 1}, "", 1, "Motherboard"},
+		{chip{name: "acpitz", nth: 1}, "", 2, "Motherboard, zone 2"},
+		{chip{name: "spd5118", nth: 3}, "", 1, "Memory module 3"},
+		{chip{name: "coretemp", nth: 1}, "Core 12", 1, "Processor core 12"},
+		{chip{name: "coretemp", nth: 2}, "Package id 1", 1, "Processor (2)"},
+		{chip{name: "k10temp", nth: 1}, "Tccd2", 4, "Processor die 2"},
+		{chip{name: "nct6798", nth: 1}, "AUXTIN0", 3, "Extra sensor 1"},
+		{chip{name: "nct6798", nth: 1}, "", 7, "Motherboard sensor 7"},
+		{chip{name: "iwlwifi_1", nth: 1}, "", 1, "Wi-Fi card"},
+		{chip{name: "nct6687", nth: 1}, "PECI 0.0", 2, "Processor"},
+		{chip{name: "nct6687", nth: 1}, "Thermistor 15", 9, "Motherboard sensor 16"},
+		{chip{name: "nct6687", nth: 1}, "PCH CHIP", 5, "Chipset"},
+		{chip{name: "amdgpu", nth: 1}, "junction", 2, "Graphics card, hottest spot"},
+		{chip{name: "mystery", nth: 1}, "", 2, "mystery 2"},
+		{chip{name: "mystery", nth: 1}, "Hot spot", 2, "Hot spot"},
+	} {
+		if got := tempName(c.chip, c.label, c.i); got != c.want {
+			t.Errorf("%s %q %d: %q, want %q", c.chip.name, c.label, c.i, got, c.want)
+		}
+	}
+	if got := fanName(chip{name: "nct6798"}, "", 2); got != "Fan 2" {
+		t.Error(got)
 	}
 }
 

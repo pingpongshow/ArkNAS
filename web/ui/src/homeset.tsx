@@ -3,6 +3,7 @@ import type { Page } from "./main";
 import { useState } from "preact/hooks";
 import { call, Refused, sentence, useGet } from "./api";
 import { type Back, Looks, pictureOf, Preview } from "./homelook";
+import { WidgetList } from "./homewidgets";
 import type * as T from "./types";
 import { Card, Check, Field, Note, Text, useDo, Wrong, says } from "./ui";
 
@@ -25,6 +26,8 @@ export function HomeSettings({ me }: Page) {
       <Check on={!!x.sign_in} set={sign_in => put({ sign_in })}>Enable Home Page only for users with accounts</Check></div></Card>
     <Card title="Home Page Theme" icon="colours"><Looks value={x.look} set={look => put({ look })} stamp={v.picture} back={back} take={b => { take(b); mark(false); }} /></Card>
     <Card title="Preview" icon="eye">{seen.length ? <Preview look={x.look} picture={back?.shown ?? pictureOf(v.picture)} title={x.title || v.title} apps={seen} /> : <p class="soft">Nothing is on it now. Programs appear here while they run, if they have a page.</p>}</Card>
+    <Card title="Widgets" icon="gauge"><p class="soft">Boxes above the apps, such as the storage, the weather or what plays. Each page has its own; one widget can be on both. The page for everybody never shows addresses, keys or the names of people.</p>
+      <div class="sides2"><div><h3>Administrator's page</h3><WidgetList value={x.widgets ?? []} set={widgets => put({ widgets })} everyone={false} /></div><div><h3>Page for everybody</h3><WidgetList value={x.widgets ?? []} set={widgets => put({ widgets })} everyone /></div></div></Card>
     <Card flat title="What is on it" icon="box">{names.length ? <div class="over"><table><thead><tr><th>Container</th><th>Everybody sees it</th><th>Title</th><th>Address of its page</th></tr></thead><tbody>{names.map(n => { const c = card(n), a = apps.find(b => b.name === n); return <tr key={n}><td><strong>{n}</strong>{a && a.state !== "running" && <div class="small soft">{says(a.state)}, so not shown now</div>}</td>
       <td><input type="checkbox" aria-label={`Everybody sees ${n}`} checked={!c.hidden} onChange={() => change(n, { hidden: !c.hidden || undefined })} /></td><td><Text aria-label={`Title of ${n}`} placeholder={n} value={c.title ?? ""} set={title => change(n, { title })} /></td>
       <td><Text class="mono" aria-label={`Address of ${n}`} placeholder={a?.page || "http://[IP]:[PORT:8080]/"} value={c.page ?? ""} set={page => change(n, { page })} /></td></tr>; })}</tbody></table></div> : <div class="in soft">There are no containers yet.</div>}

@@ -390,6 +390,19 @@ func (e *Engine) Use(ctx context.Context, name string) (l Load, err error) {
 
 // Logs copies a container's output to w. With follow it goes on until ctx ends.
 func (e *Engine) Logs(ctx context.Context, name string, lines int, follow bool, w io.Writer) error {
+	return e.logs(ctx, name, lines, follow, false, w)
+}
+
+// ErrMark begins each line that a container wrote to stderr, for LogsMarked.
+const ErrMark = "\x1e"
+
+// LogsMarked is Logs, with ErrMark in front of each line that went to stderr. A container
+// with a terminal has only one stream, so nothing is marked there.
+func (e *Engine) LogsMarked(ctx context.Context, name string, lines int, follow bool, w io.Writer) error {
+	return e.logs(ctx, name, lines, follow, true, w)
+}
+
+func (e *Engine) logs(ctx context.Context, name string, lines int, follow, mark bool, w io.Writer) error {
 	i, err := e.Inspect(ctx, name)
 	if err != nil {
 		return err
@@ -402,7 +415,7 @@ func (e *Engine) Logs(ctx context.Context, name string, lines int, follow bool, 
 	if i.Config.Tty {
 		_, err = io.Copy(w, r.Body)
 	} else {
-		err = plain(w, r.Body)
+		err = plain(w, r.Body, mark)
 	}
 	if ctx.Err() != nil {
 		return nil
@@ -411,10 +424,11 @@ func (e *Engine) Logs(ctx context.Context, name string, lines int, follow bool, 
 }
 
 // plain takes out the eight bytes that Docker puts in front of each piece, if a container
-// has no terminal.
-func plain(w io.Writer, r io.Reader) error {
+// has no terminal. With mark, lines of stderr get ErrMark in front.
+func plain(w io.Writer, r io.Reader, mark bool) error {
 	in := bufio.NewReader(r)
 	var h [8]byte
+	begins := [3]bool{true, true, true} // whether the next piece of a stream begins a line
 	for {
 		if _, err := io.ReadFull(in, h[:]); err == io.EOF {
 			return nil
@@ -422,7 +436,29 @@ func plain(w io.Writer, r io.Reader) error {
 			return err
 		}
 		n := int64(h[4])<<24 | int64(h[5])<<16 | int64(h[6])<<8 | int64(h[7])
-		if _, err := io.CopyN(w, in, n); err != nil {
+		if !mark || h[0] != 2 || n > 1<<24 {
+			if _, err := io.CopyN(w, in, n); err != nil {
+				return err
+			}
+			continue
+		}
+		b := make([]byte, n)
+		if _, err := io.ReadFull(in, b); err != nil {
+			return err
+		}
+		var out []byte
+		for len(b) > 0 {
+			if begins[2] {
+				out = append(out, ErrMark...)
+			}
+			i := bytes.IndexByte(b, '\n')
+			if i < 0 {
+				out, b, begins[2] = append(out, b...), nil, false
+				break
+			}
+			out, b, begins[2] = append(out, b[:i+1]...), b[i+1:], true
+		}
+		if _, err := w.Write(out); err != nil {
 			return err
 		}
 	}

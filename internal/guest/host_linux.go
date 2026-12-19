@@ -38,8 +38,11 @@ type Linux struct {
 
 func word(f string) string { b, _ := os.ReadFile(f); return strings.TrimSpace(string(b)) }
 
-// turn changes each time something is plugged in, also under the same name.
-func turn(name string) string { return name + " " + word("/sys/block/"+name+"/diskseq") }
+// turn changes each time something is plugged in, also under the same name, and when its
+// partitions change, as when a drive is erased or made a boot drive.
+func turn(name string) string {
+	return name + " " + word("/sys/block/"+name+"/diskseq") + layout("/sys", name)
+}
 
 // Setup makes the folder. Like the one above it, nobody can write there while nothing is open.
 func (l *Linux) Setup() error {

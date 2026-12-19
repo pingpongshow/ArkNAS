@@ -45,12 +45,19 @@ func (s *Server) wayTo(host string) *way {
 
 // WatchNames follows the list of names and where they lead.
 func (s *Server) WatchNames(ctx context.Context) {
+	var looked time.Time
 	for t := time.NewTicker(3 * time.Second); ; {
 		c, stop := context.WithTimeout(ctx, 10*time.Second)
 		if ws, err := s.askNames(c); err == nil { // else the old ones stay
 			s.SetNames(ws)
 		}
+		s.askGuard(c)
 		stop()
+		if time.Since(looked) > 30*time.Second {
+			n := ownNets()
+			s.nets.Store(&n)
+			looked = time.Now()
+		}
 		select {
 		case <-ctx.Done():
 			t.Stop()
@@ -149,14 +156,32 @@ func say(w http.ResponseWriter, code int, title, text string) {
 func (s *Server) Named(own http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 		x := s.wayTo(hostOf(q))
+		if s.closed(q, x) {
+			say(w, http.StatusForbidden, "Not open to the internet", "This answers only at home and over the VPN.")
+			return
+		}
 		if x == nil {
 			own.ServeHTTP(w, q)
 			return
 		}
+		if x.Public && x.Only == "home" && !s.atHome(q) {
+			say(w, http.StatusForbidden, x.Host+" is only for the home network", "Connect over the VPN, and try again.")
+			return
+		}
+		if x.Public && x.Only == "signin" && q.TLS != nil {
+			if q.URL.Path == signPath {
+				s.signIn(w, q, x.Host)
+				return
+			}
+			if !s.signedIn(q, x.Host) {
+				http.Redirect(w, q, signPath+"?next="+url.QueryEscape(q.URL.RequestURI()), http.StatusSeeOther)
+				return
+			}
+		}
 		switch {
 		case q.Header.Get(passing) != "":
 			say(w, http.StatusLoopDetected, x.Host+" leads back to this server", "Choose another address for it.")
-		case x.Safe && q.TLS == nil:
+		case (x.Safe || x.Public) && q.TLS == nil:
 			s.Redirect(w, q)
 		case x.proxy == nil:
 			say(w, http.StatusBadGateway, x.What+" isn't there", strings.ToUpper(x.Why[:min(1, len(x.Why))])+x.Why[min(1, len(x.Why)):]+".")

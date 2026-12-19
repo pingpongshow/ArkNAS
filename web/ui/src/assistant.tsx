@@ -136,7 +136,7 @@ function Storage({ array, pools, again, back, next, look }: Part) {
         {i.pool.length > 0 && <tr><td><strong>Pool {i.name}</strong></td><td>{i.pool.map(x => x.model).join(", ")} <span class="soft">{bytes(sum(i.pool))}</span>{i.parity && <small>For new files, which are moved to the array at night, and for containers</small>}</td></tr>}</tbody></table>
         <p><strong>{bytes(i.room)} for your files.</strong> {i.text} It's no backup: deleted files are gone.</p></div>}
       {full.length > 0 && <Note kind="bad"><strong>Everything on these drives would be lost:</strong> {full.map(x => `${x.model} (${x.holds.join(", ")})`).join("; ")}. You are asked once more before that.</Note>}</>}
-    {never.length > 0 && <details><summary>{never.length === 1 ? "One drive can't be used" : `${never.length} drives can't be used`}</summary><ul>{never.map(x => <li key={x.device}>{x.model || x.device}: {x.refuse!.map(sentence).join(" ")}</li>)}</ul></details>}
+    {never.length > 0 && <details><summary>{never.length === 1 ? "One drive can't be used" : `${never.length} drives can't be used`}</summary><ul>{never.map(x => <li key={x.device}>{x.model || x.device}: {x.other ? x.other + ". " + word("It can be erased under Main, Unassigned drives.") : x.refuse!.map(sentence).join(" ")}</li>)}</ul></details>}
     <p class="small soft">For encryption, ZFS datasets or two parity drives, set it up on the page <Link to="/main">Main</Link>.</p>
     <Foot back={back} next={next} yes="Set it up" off={!i?.ok} go={() => begin(i)} /></div></Card>;
 }

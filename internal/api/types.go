@@ -170,6 +170,7 @@ type Disk struct {
 	Bytes  int64    `json:"bytes"`
 	Holds  []string `json:"holds"`            // what would be lost if it was used
 	Refuse []string `json:"refuse,omitempty"` // why it can't be used
+	Other  string   `json:"other,omitempty"`  // another system starts from it, such as "Unraid 7.4.1 boot stick". It can be erased on purpose
 }
 
 // Alert is raised once, and stays until what it's about is over.

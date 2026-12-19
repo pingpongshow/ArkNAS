@@ -13,7 +13,7 @@ export type Put = (x: Partial<T.ThemeChoice>) => Promise<unknown>;
 export const dates: [string, string][] = [["iso", "2026-12-31"], ["dots", "31.12.2026"], ["day", "31/12/2026"], ["month", "12/31/2026"]];
 export const clocks: [string, string][] = [["24", "18:30"], ["12", "6:30 PM"]];
 
-/** The page "Display". */
+/** The page "Theme". */
 export function Display({ me }: Page) {
   const [c, set] = useState(choice()), d = useDo(), [edit, open] = useState(false), [back, ask] = useState(false);
   const put: Put = x => d.go(async () => { try { await save({ ...choice(), ...x }); } finally { set(choice()); } });

@@ -49,7 +49,7 @@ export function Carry({ from, at, to: first, move, ask, close, done }: { from: s
     const t = setTimeout(() => call<T.FilesBefore>("POST", "/files/before", { from, to }).then(x => on && see(x), e => on && say(e)), first ? 0 : 350);
     return () => { on = false; clearTimeout(t); };
   }, [to]);
-  const start = (m: boolean) => d.go(async () => { await call("POST", "/files/jobs", { what: m ? "move" : "copy", from, to, clash: all, each }); used(to); done(); close(); });
+  const start = (m: boolean) => d.go(async () => { await call("POST", "/files/jobs", { what: m ? "move" : "copy", from, to, clash: all, each }); done(); close(); });
   const full = v && v.free_bytes && v.size.bytes > v.free_bytes && !from.every(f => same(f, to) && move);
   return <Dialog wide title={ask ? `Copy or move ${things(from)}?` : `${move ? "Move" : "Copy"} ${things(from)}`} close={close} submit={() => start(!!move)}><div class="stack"><Wrong error={d.error ?? why} />
     {first ? <p>To <strong>{brief(to)}</strong>{ask && ". That's on other storage, so it can be there as well or instead."}</p> : <><Tree id="carry" at={to} set={set} of="shares" />{bad ? <p class="soft">Open the folder into which it should go.</p> : <p>It goes to <strong>{brief(to)}</strong>.</p>}</>}

@@ -14,9 +14,11 @@ Users, "Add a user". Each person gets their own name and password.
 | May look | See the pages, change nothing. Secret values stay hidden |
 | No | Shares and the home page only |
 
-**Passwords:** the minimum length for the pages is set under Users, Passwords (4–64, default 8). Existing passwords stay valid until they're changed. Passwords for shares are kept separately.
+**Passwords:** the minimum length for the pages is set under Settings, User settings (4–64, default 8). Existing passwords stay valid until they're changed. Passwords for shares are kept separately.
 
-**Second factor:** each person can turn it on under My account, Second factor, with any authenticator app. Keep the one-time recovery codes. Sign-in is throttled after failed attempts.
+**Signing in:** Settings, User settings, "Sign out after" says how long a sign-in lasts without use (12 hours by default, up to 30 days). A sign-in lasts at most 30 days in any case. It outlasts a restart of the server and closing the browser: the browser keeps a cookie that only these pages can read (HttpOnly, SameSite, and Secure with HTTPS), and the server keeps only a hash of it, in memory and on the stick (written when someone signs in or out, at most once an hour while it's used, and at shutdown). Backups and downloads of the settings leave the sessions out, so restoring one never brings back old sign-ins. Signing out, ending a session under Settings, Account, or changing the password ends it at once.
+
+**Second factor:** each person can turn it on under Settings, Account, Second factor, with any authenticator app. Keep the one-time recovery codes. Sign-in is throttled after failed attempts.
 
 ## Management access
 
@@ -25,7 +27,7 @@ Settings, Management access, on the tabs Access and API:
 | Section | What it sets |
 |---|---|
 | Server Addresses | The addresses the pages answer at, to copy |
-| HTTPS | "Use HTTPS", its port, "Sign out after". "Also answer on HTTP" redirects to HTTPS |
+| HTTPS | "Use HTTPS" and its port. "Also answer on HTTP" redirects to HTTPS |
 | Certificate | Self-signed by default and renewed automatically. "Use your own …" for a certificate of your domain |
 | Terminal in the browser | Allow administrators in-browser terminal access, for the server and each container. It stays connected while nothing is typed, and a terminal whose window is closed goes on for 2 hours, so you can open it again |
 | SSH | On or off, port, keys, and optionally a password. You sign in as root |

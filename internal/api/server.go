@@ -34,6 +34,8 @@ type Server struct {
 	E *array.Engine
 	// Disks lists the drives outside the array. It reads them, so sleeping ones wake up.
 	Disks func() ([]Disk, error)
+	// EraseOther erases the boot stick of another system, after the serial number was repeated.
+	EraseOther func(serial, confirm string) error
 	// Health watches the drives. It may be nil.
 	Health *health.Monitor
 	// Pools looks after the drives outside the array. It may be nil.
@@ -117,6 +119,7 @@ func init() { // not a literal, because the last one refers back to it
 		route("GET", "/array/diagnostics", "A report for someone who helps. It has no file names, serial numbers or keys.", nil, nil, "text/plain; charset=utf-8", (*Server).diagnostics),
 		route("GET", "/array/header/{slot}", "A backup of an encrypted disk's header. With it and the key, the disk can be opened, so keep it safe.", nil, nil, "application/octet-stream", (*Server).header),
 		route("GET", "/disks", "Drives that aren't in the array, and what is on them. It reads them, so sleeping ones wake up.", nil, []Disk{}, "", (*Server).disks),
+		route("POST", "/disks/{serial}/erase", "Erases the boot stick of another system, such as an old Unraid stick, so that it can be used here. Only such a drive, when nothing uses it, and \"erase\" has to repeat its serial number.", Erase{}, []Disk{}, "", (*Server).eraseOther),
 		route("GET", "/drives", "Every connected drive and its health, as last read. It never wakes a sleeping drive.", nil, []Drive{}, "", (*Server).drives),
 		route("POST", "/drives/spin", "Puts drives to sleep or wakes them. The answer says which ones stay awake, and why.", Spin{}, Spun{}, "", (*Server).spin),
 		route("GET", "/drives/{id}/readings", "Everything a drive said about itself the last time it was asked. It never wakes a sleeping drive.", nil, Readings{}, "", (*Server).readings),
@@ -594,6 +597,30 @@ func (s *Server) disks(http.ResponseWriter, *http.Request) (any, error) {
 		return []Disk{}, nil
 	}
 	return s.Disks()
+}
+
+// Erase confirms that everything on a drive is lost.
+type Erase struct {
+	Erase string `json:"erase"` // its serial number once more
+}
+
+func (s *Server) eraseOther(w http.ResponseWriter, q *http.Request) (any, error) {
+	if s.EraseOther == nil {
+		return nil, invalid("drives can't be erased here")
+	}
+	var x Erase
+	if err := read(q, &x); err != nil {
+		return nil, err
+	}
+	if s.Refuse != nil {
+		if err := s.Refuse("erase"); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.EraseOther(q.PathValue("serial"), x.Erase); err != nil {
+		return nil, invalid("%s", err.Error())
+	}
+	return s.disks(w, q)
 }
 
 func (s *Server) settings(http.ResponseWriter, *http.Request) (any, error) { return s.Settings(), nil }

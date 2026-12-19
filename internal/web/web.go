@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/netip"
 	"net/url"
 	"path"
 	"strings"
@@ -34,13 +35,16 @@ type Server struct {
 	// didn't switch https:// on. Then there is no safe connection.
 	Plain bool
 
-	once  sync.Once
-	way   sync.Once
-	line  *http.Transport
-	proxy *httputil.ReverseProxy
-	mu    sync.Mutex
-	certs map[string]seen // by name; "" is the server itself
-	ways  atomic.Pointer[map[string]*way]
+	once   sync.Once
+	way    sync.Once
+	line   *http.Transport
+	proxy  *httputil.ReverseProxy
+	mu     sync.Mutex
+	certs  map[string]seen // by name; "" is the server itself
+	ways   atomic.Pointer[map[string]*way]
+	guard  atomic.Pointer[manage.Guard] // what is reached from the internet
+	nets   atomic.Pointer[[]netip.Prefix]
+	passes sync.Map // sessions that were seen, by name and cookie, until when
 }
 
 type seen struct {
@@ -245,11 +249,11 @@ func (s *Server) Redirect(w http.ResponseWriter, q *http.Request) {
 // Serve runs both until the context ends. Without a safe connection, the pages are at the plain one.
 func (s *Server) Serve(ctx context.Context, safe, plain net.Listener) error {
 	quiet := log.New(nowhere{}, "", 0) // every port scan would leave a line otherwise
-	a := &http.Server{Handler: s.Named(s.Handler()), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 5 * time.Minute, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10, ErrorLog: quiet,
+	a := &http.Server{Handler: s.Challenged(s.Named(s.Handler())), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 5 * time.Minute, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10, ErrorLog: quiet,
 		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS12, CipherSuites: strong, GetCertificate: s.Certificate}}
-	b := &http.Server{Handler: s.Named(http.HandlerFunc(s.Redirect)), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 10 * time.Second, MaxHeaderBytes: 16 << 10, ErrorLog: quiet}
+	b := &http.Server{Handler: s.Challenged(s.Named(http.HandlerFunc(s.Redirect))), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 10 * time.Second, MaxHeaderBytes: 16 << 10, ErrorLog: quiet}
 	if safe == nil {
-		b = &http.Server{Handler: s.Named(s.Handler()), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 5 * time.Minute, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10, ErrorLog: quiet}
+		b = &http.Server{Handler: s.Challenged(s.Named(s.Handler())), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 5 * time.Minute, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10, ErrorLog: quiet}
 	}
 	end := make(chan error, 2)
 	if safe != nil {

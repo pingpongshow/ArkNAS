@@ -67,3 +67,5 @@ export function everywhere(options: { vnode?: (v: any) => void }) {
     before?.(v);
   };
 }
+/** A sensor's or fan's name from the server, such as "Processor core 4" or "Memory module 2 (2)". */
+export const sensor = (s: string): string => { const m = /^(.*) \((\d+)\)$/.exec(s); return m ? `${said(m[1]!)} (${m[2]})` : said(s); };

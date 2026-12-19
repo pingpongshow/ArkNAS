@@ -87,6 +87,8 @@ A share is a folder that spans the array and pools. Shares, "Make a share":
 
 **Mover:** moves files from a pool to the array (or back), every night by default. Settings, Disk settings sets the time and conditions.
 
+**Docker shares:** the folders of the containers (those in Docker's app folder, such as `/mnt/docker` or the `appdata` share) are on a page of their own: Shares, Docker. They work like every other share. The server's own folders (`system`, and the virtual machines' folders) are listed separately below your shares.
+
 Under "Disks and pools" on the same page you can also share a single disk or pool directly. Never copy a file from there into the share it belongs to: it can overwrite itself.
 
 ## ZFS datasets and snapshots
@@ -108,6 +110,8 @@ Snapshots aren't a backup: they are lost with the pool.
 - Settings, Disk settings: when idle disks spin down, warning temperatures, parity-check schedule.
 - Each disk's menu: "Test the drive …" (array) or "Test its health …" (pools and other drives) runs a SMART short or long test. "All about the drive" has "All readings".
 - Disks in a group spin up together, so files spread over several disks don't wait several times.
+- "All about the drive" also has **Health history**: one reading a day while the drive is awake, and one after each of its tests, kept for years (about 25 KB a year per drive). It shows how replaced (reallocated) sectors, unreadable (pending) sectors, uncorrectable errors and transfer (CRC) errors went from the first reading to now, charts of temperature and, for SSDs, wear and spare blocks, and a verdict: "No worsening", "Watch it" or "Getting worse". As Backblaze found, any growth of replaced, pending or uncorrectable sectors makes a failure far more likely, so that counts as getting worse; so do a failed test, 100 % wear and few spare blocks. Watch it means sectors that were replaced long ago, rising transfer errors (usually the cable), 90 % wear, or a week that ran 5 °C warmer than the month before. Sleeping drives are never woken for it.
+- The history is in `.arknas/drives` beside the dashboard's history (Settings, History), one CSV file per drive that any computer can open. New bad sectors, errors and failed tests are told as before; SSDs that are 90 % worn or low on spare blocks are told too.
 
 ## Move files between disks
 
@@ -121,4 +125,16 @@ Tools, Drive bays: "Draw the bays of your case …", then put each drive in its 
 
 ## Other drives
 
-USB drives and disks outside the array and pools are under Main, Unassigned drives. You can open, share or format them there. Nothing changes on them unless you confirm.
+USB drives and disks outside the array and pools are under Main, Unassigned drives. You can open, share or format them there. Nothing changes on them unless you confirm. ArkNAS boot drives are never listed there.
+
+The boot stick of another system, such as an old Unraid stick, is marked "Unraid boot stick" and stays read-only. To use it here, choose "Erase it and use it …" and type its serial number. Only then is it unlocked, and only if nothing uses it. Its partition table and the start of each partition are overwritten, so its key file and settings are gone. Afterwards it's an empty drive, for example for a spare boot stick.
+
+## Boot drives
+
+Main, Boot drives lists every drive with ArkNAS on it, one row each:
+
+- **Starts the server**: the stick or internal drive the server runs from.
+- **Spare**: the second stick that is kept the same. It shows whether it's in step and when it was compared last. "Bring up to date now" compares it at once instead of within the hour, and "Stop keeping it the same …" ends the pair. If the server runs from the spare, "Start from it from now on …" makes it the boot drive.
+- **Another ArkNAS stick (not in use)**, such as a former boot stick.
+
+Each row shows the two copies of the system (A and B) with their versions, which one starts, and whether it's confirmed or on trial. It also shows the free room on the settings partition, read or write errors since the start, and whether the stick wasn't closed in order, as after a power cut. Nothing is written to read this, and no hard disk wakes up. Another system's boot stick is listed too, with "Erase it and use as spare …". More is under Tools, Boot drive.

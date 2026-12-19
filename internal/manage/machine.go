@@ -102,11 +102,19 @@ func (s *Server) FindTask(ctx context.Context, _ task.Task, step task.Step) erro
 	if err != nil {
 		return err
 	}
-	if slices.Equal(x.Chips, found) {
+	board := s.Cooler.Sys.Board()
+	if slices.Equal(x.Chips, found) && x.Board == board {
 		return nil
 	}
-	x.Chips = found
+	x.Chips, x.Board = found, board
 	return s.Cooler.set(x)
+}
+
+// Unsearched says whether the sensors of this motherboard haven't been looked for yet: on a
+// new server, or after the disks moved to another computer.
+func (c *Cooler) Unsearched() bool {
+	x, err := cooling.Load(c.File)
+	return err == nil && x.Board != c.Sys.Board()
 }
 
 func (s *Server) cooling(http.ResponseWriter, *http.Request, access.Who) (any, error) {

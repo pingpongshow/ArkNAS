@@ -94,7 +94,7 @@ function Frame({ me, reload }: { me: T.Me; reload: () => void }) {
   const again = () => { array.again(); pools.again(); };
   const page: Page = { me, path: parts.slice(1), array: array.data, pools: pools.data, again, reload };
   const Body = tab?.[2], system = me.can.some(c => c.startsWith("system:"));
-  // On a phone, these are in the menu instead.
+  // On a phone, these are in a row below the menu of pages.
   const quick = ([me.terminal && ["script", "Terminal", () => terminal()], me.role === "admin" && ["folder", "Files", () => to("/tools/files")], system && ["info", "System information", () => tell(true)], me.role === "admin" && ["lines", "Log", logs], ["help", "Guides", () => to("/tools/guides")]] as (false | Quick)[]).filter(Boolean) as Quick[];
   return <>
     <button type="button" class="past" onClick={() => document.getElementById("content")?.focus()}>Skip to the content</button>
@@ -102,15 +102,14 @@ function Frame({ me, reload }: { me: T.Me; reload: () => void }) {
       <Link to="/" class="name"><span dangerouslySetInnerHTML={{ __html: icon }} /><span>ArkNAS<small>{me.version}</small></span></Link>
       <div class="right"><small>{sys.data && `Uptime ${span((+new Date(sys.data.now) - +new Date(sys.data.booted)) / 1000)}`}</small><div><TopUse array={array.data} pools={pools.data} description={me.description} /><Bell open={() => ring(true)} />
         {me.picture && <Face name={me.user!} stamp={me.picture} size={26} />}<Menu quiet label={me.user ?? ""} items={[
-          ...(small ? [...quick.map(q => [q[1], q[2], q[0]] as [string, () => void, string]), "-" as const] : []),
-          ["My account", () => to("/settings/account")], ["Display …", () => to("/settings/look")],
+          ["My account", () => to("/settings/account")], ["Theme …", () => to("/settings/look")],
           me.can.includes("system:change") && ["Restart the server …", () => ask("restart")],
           me.can.includes("system:change") && ["Switch the server off …", () => ask("shutdown")],
           ["Sign out", leave],
         ]} /></div>
       </div></div></div>
     <div class="bar tabbar"><div class="wrap"><Row of={mine.map(([k, n]) => [k, n])} at={parts[0] ?? ""} small={small} count={{ apps: look_.data?.length ?? 0 }} />
-      <div class="quick">{[["search", "Search", () => look(true)] as Quick, ["leave", "Sign out", leave] as Quick, ...quick].map(q => <button key={q[0]} ref={q[0] === "search" ? glass : undefined} type="button" data-name={q[1]} aria-label={q[1]} onClick={q[2]}><Icon name={q[0]} size={19} thick={2} /></button>)}</div>{seek && <Search me={me} tabs={mine.map(([k, n]) => [k, n])} close={back => { look(false); if (back) glass.current?.focus(); }} />}</div></div>
+      <div class="quick">{[["search", "Search", () => look(true)] as Quick, ["leave", "Sign out", leave] as Quick, ...quick, ["alert", "Notifications", () => ring(true)] as Quick].map(q => <button key={q[0]} ref={q[0] === "search" ? glass : undefined} type="button" data-name={q[1]} data-phone={q[0] === "alert" || undefined} aria-label={q[1]} onClick={q[2]}><Icon name={q[0]} size={19} thick={2} /></button>)}</div>{seek && <Search me={me} tabs={mine.map(([k, n]) => [k, n])} close={back => { look(false); if (back) glass.current?.focus(); }} />}</div></div>
     {me.can.some(c => c.startsWith("system:")) && <><TrialBar me={me} /><EndingBar me={me} /></>}
     <SafeBar me={me} />
     <main class="wrap" id="content" tabIndex={-1}>

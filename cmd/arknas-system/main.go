@@ -153,6 +153,8 @@ func main() {
 			err = startCopy(arg(2), arg(3))
 		case "others":
 			err = startOthers()
+		case "list":
+			err = startList()
 		case "sync":
 			err = syncSpare()
 		case "alone":

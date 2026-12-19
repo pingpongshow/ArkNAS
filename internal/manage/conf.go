@@ -50,14 +50,14 @@ type Part struct {
 var confParts = []Part{
 	{"users", "Users, passwords and keys for programs", false, "", []string{"users.toml", "access.toml", "pictures"}},
 	{"shares", "Settings of the shares", true, "Every share becomes private, and nobody can open it until you choose who may.", []string{"shares"}},
-	{"storage", "Disk settings, schedules, and sharing with SMB and NFS", true, "Sleep, limits, parity check, mover, scrub, and what SMB and NFS offer are as after installing.", []string{"storage.toml", "smb-extra.conf", "snapshots.toml"}},
-	{"network", "Network", true, "The server asks your router for an address. It may be another one than now.", []string{"network.toml", "proxy.toml"}},
+	{"storage", "Disk settings, schedules, and sharing with SMB and NFS", true, "Sleep, limits, parity check, mover, scrub, and what SMB and NFS offer are as after installing.", []string{"storage.toml", "smb-extra.conf", "snapshots.toml", "history.toml"}},
+	{"network", "Network", true, "The server asks your router for an address. It may be another one than now.", []string{"network.toml", "proxy.toml", "ddns.toml", "public.toml", "public"}},
 	{"firewall", "Firewall", true, "Nothing is blocked that isn't blocked after installing.", []string{"firewall.toml"}},
 	{"vpn", "VPN and Tailscale", true, "Devices from outside can't connect any more until you set it up again.", []string{"vpn.toml", "tailscale.toml", "tailscale", "tailscale-containers"}},
 	{"server", "Server, clock, power, start and fine tuning", true, "Name, time zone, ports of these pages, power, and start options are as after installing.", []string{"manage.toml", "assistant.toml", "tune.toml", "idle.toml", "boot.toml", "log.toml", "bays.toml", "ups.toml"}},
 	{"ssh", "SSH and the certificate", true, "SSH is off, its keys are gone, and browsers warn about the new certificate.", []string{"ssh.toml", "ssh", "tls"}},
 	{"notices", "Notifications", true, "Messages only appear in these pages until you set up a way again.", []string{"notify.toml"}},
-	{"look", "Display, themes and home page", true, "For all users.", []string{"themes.toml", "home.toml", "home-background.jpg"}},
+	{"look", "Display, themes and home page", true, "For all users.", []string{"themes.toml", "home.toml", "home-keys.toml", "home-background.jpg"}},
 	{"docker", "Containers", false, "", []string{"docker", "appsave.toml", "names.toml", "pihole.toml"}},
 	{"vms", "Virtual machines", false, "", []string{"vms"}},
 	{"backup", "Backup jobs", false, "", []string{"backup.toml", "backup-history.json", "backup"}},
@@ -75,7 +75,7 @@ const (
 	undoFor  = 30 * 24 * time.Hour
 )
 
-func init() { not = append(not, undoFile, undoNote) }
+func init() { not = append(not, undoFile, undoNote, access.SessionsFile) }
 
 // Undo says what can be taken back.
 type Undo struct {

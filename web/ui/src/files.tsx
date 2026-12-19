@@ -22,9 +22,10 @@ const face = (e: T.FilesEntry, at: string) => e.kind === "folder" ? e.share ? at
 interface Sending { name: string; part: number; why?: string; stop?: () => void }
 interface Sent { file: File; name: string }
 /** What is open in front of the page. Names are whole paths. */
-type Box = { kind: "folder" | "text"; at: string } | { kind: "rename" | "rights" | "remove" | "pack" | "words" | "show"; of: string[]; entry?: T.FilesEntry; all?: string[] } | { kind: "carry"; of: string[]; at: string; to?: string; move?: boolean; ask?: boolean } | { kind: "send"; at: string; files: Sent[]; twice: T.FilesTwice[] };
+type Box = { kind: "keys" } | { kind: "folder" | "text"; at: string } | { kind: "rename" | "rights" | "remove" | "pack" | "words" | "show"; of: string[]; entry?: T.FilesEntry; all?: string[] } | { kind: "carry"; of: string[]; at: string; to?: string; move?: boolean; ask?: boolean } | { kind: "send"; at: string; files: Sent[]; twice: T.FilesTwice[] };
 let dragged: string[] = []; // what is being dragged on this page
 
+const copyPath = (p: string) => { navigator.clipboard?.writeText(p).catch(() => {}); };
 const fetchIt = (paths: string[]) => { const a = document.createElement("a"); a.href = "/api/v1/files/content?" + paths.map(p => "path=" + q(p)).join("&"); a.download = ""; a.click(); };
 
 export function Files({ me }: Page) {
@@ -79,7 +80,7 @@ export function Files({ me }: Page) {
   return <div class={"fm" + (two !== undefined ? " two" : "") + (more ? " more" : "")}>
     <Wrong error={d.error} />
     <div class="row fmtop"><PlacesMenu go={go} at={now} /><span class="far" /><Sides label="How it's shown" value={view} set={v => { look(v); put("files-view", v); }} of={[["list", word("List")], ["pictures", word("Pictures")]]} />
-      <button type="button" aria-pressed={two !== undefined} onClick={() => { split(two === undefined ? at : undefined); turn(0); }}><Icon name="windows" size={16} />Two folders</button><button type="button" class="wideonly" aria-pressed={more} onClick={() => { tell(!more); put("files-more", more ? "0" : "1"); }}><Icon name="info" size={16} />Details</button></div>
+      <button type="button" aria-pressed={two !== undefined} onClick={() => { split(two === undefined ? at : undefined); turn(0); }}><Icon name="windows" size={16} />Two folders</button><button type="button" class="wideonly" onClick={() => open({ kind: "keys" })}><Icon name="keyboard" size={16} />Keys</button><button type="button" class="wideonly" aria-pressed={more} onClick={() => { tell(!more); put("files-more", more ? "0" : "1"); }}><Icon name="info" size={16} />Details</button></div>
     <Column at={now} go={go} bring={bring} />
     <div class="panes">{pane(0, at)}{two !== undefined && pane(1, two)}</div>
     {more && <aside class="detail" aria-label="Details">{chosen.length === 0 ? <p class="soft">Choose something to see more about it.</p> : chosen.length === 1 ? <About key={join(from, chosen[0]!.name)} path={join(from, chosen[0]!.name)} e={chosen[0]!} act={act} tick={tick} /> : <Several key={chosen.map(e => e.name).join()} at={from} list={chosen} />}</aside>}
@@ -93,6 +94,7 @@ export function Files({ me }: Page) {
     {box?.kind === "carry" && <Carry from={box.of} at={box.at} to={box.to} move={box.move} ask={box.ask} close={() => open(undefined)} done={done} />}
     {box?.kind === "words" && <Words key={box.of[0]} path={box.of[0]!} fresh={!!box.all} locked={!!former(box.of[0]!)} close={() => { open(undefined); again(); }} />}
     {box?.kind === "show" && <Show paths={box.all ?? box.of} at={box.of[0]!} close={() => open(undefined)} take={p => fetchIt([p])} />}
+    {box?.kind === "keys" && <Keys close={() => open(undefined)} />}
     {box?.kind === "send" && <SendBox box={box} close={() => open(undefined)} go={(all, each) => give(box.files, box.at, all, each)} />}
   </div>;
 }
@@ -120,10 +122,17 @@ async function dropped(t: DataTransfer): Promise<Sent[]> {
 }
 
 /** Where everything begins: shares, disks and pools. */
+/** Folders pinned to the places. They're kept in this browser only. */
+const pins = (): string[] => { try { const l = JSON.parse(keep("files-pins", "[]")); return Array.isArray(l) ? l.filter(x => typeof x === "string") : []; } catch { return []; } };
+const pin = (p: string, on: boolean) => { put("files-pins", JSON.stringify(on ? [...pins().filter(x => x !== p), p] : pins().filter(x => x !== p))); dispatchEvent(new Event("files-pins")); };
+
 function usePlaces(): [string, [string, string, string][]][] {
+  const [mine, renew] = useState(pins());
+  useEffect(() => { const f = () => renew(pins()); addEventListener("files-pins", f); return () => removeEventListener("files-pins", f); }, []);
   const top = useGet<T.FilesView>("/files?path=/mnt", 60), names = top.data?.entries.map(e => e.name) ?? [], disks = useGet<T.FilesView>(names.includes("disks") ? "/files?path=/mnt/disks" : null, 60), far = useGet<T.FilesView>(names.includes("remotes") ? "/files?path=/mnt/remotes" : null, 60);
   const own = names.filter(n => !["user", "user0", "disks", "remotes"].includes(n)), p = (path: string, icon: string): [string, string, string] => [path, called(path), icon];
   return ([
+    [word("Pinned"), mine.map(x => [x, base(x), "star"])],
     [word("Storage"), [...names.includes("user") ? [p("/mnt/user", "share")] : [], ...own.filter(n => /^disk\d+$/.test(n)).map(n => p("/mnt/" + n, "disk")), ...own.filter(n => !/^disk\d+$/.test(n)).map(n => p("/mnt/" + n, "disks"))]],
     [word("Other drives"), (disks.data?.entries ?? []).filter(e => e.kind === "folder").map(e => p("/mnt/disks/" + e.name, "disk"))],
     [word("Other computers"), (far.data?.entries ?? []).filter(e => e.kind === "folder").map(e => p("/mnt/remotes/" + e.name, "globe"))],
@@ -142,7 +151,8 @@ const PlacesMenu = ({ at, go }: { at: string; go: (p: string) => void }) => { co
 function Pane({ at, go, active, wake, alone, view, tick, act, picked, close }: { at: string; go: (p: string) => void; active: boolean; wake: () => void; alone: boolean; view: string; tick: number; act: Acts; picked: (l: T.FilesEntry[]) => void; close?: () => void }) {
   const g = useGet<T.FilesView>("/files?path=" + q(at), 15), [chosen, choose] = useState<string[]>([]), [cursor, point] = useState<string>(), anchor = useRef<string>(), [by, sort] = useState<"name" | "bytes" | "time">("name"), [back, turn] = useState(false), [text, look] = useState(""), [all, hidden] = useState(false), [over, hover] = useState<string>(), [pop, menu] = useState<{ x: number; y: number }>(), [most, show] = useState(400);
   const [ask, find] = useState(false), [hits, found] = useState<T.FilesEntry[]>(), input = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null), typed = useRef({ at: 0, s: "" });
-  useEffect(() => { choose([]); point(undefined); look(""); find(false); found(undefined); show(400); anchor.current = undefined; }, [at]);
+  const was = useRef(at), cameFrom = useRef<string>();
+  useEffect(() => { choose([]); point(undefined); look(""); find(false); found(undefined); show(400); anchor.current = undefined; cameFrom.current = was.current.startsWith(at + "/") ? was.current.slice(at.length + 1).split("/")[0] : undefined; was.current = at; }, [at]);
   useEffect(() => { if (tick) g.again(); }, [tick]);
   const v = g.data?.path === at ? g.data : undefined, old = former(at), only = roots.includes(at), shares = at === "/mnt/user", loose = !only && !shares && !old, places = at.split("/").slice(1), user = (at + "/").startsWith("/mnt/user/");
   const rows = useMemo(() => (hits ?? v?.entries ?? []).filter(e => (all || hits || !e.name.startsWith(".")) && e.name.toLowerCase().includes(text.toLowerCase())).sort((a, b) => {
@@ -164,9 +174,9 @@ function Pane({ at, go, active, wake, alone, view, tick, act, picked, close }: {
   /** What can be done with the chosen ones. The same for the buttons, the menu and the keys. */
   const items = (names: string[]): Choosable[] => {
     const l = rows.filter(e => names.includes(e.name)), e = l.length === 1 ? l[0] : undefined, of = whole(names);
-    if (!l.length) return [loose && [word("New folder …"), () => act.open({ kind: "folder", at }), "folder"], loose && [word("New text file …"), () => act.open({ kind: "text", at }), "note"], loose && [word("Send files here …"), () => input.current?.click(), "up"], "-", [word("Look again"), g.again, "restart"], rows.length > 0 && !only && [word("Choose all"), () => set(rows.map(x => x.name)), "check"]];
+    if (!l.length) return [loose && [word("New folder …"), () => act.open({ kind: "folder", at }), "folder"], loose && [word("New text file …"), () => act.open({ kind: "text", at }), "note"], loose && [word("Send files here …"), () => input.current?.click(), "up"], "-", [word("Look again"), g.again, "restart"], !only && !shares && [pins().includes(at) ? word("Unpin this folder") : word("Pin this folder"), () => pin(at, !pins().includes(at)), "star"], !only && [word("Copy its path"), () => copyPath(at), "copy"], rows.length > 0 && !only && [word("Choose all"), () => set(rows.map(x => x.name)), "check"]];
     if (only) return [e && [word("Open"), () => open(e), "folder"]];
-    return [e && e.kind !== "other" && e.kind !== "link" && [word("Open"), () => open(e), face(e, at)], hits && e && [word("Open its folder"), () => go(above(of[0]!)), "folder"], e?.kind === "file" && e.bytes < 900 << 10 && !words.test(e.name) && !old && [word("Edit its text …"), () => act.open({ kind: "words", of }), "note"], [word("Download"), () => fetchIt(of), "down"], "-",
+    return [e && e.kind !== "other" && e.kind !== "link" && [word("Open"), () => open(e), face(e, at)], hits && e && [word("Open its folder"), () => go(above(of[0]!)), "folder"], e?.kind === "file" && e.bytes < 900 << 10 && !words.test(e.name) && !old && [word("Edit its text …"), () => act.open({ kind: "words", of }), "note"], [word("Download"), () => fetchIt(of), "down"], e && [word("Copy its path"), () => copyPath(of[0]!), "copy"], e?.kind === "folder" && !hits && [pins().includes(of[0]!) ? word("Unpin") : word("Pin to places"), () => pin(of[0]!, !pins().includes(of[0]!)), "star"], "-",
       [word("Copy …"), () => act.open({ kind: "carry", of, at }), "arrow"], loose && [word("Move …"), () => act.open({ kind: "carry", of, at, move: true }), "move"], loose && e && [word("Rename …"), () => act.open({ kind: "rename", of }), "script"], "-",
       loose && e?.kind === "file" && /\.zip$/i.test(e.name) && [word("Unpack"), () => act.unpack(of[0]!, above(of[0]!)), "archive"], loose && [word("Pack as ZIP …"), () => act.open({ kind: "pack", of }), "archive"], !old && [word("Owner and rights …"), () => act.open({ kind: "rights", of, entry: e }), "users"], "-",
       loose && [word("Remove …"), () => act.open({ kind: "remove", of }), "trash"]];
@@ -188,8 +198,11 @@ function Pane({ at, go, active, wake, alone, view, tick, act, picked, close }: {
     else if (e.key === " " && cursor) { stop(); set(chosen.includes(cursor) ? chosen.filter(x => x !== cursor) : [...chosen, cursor]); }
     else if (e.key.toLowerCase() === "a" && (e.metaKey || e.ctrlKey) && !only) { stop(); set(rows.map(x => x.name)); }
     else if (e.key === "Escape" && chosen.length) set([]);
+    else if (e.key === "?") { stop(); act.open({ kind: "keys" }); }
     else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) { const t = typed.current, now = Date.now(); t.s = now - t.at < 900 ? t.s + e.key.toLowerCase() : e.key.toLowerCase(); t.at = now; const x = shown.find(x => x.name.toLowerCase().startsWith(t.s)); if (x) pick({ shiftKey: false, metaKey: false, ctrlKey: false }, x.name); }
   };
+  // Back in a folder, the one that was open is where one goes on, as in a file manager.
+  useLayoutEffect(() => { const b = cameFrom.current; if (!b || !v || !rows.some(x => x.name === b)) return; cameFrom.current = undefined; point(b); anchor.current = b; list.current?.querySelector<HTMLElement>(`[data-n="${CSS.escape(b)}"]`)?.scrollIntoView({ block: "center" }); }, [v, rows]);
   useLayoutEffect(() => { if (cursor && list.current?.contains(document.activeElement)) { const x = list.current.querySelector<HTMLElement>(`[data-n="${CSS.escape(cursor)}"]`); x?.focus({ preventScroll: true }); x?.scrollIntoView({ block: "nearest" }); } }, [cursor]);
   const coarse = matchMedia("(pointer: coarse)").matches, take = async (t: DataTransfer) => { const l = await dropped(t); if (l.length) act.take(l, at); };
   const drop = (to: string) => ({
@@ -306,3 +319,8 @@ function Jobs({ jobs, again }: { jobs: T.FilesJob[]; again: () => void }) {
 
 const Result = ({ j }: { j: T.FilesJob }) => <>{j.state === "stopped" ? <span class="warn">{sentence(j.why || word("stopped"))} {number(j.files)} of {number(j.all_files)} were done. </span> : j.what === "count" ? `${number(j.files)} files and folders, ${bytes(j.bytes)}. ` : j.what === "look" ? j.changed ? `${number(j.changed)} of ${number(j.files)} have other owners or rights. ` : `All ${number(j.files)} are as they should be. ` : j.what === "repair" || j.what === "rights" ? `${number(j.changed)} were changed. ` : <span class="good">Done: {number(j.files - j.skipped)}{j.bytes ? `, ${bytes(j.bytes)}` : ""}. </span>}
   {j.skipped > 0 && `${number(j.skipped)} were there already and were left out. `}{j.bad > 0 && <details><summary class="bad">{number(j.bad)} didn't work</summary><ul>{j.problems.map(p => <li key={p} class="wraps">{p}</li>)}</ul></details>}</>;
+
+/** The keys that work in a folder. */
+const Keys = ({ close }: { close: () => void }) => <Dialog title="Keys" close={close}><table><tbody>
+  {([["↑ ↓ ← →", "Go to the next one"], ["Shift + ↑ ↓", "Choose several in a row"], ["Ctrl or ⌘ + click", "Choose one more, or one less"], ["Space", "Choose it, or not"], ["Ctrl or ⌘ + A", "Choose all"], ["Enter", "Open"], ["Backspace, Alt + ↑", "Go up one folder"],
+    ["F2", "Rename"], ["Delete", "Remove …"], ["Escape", "Choose none"], ["Letters", "Go to a name that begins with them"], ["?", "Show these keys"]] as [string, string][]).map(([k, t]) => <tr key={k}><td class="nowrap"><kbd>{k}</kbd></td><td>{word(t)}</td></tr>)}</tbody></table></Dialog>;

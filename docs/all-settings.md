@@ -12,13 +12,15 @@ You don't have to change any of this to begin. The usual values are good for mos
 |---|---|
 | Server | Its name, the description below it, and the Server's Network Name |
 | Date and time | Time zone, and the servers that set the clock |
-| Management access | HTTPS or HTTP, ports and certificate of these pages, the terminal in the browser, SSH, API keys, and when people are signed out |
+| Management access | HTTPS or HTTP, ports and certificate of these pages, the terminal in the browser, SSH and API keys |
+| User settings | For everybody who signs in: Sign out after (time without use, 12 hours by default) and the minimum password length |
 | Network | Connections: cards, several cards as one, VLANs, addresses, wireless. DNS and Routes: name servers and static routes. Internet Connection: a proxy. A change is undone by itself if you can't reach the server afterwards |
 | Disk settings | Starting the array, when disks sleep, health, limits for heat and space, parity checks, pools, the mover, memory for ZFS |
 | Share settings | Which disks shares may use, and what a new share begins with |
 | Docker | Where its files are, limits, networks, updates, Compose |
 | Virtual machines | Their folders, what happens at shutdown, drivers for Windows |
 | Schedules | All that runs by itself, in one list, with the next 24 hours |
+| History | Which pool keeps the history of the dashboard's values, how much was written, and "Delete the history …" |
 | Boot options | Own options for the kernel, and the start menu |
 | CPU pinning | Which container or machine may use which part of the processor |
 | Power | Processor speed, the power switch, graceful shutdown (seconds for services to stop), and sleep with Enable WOL (Wake-on-LAN). The server never sleeps by itself |
@@ -36,6 +38,8 @@ You don't have to change any of this to begin. The usual values are good for mos
 | NFS (Linux) | Shares for Linux and for other servers |
 | Logs | Send the log to another computer, or receive those of others |
 | Local names | Names such as `media.local` for programs, with Pi-hole or by themselves. See [Local names](local-names.md) |
+| Public addresses | Names under Local names that are reached from the internet, with certificates from Let's Encrypt that renew themselves, and who may use each. See [Reach your server from away](away.md) |
+| Dynamic DNS | Names on the internet, such as `home.duckdns.org`, that follow your home's public address. See [Reach your server from away](away.md) |
 | Firewall | Access to this server: only your home network and the VPN (usual), every computer that gets through the router, or no firewall. More open ports, and what is let through |
 | VPN | WireGuard: My devices, Another Server, and Through a provider |
 | Tailscale | Once its plugin is installed: devices, containers, Tailnet Lock, and what this server offers |
@@ -44,15 +48,15 @@ You don't have to change any of this to begin. The usual values are good for mos
 
 | Page | What it's for |
 |---|---|
-| My account | Password, second factor, picture, and where you are signed in |
-| Display | Themes, light or dark, language, Format (numbers and dates), and what is shown. Each person has their own. Administrators can make it the Global theme |
+| Account | Password, second factor, picture, and where you are signed in |
+| Theme | Themes, light or dark, language, Format (numbers and dates), and what is shown. Each person has their own. Administrators can make it the Global theme |
 | Notifications | What is told, where to, Schedule and quiet hours, pop-ups |
 | Console | Keyboard and screen of the server itself, commands, and terminals in the browser |
-| Home page | The page for everybody at home, and its theme |
+| Home page | The page for everybody at home, and its theme. Widgets for each page: server status, storage, load, network, apps, notifications, backups, drive health, clock and weather, search, bookmarks, Pi-hole, now playing, downloads |
 
-Display has Holiday themes: when they're on, the theme follows the date, with New Year, Valentine's Day, St Patrick's Day, Easter, Halloween, Thanksgiving (US) and the winter holidays, and the seasons in between (northern or southern hemisphere). Each can be left out. With Backgrounds, faint shapes of the holiday or season are behind the pages, and behind the Home page when it has no background of its own. Light or dark stays as chosen, and `?theme=default` still shows the standard look.
+Theme has Holiday themes: when they're on, the theme follows the date, with New Year, Valentine's Day, St Patrick's Day, Easter, Halloween, Thanksgiving (US) and the winter holidays, and the seasons in between (northern or southern hemisphere). Each can be left out. With Backgrounds, faint shapes of the holiday or season are behind the pages, and behind the Home page when it has no background of its own. Light or dark stays as chosen, and `?theme=default` still shows the standard look.
 
-Users have a tab of their own at the top, with the minimum password length; Display can move it into Settings. Installed plugins with settings appear in a fourth group, Installed plugins.
+Users have a tab of their own at the top; Theme can move it into Settings. The minimum password length is under System settings, User settings. Installed plugins with settings appear in a fourth group, Installed plugins.
 
 ## Tools
 
@@ -62,13 +66,13 @@ Users have a tab of their own at the top, with the minimum password length; Disp
 | Look for problems | Checks the server and says what to do. Changes nothing |
 | Hardware | Processor, memory, board, drives, network cards, USB, GPU and sensors |
 | System devices | PCI and USB devices by IOMMU group; reserve them for virtual machines (VFIO) |
-| System drivers | Kernel modules, their options, and "Don't load it" |
+| System drivers | Kernel modules, their options, and "Don't load it". The TV drivers for RTL2832 sticks are off as usual, for radio apps; they can be loaded again |
 | Processes | What runs, and what uses the processor and memory |
 | Log viewer | The system log, by kind: kernel and drives, network, Docker, containers, machines, errors |
 | Notices | All notifications, the open ones and the archive |
 | Scripts | Your own scripts, when they run, and their last runs |
 | GPU | Load of graphics cards and which programs use them. Opened from Hardware or Processes |
-| Files | Browse shares, disks and pools. Copy, move, rename, remove, owner and rights, ZIP, upload. Pictures, films and music are shown in the browser, PDFs in a new tab, and text files can be edited |
+| Files | Browse shares, disks and pools. Copy, move, rename, remove, owner and rights, ZIP, upload. Pictures, films and music are shown in the browser, PDFs in a new tab, and text files can be edited. Folders can be pinned to the places on the left (in this browser only), "Copy its path" copies a path, and Keys (or `?`) lists the keyboard shortcuts. Going back up, the folder you came from is chosen |
 | ZFS | Datasets and snapshots, schedules, and the list of datasets that are Hidden |
 | Drive bays | Draw the bays of your case, put each drive in its place, and let a drive blink |
 | Move between disks | Empty an array disk, or gather a folder on one disk. Shows what would be moved first |

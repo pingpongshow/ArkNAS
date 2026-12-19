@@ -63,15 +63,8 @@ export function Users(p: Page) {
       {list.map(x => <tr key={x.name}><td><div class="row"><Face name={x.name} stamp={m(x.name)?.picture} /><span><Link to={person(x.name)}><strong>{x.name}</strong></Link>{x.comment && <div class="small soft">{x.comment}</div>}</span></div></td>
         <td>{roles[x.role] ?? x.role}</td><td>{!x.password ? <Tag kind="warn">no password</Tag> : x.role === "share" ? <span class="soft">password</span> : m(x.name)?.second ? "password and code" : "password"}</td>
         <td>{x.shares ? uses(x.name).map((s, i) => <>{i > 0 && ", "}<Link to={address(s.name)}>{s.name}</Link></>) : <span class="soft">has no password for shares</span>}{x.shares && !uses(x.name).length && <span class="soft">only public ones</span>}</td></tr>)}</tbody></table></div></Card>
-    {change && u.data && <Least least={u.data.least_password || 8} set={u.set} />}
     {making && <Add least={u.data?.least_password || 8} close={() => make(false)} saved={(x, n) => { u.set(x); make(false); go(person(n)); }} />}
   </>;
-}
-
-/** How long a password for the pages has to be. */
-function Least({ least, set }: { least: number; set: (p: T.People) => void }) {
-  const d = useDo(), of = [4, 6, 8, 10, 12, 14, 16, 20, 24, 32, 64].map((n): [string, string] => [String(n), String(n)]);
-  return <Card flat title="Passwords"><div class="in"><Field label="Minimum length" help="For these pages. Existing passwords stay valid until they're changed."><Select value={String(least)} disabled={d.busy} set={v => d.go(async () => set(await call<T.People>("PUT", "/users", { least_password: +v })))} of={of} /></Field><Wrong error={d.error} /></div></Card>;
 }
 
 const role: [string, string, string][] = [["share", word("No"), word("Only uses shares over the network.")], ["viewer", word("May look"), word("Sees how the server does, but changes nothing.")], ["admin", word("Administrator"), word("May do everything.")]];

@@ -164,3 +164,97 @@ func Locate(r io.ReaderAt, path string) (Extent, error) {
 	}
 	return Extent{f.offset(e.start), e.size}, nil
 }
+
+// ReadFile reads a whole file of at most n bytes from any FAT32 filesystem, also one stored
+// in several pieces. Nothing is mounted, so nothing is written.
+func ReadFile(r io.ReaderAt, path string, n int64) ([]byte, error) {
+	f, e, err := lookup(r, path)
+	if err != nil {
+		return nil, err
+	}
+	if e.size > n {
+		return nil, fmt.Errorf("%s: too large", path)
+	}
+	out := make([]byte, 0, e.size)
+	for c := e.start; int64(len(out)) < e.size; {
+		if !f.valid(c) {
+			return nil, fmt.Errorf("%s: damaged file table", path)
+		}
+		b := make([]byte, min(f.cluster, e.size-int64(len(out))))
+		if _, err := r.ReadAt(b, f.offset(c)); err != nil {
+			return nil, err
+		}
+		out = append(out, b...)
+		if c, err = f.next(c); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// Peek reads the beginning of a file, at most one cluster and n bytes, from any FAT32
+// filesystem. It's for telling what a stick is, such as another system's version.
+func Peek(r io.ReaderAt, path string, n int) ([]byte, error) {
+	f, e, err := lookup(r, path)
+	if err != nil {
+		return nil, err
+	}
+	b := make([]byte, min(int64(n), e.size, f.cluster))
+	if _, err := r.ReadAt(b, f.offset(e.start)); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+func lookup(r io.ReaderAt, path string) (*fat, entry, error) {
+	f, err := openFAT(r)
+	if err != nil {
+		return nil, entry{}, err
+	}
+	e := entry{dir: true, start: f.root}
+	for _, p := range strings.Split(strings.Trim(path, "/"), "/") {
+		if !e.dir {
+			return nil, e, fmt.Errorf("%s: not found", path)
+		}
+		if e, err = f.find(e.start, p); err != nil {
+			return nil, e, err
+		}
+	}
+	if e.dir || !f.valid(e.start) {
+		return nil, e, fmt.Errorf("%s: not a file with contents", path)
+	}
+	return f, e, nil
+}
+
+// Space is what a FAT32 filesystem says about itself.
+type Space struct {
+	Size  int64 `json:"size"`
+	Free  int64 `json:"free"`
+	Dirty bool  `json:"dirty,omitempty"` // it wasn't closed properly, as after pulling the stick while it was written
+}
+
+// Look counts the free room of a FAT32 filesystem, and whether it was left in order.
+func Look(r io.ReaderAt) (Space, error) {
+	f, err := openFAT(r)
+	if err != nil {
+		return Space{}, err
+	}
+	var boot [66]byte
+	if _, err := r.ReadAt(boot[:], 0); err != nil {
+		return Space{}, err
+	}
+	s := Space{Size: int64(f.clusters) * f.cluster, Dirty: boot[65]&1 != 0}
+	b := make([]byte, (int64(f.clusters)+2)*4)
+	if _, err := r.ReadAt(b, f.fatStart); err != nil {
+		return s, err
+	}
+	if binary.LittleEndian.Uint32(b[4:])&0x08000000 == 0 {
+		s.Dirty = true
+	}
+	for i := 2; i < len(b)/4; i++ {
+		if binary.LittleEndian.Uint32(b[i*4:])&0x0fffffff == 0 {
+			s.Free += f.cluster
+		}
+	}
+	return s, nil
+}

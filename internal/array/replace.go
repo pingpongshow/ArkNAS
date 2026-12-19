@@ -36,6 +36,7 @@ type Candidate struct {
 	Usable              bool     // what is on it can be used in an array as it is
 	Bare                bool     // its only partition begins with zeros, so it has no filesystem
 	Refuse              []string // reasons it may never be used, even with a confirmation
+	Other               string   // another system starts from it, such as "Unraid 7.4.1 boot stick"
 	Layouts             []parttable.Layout
 	Current             *parttable.Layout        // the only partition it has now
 	Same                func(slotID string) bool // is it the disk with this ID?

@@ -499,3 +499,39 @@ func (m *Manager) seenLink() PiHoleSeen {
 	}
 	return v
 }
+
+// PiHoleToday is what Pi-hole counted in the last 24 hours.
+type PiHoleToday struct {
+	Queries int64   `json:"queries"`
+	Blocked int64   `json:"blocked"`
+	Percent float64 `json:"percent"`
+}
+
+// Today asks the linked Pi-hole for its counts. It signs in and out each time, so it
+// shouldn't be asked often.
+func (m *Manager) Today(ctx context.Context) (PiHoleToday, error) {
+	p := m.link().PiHole
+	if !p.On {
+		return PiHoleToday{}, errors.New("Pi-hole isn't linked under Local names")
+	}
+	at, password, err := m.where(p)
+	if err != nil {
+		return PiHoleToday{}, err
+	}
+	s, err := dial(ctx, at, password)
+	if err != nil {
+		return PiHoleToday{}, err
+	}
+	defer s.leave()
+	var x struct {
+		Queries struct {
+			Total   int64   `json:"total"`
+			Blocked int64   `json:"blocked"`
+			Percent float64 `json:"percent_blocked"`
+		} `json:"queries"`
+	}
+	if err := s.ask(ctx, "GET", "/stats/summary", nil, &x); err != nil {
+		return PiHoleToday{}, err
+	}
+	return PiHoleToday{x.Queries.Total, x.Queries.Blocked, x.Queries.Percent}, nil
+}

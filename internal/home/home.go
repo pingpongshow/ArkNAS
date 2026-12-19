@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -29,6 +30,8 @@ type Settings struct {
 	Groups []string `toml:"groups,omitempty" json:"groups"`             // in their order on the page
 	Look   Look     `toml:"look,omitzero" json:"look,omitzero"`
 	Apps   []Card   `toml:"app,omitempty" json:"apps"` // in their order, also across groups. Containers that aren't in it come after those that are
+	// Widgets are boxes above the programs, such as the storage or the weather, in their order.
+	Widgets []Widget `toml:"widget,omitempty" json:"widgets"`
 }
 
 // Card is what was decided about one container.
@@ -58,6 +61,9 @@ func (s Settings) valid() error {
 		return err
 	}
 	if err := s.Look.valid(); err != nil {
+		return err
+	}
+	if err := validWidgets(s.Widgets); err != nil {
 		return err
 	}
 	if len(s.Apps) > 1000 || len(s.Groups) > 100 {
@@ -152,11 +158,24 @@ func (s Settings) List(apps []docker.Seen, host string, all bool) []Shown {
 // Book keeps the settings.
 type Book struct {
 	File    string
+	Keys    string // the keys and passwords of widgets, which are never shown again
 	Persist func() error
 
 	mu    sync.Mutex
 	s     Settings
+	keys  map[string]string // by widget
 	fault error
+}
+
+type keyFile struct {
+	Keys map[string]string `toml:"keys"`
+}
+
+// Secret is the key or password of a widget.
+func (b *Book) Secret(id string) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.keys[id]
 }
 
 // Load reads them. If that fails, there is no page, or something that was hidden could show.
@@ -170,6 +189,13 @@ func (b *Book) Load() error {
 	} else if err == nil {
 		err = s.valid()
 	}
+	var k keyFile
+	if b.Keys != "" {
+		if _, e := toml.DecodeFile(b.Keys, &k); e != nil && !os.IsNotExist(e) && err == nil {
+			err = e
+		}
+	}
+	b.keys = k.Keys
 	if b.s, b.fault = s, nil; err != nil {
 		b.s, b.fault = Settings{Port: Usual.Port}, fmt.Errorf("the settings of the home page can't be read: %w", err)
 	}
@@ -181,13 +207,16 @@ func (b *Book) Settings() Settings {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	s := b.s
-	s.Apps, s.Groups = append([]Card{}, s.Apps...), append([]string{}, s.Groups...)
+	s.Apps, s.Groups, s.Widgets = append([]Card{}, s.Apps...), append([]string{}, s.Groups...), append([]Widget{}, s.Widgets...)
+	for i, w := range s.Widgets {
+		s.Widgets[i].Keep = b.keys[w.ID] != ""
+	}
 	return s
 }
 
 // Set changes them. taken are ports that the server needs for its own pages.
 func (b *Book) Set(s Settings, taken ...int) error {
-	s.Groups = slices.Clone(s.Groups)
+	s.Groups, s.Widgets = slices.Clone(s.Groups), slices.Clone(s.Widgets)
 	for _, c := range s.Apps {
 		if c.Group != "" && !slices.Contains(s.Groups, c.Group) {
 			s.Groups = append(s.Groups, c.Group)
@@ -201,6 +230,19 @@ func (b *Book) Set(s Settings, taken ...int) error {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	keys := map[string]string{}
+	for i, w := range s.Widgets {
+		s.Widgets[i].Secret, s.Widgets[i].Keep = "", false
+		if _, asks := Services[w.Kind]; !asks {
+			continue
+		}
+		if k := cmp.Or(w.Secret, b.keys[w.ID]); k != "" {
+			if len(k) > 500 || strings.ContainsFunc(k, unicode.IsControl) {
+				return errors.New("that key or password can't be right")
+			}
+			keys[w.ID] = k
+		}
+	}
 	t, err := toml.Marshal(s)
 	if err != nil {
 		return err
@@ -218,6 +260,15 @@ func (b *Book) Set(s Settings, taken ...int) error {
 	if err := put(t); err != nil {
 		return err
 	}
+	if b.Keys != "" && !maps.Equal(keys, b.keys) {
+		k, _ := toml.Marshal(keyFile{keys})
+		if err := os.WriteFile(b.Keys+".new", k, 0o600); err != nil {
+			return err
+		}
+		if err := os.Rename(b.Keys+".new", b.Keys); err != nil {
+			return err
+		}
+	}
 	if err := b.Persist(); err != nil {
 		if had == nil {
 			put(old)
@@ -226,6 +277,6 @@ func (b *Book) Set(s Settings, taken ...int) error {
 		}
 		return err
 	}
-	b.s, b.fault = s, nil
+	b.s, b.keys, b.fault = s, keys, nil
 	return nil
 }

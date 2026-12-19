@@ -1371,6 +1371,43 @@ export interface DatasetRename {
   to: string;
 }
 
+export interface DdnsName {
+  ipv6: boolean;
+  name: string;
+  provider: string;
+  token?: string;
+  url?: string;
+  user?: string;
+}
+
+export interface DdnsSeen {
+  fails?: number;
+  ip4?: string;
+  ip6?: string;
+  ipv6: boolean;
+  name: string;
+  provider: string;
+  token: boolean;
+  updated?: string;
+  url?: string;
+  user?: string;
+  why?: string;
+}
+
+export interface DdnsSettings {
+  names: DdnsName[];
+  on: boolean;
+}
+
+export interface DdnsView {
+  checked?: string;
+  ip4?: string;
+  ip6?: string;
+  names: DdnsSeen[];
+  on: boolean;
+  why?: string;
+}
+
 export interface DeviceAnswer {
   picture?: string;
   picture_size?: number;
@@ -1408,6 +1445,7 @@ export interface Disk {
   holds: string[];
   id: string;
   model: string;
+  other?: string;
   refuse?: string[];
   serial: string;
 }
@@ -1877,6 +1915,7 @@ export interface DriversView {
   off: string[];
   old: GearOld[];
   params: BootoptParam[];
+  sdr?: GearSDRView;
   state?: string;
   why?: string;
   without: VmDevice[];
@@ -1891,6 +1930,10 @@ export interface Ending {
 export interface Energy {
   most: number;
   used: number;
+}
+
+export interface Erase {
+  erase: string;
 }
 
 export interface Event {
@@ -2292,6 +2335,13 @@ export interface GearParam {
   now?: string;
 }
 
+export interface GearSDRView {
+  drivers: string[];
+  held: number;
+  sticks: number;
+  tv: boolean;
+}
+
 export interface GearUSB {
   at: string;
   busy?: string;
@@ -2366,6 +2416,18 @@ export interface GraphicsPart {
   total: number;
 }
 
+export interface GraphsSettings {
+  pool: string;
+}
+
+export interface GraphsView {
+  folder: string;
+  pool: string;
+  pools: string[];
+  state: HistoryState;
+  usual: string;
+}
+
 export interface GuestDrive {
   bytes: number;
   device: string;
@@ -2412,6 +2474,20 @@ export interface GuestView {
   problems: string[];
 }
 
+export interface HealthPoint {
+  celsius: number;
+  crc: number;
+  hours: number;
+  pending: number;
+  replaced: number;
+  spare: number;
+  test?: string;
+  time: string;
+  uncorrectable: number;
+  unsafe_shutdowns: number;
+  wear: number;
+}
+
 export interface HealthValue {
   failed?: string;
   id?: number;
@@ -2421,6 +2497,26 @@ export interface HealthValue {
   threshold?: number;
   value?: number;
   worst?: number;
+}
+
+export interface HealthView {
+  notes: string[];
+  points: HealthPoint[];
+  verdict: string;
+  why?: string;
+}
+
+export interface HistoryLine {
+  from: string;
+  step: number;
+  values: number[];
+}
+
+export interface HistoryState {
+  dir?: string;
+  series: number;
+  why?: string;
+  written_bytes: number;
 }
 
 export interface Hollow {
@@ -2433,6 +2529,11 @@ export interface HomeCard {
   name: string;
   page?: string;
   title?: string;
+}
+
+export interface HomeLink {
+  title: string;
+  to: string;
 }
 
 export interface HomeLook {
@@ -2470,6 +2571,7 @@ export interface HomeSettings {
   port: number;
   sign_in?: boolean;
   title?: string;
+  widgets: HomeWidget[];
 }
 
 export interface HomeShown {
@@ -2487,6 +2589,31 @@ export interface HomeView {
   look?: HomeLook;
   picture?: string;
   title: string;
+}
+
+export interface HomeWidget {
+  admin?: boolean;
+  details?: boolean;
+  engine?: string;
+  everyone?: boolean;
+  id: string;
+  kept?: boolean;
+  kind: string;
+  lat?: number;
+  links?: HomeLink[];
+  lon?: number;
+  place?: string;
+  public_address?: boolean;
+  secret?: string;
+  service?: string;
+  to?: string;
+  user?: string;
+  weather?: boolean;
+  wide?: boolean;
+}
+
+export interface HomeWidgets {
+  widgets: WidgetSeen[];
 }
 
 export interface IdleCard {
@@ -2847,6 +2974,8 @@ export interface NamesSeen {
   entered: boolean;
   host: string;
   https_only?: boolean;
+  only?: string;
+  public?: boolean;
   start?: string;
   to?: string;
   what: string;
@@ -3626,6 +3755,47 @@ export interface Proof {
   secret: string;
 }
 
+export interface PublicName {
+  check: string;
+  host: string;
+  only?: string;
+}
+
+export interface PublicSeen {
+  busy?: boolean;
+  check: string;
+  host: string;
+  only?: string;
+  renewed?: string;
+  tried?: string;
+  until?: string;
+  why?: string;
+}
+
+export interface PublicSettings {
+  admin_from_internet?: boolean;
+  agreed: boolean;
+  email: string;
+  names: PublicName[];
+  on: boolean;
+  staging?: boolean;
+}
+
+export interface PublicView {
+  admin_from_internet?: boolean;
+  agreed: boolean;
+  email: string;
+  http: number;
+  https: number;
+  local: string[];
+  names: PublicName[];
+  on: boolean;
+  safe: boolean;
+  seen: PublicSeen[];
+  staging?: boolean;
+  terms?: string;
+}
+
 export interface PythonLibrary {
   name: string;
   newer?: string;
@@ -3743,6 +3913,10 @@ export interface RunLog {
 export interface RunLogs {
   runs: RunLog[];
   why?: string;
+}
+
+export interface SDRWish {
+  tv: boolean;
 }
 
 export interface SSHChange {
@@ -4094,6 +4268,30 @@ export interface SnapshotsGone {
   names: string[];
 }
 
+export interface SpareListed {
+  bytes: number;
+  device: string;
+  dirty?: boolean;
+  errors?: number;
+  free: number;
+  model: string;
+  role: string;
+  serial: string;
+  size: number;
+  slots: SpareSlot[];
+  usb: boolean;
+  why?: string;
+}
+
+export interface SpareSlot {
+  confirmed?: boolean;
+  failed?: boolean;
+  name: string;
+  starts?: boolean;
+  trial?: boolean;
+  version?: string;
+}
+
 export interface SpareState {
   name: string;
   seen?: string;
@@ -4151,6 +4349,7 @@ export interface StartPlace {
   device: string;
   holds: string[];
   model: string;
+  other?: string;
   serial: string;
 }
 
@@ -5197,6 +5396,29 @@ export interface Way {
 export interface Which {
   name: string;
   stack: boolean;
+}
+
+export interface WidgetSeen {
+  admin?: boolean;
+  data?: string;
+  details?: boolean;
+  engine?: string;
+  everyone?: boolean;
+  id: string;
+  kept?: boolean;
+  kind: string;
+  lat?: number;
+  links?: HomeLink[];
+  lon?: number;
+  place?: string;
+  public_address?: boolean;
+  secret?: string;
+  service?: string;
+  to?: string;
+  user?: string;
+  weather?: boolean;
+  why?: string;
+  wide?: boolean;
 }
 
 export interface Work {

@@ -73,11 +73,13 @@ type Keeper struct {
 	used     map[string]use  // when a token was used last
 	noted    time.Time       // when that was written last
 	dirty    time.Time       // when the sessions were written last
+	stored   time.Time       // when they were last put on the stick
 	queue    map[string]int  // who waits for that
 	checks   chan struct{}   // checking a password needs much memory, so only a few at once
 }
 
-const longest = 30 * 24 * time.Hour // no session is older than this
+// Longest is the age that no session reaches.
+const Longest = 30 * 24 * time.Hour
 
 type saved struct {
 	Schema  int               `toml:"schema"`
@@ -154,6 +156,9 @@ func (k *Keeper) Load() error {
 	k.waits, k.used, k.checks = map[string]*wait{}, map[string]use{}, make(chan struct{}, 2)
 	if b, err := os.ReadFile(filepath.Join(k.Run, "sessions")); err == nil {
 		json.Unmarshal(b, &k.sessions) // or everybody signs in again
+	} else if b, err := os.ReadFile(k.kept()); err == nil { // the computer was started again
+		json.Unmarshal(b, &k.sessions)
+		k.stored = k.Now()
 	}
 	if b, err := os.ReadFile(filepath.Join(k.Run, "keys-used")); err == nil {
 		json.Unmarshal(b, &k.used)
@@ -228,6 +233,52 @@ func (k *Keeper) keep() {
 	if b, err := json.Marshal(k.sessions); err == nil {
 		replace(filepath.Join(k.Run, "sessions"), b)
 	}
+}
+
+// storeEvery is how often sessions in use are put on the stick, so that they outlive a
+// restart of the computer. A sign-in, a sign-out and the shutdown put them there at once.
+const storeEvery = time.Hour
+
+// SessionsFile holds the sessions on the stick, beside the second factors. It's passing state:
+// backups of the settings leave it out, so that restoring one never brings back old sign-ins.
+const SessionsFile = "sessions.json"
+
+// kept is where the sessions are on the stick.
+func (k *Keeper) kept() string {
+	if k.File == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(k.File), SessionsFile)
+}
+
+// store puts the sessions on the stick. The stick is written in the background.
+func (k *Keeper) store() {
+	k.keep()
+	if k.kept() == "" {
+		return
+	}
+	k.stored = k.Now()
+	b, err := json.Marshal(k.sessions)
+	if err != nil || replace(k.kept(), b) != nil || k.Persist == nil {
+		return
+	}
+	go k.Persist()
+}
+
+// Flush puts the sessions on the stick now, and waits for it. It's for the shutdown.
+func (k *Keeper) Flush() error {
+	k.mu.Lock()
+	k.sweep()
+	k.keep()
+	b, err := json.Marshal(k.sessions)
+	k.mu.Unlock()
+	if err != nil || k.kept() == "" {
+		return err
+	}
+	if err := replace(k.kept(), b); err != nil || k.Persist == nil {
+		return err
+	}
+	return k.Persist()
 }
 
 // ---- delays
@@ -336,7 +387,7 @@ func (k *Keeper) SignIn(t Trial) (string, Who, error) {
 	s := &session{Hash: sum(text), ID: short(sum("id" + text)), Name: u.Name, Number: u.Number, Stamp: stamp, Began: now, Seen: now, From: t.From, With: cut(t.With, 200)}
 	k.sweep()
 	k.sessions = append(k.sessions, s)
-	k.keep()
+	k.store()
 	return text, Who{Name: u.Name, Number: u.Number, Role: u.Role, Session: s.ID}, nil
 }
 
@@ -437,7 +488,7 @@ func (k *Keeper) SetIdle(d time.Duration) {
 func (k *Keeper) sweep() {
 	now := k.Now()
 	k.sessions = slices.DeleteFunc(k.sessions, func(s *session) bool {
-		return now.Sub(s.Seen) > k.Idle || now.Sub(s.Began) > longest || s.Seen.Sub(now) > time.Hour
+		return now.Sub(s.Seen) > k.Idle || now.Sub(s.Began) > Longest || s.Seen.Sub(now) > time.Hour
 	})
 }
 
@@ -469,7 +520,9 @@ func (k *Keeper) Session(text string) (Who, error) {
 		return Who{}, errNone
 	}
 	s.Seen = k.Now()
-	if s.Seen.Sub(k.dirty) > time.Minute {
+	if s.Seen.Sub(k.stored) > storeEvery {
+		k.store()
+	} else if s.Seen.Sub(k.dirty) > time.Minute {
 		k.keep()
 	}
 	return Who{Name: u.Name, Number: u.Number, Role: u.Role, Session: s.ID}, nil
@@ -500,7 +553,7 @@ func (k *Keeper) End(w Who, id string) error {
 	if len(k.sessions) == n {
 		return rest.Fail(http.StatusNotFound, "unknown", "there is no such session")
 	}
-	k.keep()
+	k.store()
 	return nil
 }
 

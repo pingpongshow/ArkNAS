@@ -48,11 +48,12 @@ const changesOf = (a: T.VpnSettings, b: T.VpnSettings) => [a.on !== b.on && "All
 
 function Mine({ v, change, again, set }: Part) {
   const [mine, put_] = useState<T.VpnSettings>(), [saved, mark] = useState(false), d = useDo(), [dialog, open] = useState<{ what: "new" | "change" | "again" | "remove"; device?: T.VpnSeen }>();
+  const dyn = useGet<T.DdnsView>(change ? "/ddns" : null), suggest = dyn.data?.on ? dyn.data.names.find(n => n.updated && !n.why)?.name : undefined;
   const was = settings(v), x = mine ?? was, put = (y: Partial<T.VpnSettings>) => { put_({ ...x, ...y }); mark(false); }, list = v.devices.filter(q => !q.home), ready = v.on && !!v.reach, close = () => open(undefined), done = () => { close(); again(); };
   return <>
     <form onSubmit={e => e.preventDefault()}><fieldset disabled={!change}><Card title="Access from outside" icon="tunnel" right={<Tag kind={!v.on ? "" : v.why ? "bad" : "good"}>{!v.on ? "off" : v.why ? "doesn't work" : "on"}</Tag>}>
       <Check on={x.on} set={on => put({ on })}>Allow VPN access to this server</Check>
-      <Field label="Address of your home, seen from outside" help="A name or IP address. Use dynamic DNS if your IP changes."><Text value={x.reach ?? ""} set={r => put({ reach: r.trim() })} placeholder="home.example.org" /></Field>
+      <Field label="Address of your home, seen from outside" help={<>A name or IP address. Use <Link to="/settings/ddns">dynamic DNS</Link> if your IP changes.{suggest && suggest !== x.reach && <> <button type="button" class="link" onClick={() => put({ reach: suggest })}>Use {suggest}</button></>}</>}><Text value={x.reach ?? ""} set={r => put({ reach: r.trim() })} placeholder="home.example.org" /></Field>
       <Field label="Port" help={<>In your router, pass on (forward) UDP port {x.port} to this server.</>}><input type="number" class="short" min={1} max={65535} value={x.port} onInput={e => put({ port: Math.round(+e.currentTarget.value) || 0 })} /></Field></Card>
       <Fold title="For experts" icon="tune" right={<span class="small soft mono">{v.address}</span>}>
         <Field label="Network of the VPN" help={v.devices.length ? "It can't be changed while there are devices, because they know it." : "It must not be one that you use at home, or where you are."}><Text value={x.address} set={address => put({ address })} disabled={v.devices.length > 0} /></Field>

@@ -125,7 +125,7 @@ func init() {
 	}
 	read := func(g string) Right { return Right{Group: g} }
 	change := func(g string) Right { return Right{Group: g, Change: true} }
-	Routes = append(append(append(append(append(append(confRoutes(), assistantRoutes()...), dockerRoutes()...), vmRoutes()...), append(networkRoutes(), noticeRoutes()...)...), append(append(takeoverRoutes(), append(scriptRoutes(), pythonRoutes()...)...), append(append(upsRoutes(), vpnRoutes()...), append(append(firewallRoutes(), tailnetRoutes()...), append(append(themeRoutes(), accessRoutes()...), append(homeRoutes(), append(updateRoutes(), append(append(nameRoutes(), runRoutes()...), append(storeRoutes(), append(append(fileRoutes(), chooseRoutes()...), append(append(toolRoutes(), moreRoutes()...), append(bootRoutes(), append(startRoutes(), append(append(appsaveRoutes(), backupRoutes()...), append(machineRoutes(), append(append(pluginRoutes(), packageRoutes()...), append(faceRoutes(), trialRoutes()...)...)...)...)...)...)...)...)...)...)...)...)...)...)...)...)...), []Route{
+	Routes = append(append(append(append(append(append(confRoutes(), assistantRoutes()...), dockerRoutes()...), vmRoutes()...), append(networkRoutes(), noticeRoutes()...)...), append(append(takeoverRoutes(), append(scriptRoutes(), pythonRoutes()...)...), append(append(upsRoutes(), append(vpnRoutes(), append(ddnsRoutes(), append(historyRoutes(), append(driveHistRoutes(), append(publicRoutes(), widgetRoutes()...)...)...)...)...)...), append(append(firewallRoutes(), tailnetRoutes()...), append(append(themeRoutes(), accessRoutes()...), append(homeRoutes(), append(updateRoutes(), append(append(nameRoutes(), runRoutes()...), append(storeRoutes(), append(append(fileRoutes(), chooseRoutes()...), append(append(toolRoutes(), moreRoutes()...), append(bootRoutes(), append(startRoutes(), append(append(appsaveRoutes(), backupRoutes()...), append(machineRoutes(), append(append(pluginRoutes(), packageRoutes()...), append(faceRoutes(), trialRoutes()...)...)...)...)...)...)...)...)...)...)...)...)...)...)...)...)...), []Route{
 		r("GET", "/auth", "Who is asking, and what they may do. It's also answered for those who aren't signed in.", Open, nil, Me{}, (*Server).me),
 		r("POST", "/auth/setup", "Makes the first administrator of a new server.", Open, First{}, Me{}, (*Server).first),
 		r("POST", "/auth/forgotten", "Gives an administrator a new password. It needs the code that the server shows on its own screen after \"forgotten password\" was chosen in the menu at its start.", Open, Forgotten{}, Me{}, (*Server).forgotten),
@@ -309,7 +309,9 @@ func (s *Server) enter(w http.ResponseWriter, q *http.Request, x Login) (any, er
 		return nil, err
 	}
 	name, safe := cookie(q)
-	http.SetCookie(w, &http.Cookie{Name: name, Value: text, Path: "/", Secure: safe, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+	// It's kept when the browser is closed, as phones close it often. The server ends the
+	// session itself, after the time under Management access without use.
+	http.SetCookie(w, &http.Cookie{Name: name, Value: text, Path: "/", Secure: safe, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: int(access.Longest / time.Second)})
 	s.SignIns.Add(SignIn{Time: time.Now(), User: who.Name, From: client(q)})
 	return s.about(who)
 }

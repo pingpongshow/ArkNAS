@@ -332,3 +332,41 @@ func TestFlood(t *testing.T) {
 		}
 	}
 }
+
+// Sessions outlive a restart of the computer, which empties the folder in memory. The stick
+// is written when someone signs in or out, and then at most once an hour.
+func TestSessionsOnStick(t *testing.T) {
+	w := open(t)
+	run := t.TempDir()
+	var saves atomic.Int32
+	again := func() {
+		w.Keeper = &Keeper{File: filepath.Join(w.dir, "access.toml"), Run: run, Idle: 12 * time.Hour, People: func() (*users.Manager, error) { return w.m, nil },
+			Now: func() time.Time { return w.now }, Persist: func() error { saves.Add(1); return nil }}
+		must(t, w.Load())
+	}
+	again()
+	key, _, err := w.in("anna", "correct horse", "")
+	must(t, err)
+	if b, _ := os.ReadFile(filepath.Join(w.dir, "sessions.json")); len(b) == 0 || strings.Contains(string(b), key) {
+		t.Fatal("the session isn't on the stick, or its key is")
+	}
+	for range 20 { // in use for 10 hours
+		w.now = w.now.Add(30 * time.Minute)
+		_, err = w.Session(key)
+		must(t, err)
+	}
+	must(t, w.Flush())
+	time.Sleep(50 * time.Millisecond) // the stick is written in the background
+	if n := saves.Load(); n < 5 || n > 13 {
+		t.Errorf("the stick was written %d times", n)
+	}
+	os.RemoveAll(run) // the computer is switched off
+	run = t.TempDir()
+	w.now = w.now.Add(11 * time.Hour)
+	again()
+	_, err = w.Session(key)
+	must(t, err)
+	w.now = w.now.Add(13 * time.Hour)
+	_, err = w.Session(key)
+	wants(t, err, "sign-in")
+}

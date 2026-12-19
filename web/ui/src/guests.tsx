@@ -6,15 +6,17 @@ import { Card, Check, type Choosable, Choice, Dialog, Field, Menu, Note, Select,
 
 type Part = T.GuestPart;
 
+const stick = (p: Part) => /^another system starts/.test(p.read_only ?? ""), other = (x: T.GuestDrive) => x.parts.some(stick);
+
 /** Drives that belong to nothing, such as USB disks and new ones. */
 export function Guests({ change, me, plan, pool }: { change: boolean; me: T.Me; plan: Do; pool: () => void }) {
-  const g = useGet<T.GuestView>("/guests", 10), d = useDo(), [edit, at] = useState<Part>(), [risk, ask] = useState<Part>();
+  const g = useGet<T.GuestView>("/guests", 10), d = useDo(), [edit, at] = useState<Part>(), [risk, ask] = useState<Part>(), [gone, wipe] = useState<T.GuestDrive>(), [typed, type] = useState("");
   const v = g.data;
   if (!v) return g.error ? <Wrong error={g.error} /> : null;
   const open = async (p: Part, write: boolean, sure = false) => g.set(await call<T.GuestView>("POST", `/guests/drives/${encodeURIComponent(p.id)}/open`, { write, sure }));
   const shut = (p: Part) => d.go(async () => g.set(await call<T.GuestView>("POST", `/guests/drives/${encodeURIComponent(p.id)}/close`)));
   // What is done with a whole drive. Each asks first and says what is lost. Not while something on it is open.
-  const whole = (x: T.GuestDrive): Choosable[] => x.parts.some(p => p.at) || !x.serial ? [] : ["-", ["Make a pool …", pool, "add"], ["Test its health …", () => plan({ title: "Test the drive", ask: { command: "disk test", disk: x.serial } }), "check"], ["Test it, and write zeros …", () => plan({ title: "Clear the drive", ask: { command: "disk clear", disk: x.serial, erase: x.serial } }), "shield"]];
+  const whole = (x: T.GuestDrive): Choosable[] => x.parts.some(p => p.at) || !x.serial ? [] : other(x) ? ["-", ["Erase it and use it …", () => { type(""); wipe(x); }, "trash"]] : ["-", ["Make a pool …", pool, "add"], ["Test its health …", () => plan({ title: "Test the drive", ask: { command: "disk test", disk: x.serial } }), "check"], ["Test it, and write zeros …", () => plan({ title: "Clear the drive", ask: { command: "disk clear", disk: x.serial, erase: x.serial } }), "shield"]];
   return <>
     {v.problems.map(p => <Note key={p} kind="warn">{sentence(p)}</Note>)}<Wrong error={d.error} />
     <Card flat={v.drives.length > 0} title="Unassigned drives">
@@ -22,7 +24,7 @@ export function Guests({ change, me, plan, pool }: { change: boolean; me: T.Me; 
         <div class="over"><table><thead><tr><th>Drive</th><th>On it</th><th class="n">Size</th><th>Folder</th><th /></tr></thead><tbody>
           {v.drives.flatMap(x => x.parts.length ? x.parts.map((p, i) => <tr key={p.device}>
             <td>{x.model || x.device} <span class="soft small">{p.device}</span>{x.usb && <> <Tag>USB</Tag></>}</td>
-            <td class="small">{p.label && <strong>{p.label} </strong>}{p.filesystem}{p.why && <div class="soft">{sentence(p.why)}</div>}{p.read_only && <div class="soft">It can only be read. {sentence(p.read_only)}</div>}</td>
+            <td class="small">{stick(p) && <Tag kind="warn">Unraid boot stick</Tag>} {p.label && <strong>{p.label} </strong>}{p.filesystem}{p.why && <div class="soft">{sentence(p.why)}</div>}{p.read_only && <div class="soft">It can only be read. {sentence(p.read_only)}</div>}</td>
             <td class="n">{bytes(p.bytes)}</td>
             <td class="small">{p.at ? <><span class="mono">{p.at}</span> <Tag kind={p.write ? "warn" : "good"}>{p.write ? "can be changed" : "only read"}</Tag><div class="soft">{bytes(p.used_bytes)} used</div></> : <span class="soft">not open</span>}</td>
             <td class="act">{change && (!p.why || !i) && <span class="row">{!p.why && (p.at ? <button disabled={d.busy} onClick={() => shut(p)}>Close</button> : <button disabled={d.busy} onClick={() => d.go(() => open(p, false))}>Open to read</button>)}
@@ -32,6 +34,10 @@ export function Guests({ change, me, plan, pool }: { change: boolean; me: T.Me; 
         </tbody></table></div>}
     </Card>
     {edit && <Settings p={edit} me={me} close={() => at(undefined)} done={g.set} />}
+    {gone && <Sure title={`Erase ${gone.model || "the drive"} ${gone.serial}?`} yes="Erase it" danger off={typed.trim() !== gone.serial} close={() => wipe(undefined)} go={async () => { await call("POST", `/disks/${encodeURIComponent(gone.serial)}/erase`, { erase: typed.trim() }); g.again(); }}>
+      <p>Another system starts from this stick. Everything on it is lost for good, also its key file and settings. Keep a copy first if you may need them again.</p>
+      <p>Afterwards it's an empty drive, for example a spare boot drive under Tools, Boot drive.</p>
+      <Field label="Its serial number, to confirm"><Text value={typed} set={type} placeholder={gone.serial} /></Field></Sure>}
     {risk && <Sure title="Allow changes on this drive" yes="Allow changes" danger go={() => open(risk, true, true)} close={() => ask(undefined)}><p>{sentence(risk.risk ?? "")}</p><p>If the disk never was in such a server, or never goes back into one, there is no danger.</p></Sure>}
   </>;
 }

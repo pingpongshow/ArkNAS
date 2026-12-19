@@ -42,6 +42,7 @@ func (s *Server) Often(ctx context.Context) {
 		s.Starter.Same(ctx, time.Now())
 	}
 	s.weekly(ctx, time.Now())
+	s.historyTick(time.Now())
 	s.remember()
 }
 

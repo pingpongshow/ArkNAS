@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -15,6 +16,7 @@ import (
 
 	"arrayinspect/internal/access"
 	"arrayinspect/internal/api"
+	"arrayinspect/internal/array"
 	"arrayinspect/internal/notify"
 	"arrayinspect/internal/rest"
 	"arrayinspect/internal/spare"
@@ -52,7 +54,8 @@ type StartPlace struct {
 	Model  string   `json:"model"`
 	Device string   `json:"device"`
 	Bytes  int64    `json:"bytes"`
-	Holds  []string `json:"holds"` // what would be lost
+	Holds  []string `json:"holds"`           // what would be lost
+	Other  string   `json:"other,omitempty"` // another system starts from it; it's erased first
 }
 
 // StartAsk begins it.
@@ -74,6 +77,53 @@ type Starter struct {
 	sync time.Time  // when the spare was compared the last time
 	told StartDrive // for notices, which ask often
 	at   time.Time
+
+	listed   []spare.Listed // the drives with ArkNAS, for a minute
+	listedAt time.Time
+}
+
+// list gives the drives with ArkNAS on them. They're read at most once a minute, and not
+// while one is written.
+func (s *Starter) list(ctx context.Context) ([]spare.Listed, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.work != nil && s.work.Ended.IsZero() || time.Since(s.listedAt) < time.Minute && s.listed != nil {
+		if s.listed == nil {
+			return []spare.Listed{}, nil
+		}
+		return s.listed, nil
+	}
+	var b strings.Builder
+	if err := s.Call(ctx, func(l string) { b.WriteString(l) }, "start", "list"); err != nil {
+		return nil, err
+	}
+	var v []spare.Listed
+	if err := json.Unmarshal([]byte(b.String()), &v); err != nil {
+		return nil, err
+	}
+	s.listed, s.listedAt = v, time.Now()
+	return v, nil
+}
+
+// SyncNow makes the spare the same as the boot drive now. It returns at once.
+func (s *Starter) SyncNow() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.work != nil && s.work.Ended.IsZero() {
+		return errors.New("a drive is being written")
+	}
+	s.sync, s.seen, s.listed = time.Now(), nil, nil
+	go func() {
+		ctx, stop := context.WithTimeout(context.Background(), 50*time.Minute)
+		defer stop()
+		if err := s.Call(ctx, func(string) {}, "start", "sync"); err != nil {
+			s.Log("the spare start drive can't be compared: " + err.Error())
+		}
+		s.mu.Lock()
+		s.seen, s.listed, s.at = nil, nil, time.Time{}
+		s.mu.Unlock()
+	}()
+	return nil
 }
 
 // Streamed is for Starter.Call: a program whose lines are read while it runs.
@@ -148,6 +198,7 @@ func (s *Starter) alone(ctx context.Context, how string) error {
 	if busy {
 		return errors.New("a drive is being written")
 	}
+	defer func() { s.mu.Lock(); s.listed = nil; s.mu.Unlock() }()
 	return s.Call(ctx, func(string) {}, "start", how)
 }
 
@@ -212,6 +263,7 @@ func (s *Starter) begin(d StartPlace, how string, by string) error {
 		}, "start", "copy", d.Device, how)
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		s.listed = nil
 		if w.Ended = time.Now(); err != nil {
 			w.Error = err.Error()
 			s.Log("that didn't work: " + w.Error)
@@ -231,10 +283,10 @@ func (s *Server) places(ctx context.Context, now string) ([]StartPlace, error) {
 	}
 	out := []StartPlace{}
 	for _, d := range ds {
-		if len(d.Refuse) > 0 || d.Device == now || d.Serial == "" {
+		if len(d.Refuse) > 0 && !onlyOther(d) || d.Device == now || d.Serial == "" {
 			continue
 		}
-		out = append(out, StartPlace{d.Serial, d.Model, d.Device, d.Bytes, append([]string{}, d.Holds...)})
+		out = append(out, StartPlace{d.Serial, d.Model, d.Device, d.Bytes, append([]string{}, d.Holds...), d.Other})
 	}
 	// The storage daemon leaves out those with ArkNAS on them.
 	var b strings.Builder
@@ -246,6 +298,12 @@ func (s *Server) places(ctx context.Context, now string) ([]StartPlace, error) {
 		return nil, err
 	}
 	return append(out, more...), nil
+}
+
+// onlyOther reports whether all that keeps a drive from being used is that another system
+// starts from it. Such a drive is offered, and erased once its serial number is repeated.
+func onlyOther(d api.Disk) bool {
+	return d.Other != "" && !slices.ContainsFunc(d.Refuse, func(r string) bool { return r != array.OtherStick && r != array.OtherBoots })
 }
 
 func startRoutes() []Route {
@@ -297,7 +355,22 @@ func startRoutes() []Route {
 			} else if x.First {
 				how = "first"
 			}
+			if ps[i].Other != "" { // the storage daemon looks once more whether nothing uses it
+				if err := api.Dial(s.Storage).Do("POST", "/disks/"+url.PathEscape(ps[i].Serial)+"/erase", api.Erase{Erase: x.Erase}, nil); err != nil {
+					return nil, err
+				}
+				s.Starter.Log(w.Name + " erased " + ps[i].Other + " " + ps[i].Serial + ", to make it a drive to start from")
+			}
 			if err := s.Starter.begin(ps[i], how, w.Name); err != nil {
+				return nil, err
+			}
+			return look(s, q)
+		}),
+		r("GET", "/system/start/list", "Every drive with ArkNAS on it: the one the server runs from, the spare and others, with the versions on them. Nothing is written, and no hard disk wakes up.", Right{Group: "system", Person: true, Admin: true}, nil, []spare.Listed{}, func(s *Server, q *http.Request, _ access.Who) (any, error) {
+			return s.Starter.list(q.Context())
+		}),
+		r("POST", "/system/start/spare/sync", "Makes the spare the same as the boot drive now, instead of within the hour.", commander, nil, StartDrive{}, func(s *Server, q *http.Request, _ access.Who) (any, error) {
+			if err := s.Starter.SyncNow(); err != nil {
 				return nil, err
 			}
 			return look(s, q)

@@ -12,7 +12,7 @@ const colours: [string, string][] = [["page", "Behind everything"], ["card", "Ti
 
 const Sample = ({ t, shapes }: { t: T.ThemeTheme; shapes?: string }) => <svg class="sample" viewBox="0 0 80 46" role="img" aria-label={`A sample of ${t.name}`}><rect width="80" height="46" fill={t.colours.page} />{shapes && <><defs><pattern id={"shapes-" + shapes + +t.dark} width="40" height="40" patternUnits="userSpaceOnUse"><image href={tileOf(shapes, patternColour(t))} width="40" height="40" /></pattern></defs><rect width="80" height="46" fill={`url(#shapes-${shapes}${+t.dark})`} /></>}<rect width="80" height="9" fill={t.colours.bar} /><rect x="5" y="7" width="12" height="2" fill={t.colours["bar-accent"]} /><rect x="5" y="14" width="70" height="27" rx={t.round / 3} fill={t.colours.card} stroke={t.colours.line} stroke-width=".7" /><rect x="10" y="19" width="32" height="3" fill={t.colours.ink} /><rect x="10" y="25" width="44" height="2" fill={t.colours.soft} /><rect x="10" y="31" width="16" height="6" rx={t.round / 4} fill={t.colours.accent} /><circle cx="64" cy="20" r="2.5" fill={t.colours.good} /><circle cx="64" cy="27" r="2.5" fill={t.colours.warn} /><circle cx="64" cy="34" r="2.5" fill={t.colours.bad} /></svg>;
 
-/** The part of "Display" about themes, for each person. */
+/** The part of "Theme" about themes, for each person. */
 export function Looks({ me, c, put: keep, busy, editing }: { me: T.Me; c: T.ThemeChoice; put: Put; busy: boolean; editing: (on: boolean) => void }) {
   const [edit, change] = useState<{ t: T.ThemeTheme; was?: string }>(), [said, say] = useState(""), d = useDo(), open = (x?: { t: T.ThemeTheme; was?: string }) => { change(x); editing(!!x); };
   useEffect(() => show, []); // a theme that was only tried is gone with the page

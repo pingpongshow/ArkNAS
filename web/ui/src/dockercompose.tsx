@@ -5,7 +5,7 @@ import type { Page } from "./main";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ago, call, capital, sentence, useGet, when } from "./api";
 import { Code, Differ, type Fault } from "./dockereditor";
-import { Busy, group, keep, Lines, outside, Picture, Removing, renewals, short, Subs, useStream, visit } from "./dockerparts";
+import { Busy, group, keep, Lines, LiveLog, outside, Picture, Removing, renewals, short, Subs, visit } from "./dockerparts";
 import { Folder } from "./fields";
 import { Icon } from "./icons";
 import type * as T from "./types";
@@ -220,9 +220,7 @@ function One({ name, tab, me }: Page & { name: string; tab?: string }) {
 }
 
 function All({ name }: { name: string }) {
-  const s = useStream(group(name, "/log?follow=1&lines=500")), [only, set] = useState(""), [find, seek] = useState(""), ls = s.text.split("\n").filter(Boolean), who = [...new Set(ls.map(l => l.split(" | ")[0]!))].sort();
-  const shown = ls.filter(l => (!only || l.startsWith(only + " | ")) && (!find || l.toLowerCase().includes(find.toLowerCase())));
-  return <Card title="What all of them write" icon="lines" right={<button type="button" onClick={() => keep(name + ".log", s.text)}>Download</button>}><Wrong error={s.error} /><div class="row logbar"><Select aria-label="Container" value={only} set={set} of={[["", "All containers"], ...who.map((w): [string, string] => [w, w])]} /><Text value={find} set={seek} placeholder="Only lines with …" aria-label="Only lines with" /></div><Lines tall text={shown.join("\n")} /></Card>;
+  return <Card title="What all of them write" icon="lines"><LiveLog path={group(name, "/log?follow=1&marks=1&lines=500")} file={name + ".log"} group tall /></Card>;
 }
 
 function Earlier({ name, now, can, back }: { name: string; now: T.DockerStack; can: boolean; back: (v: T.DockerVersion) => void }) {

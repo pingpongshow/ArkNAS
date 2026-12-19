@@ -9,6 +9,10 @@ import { DockerSettings } from "./dockersettings";
 import { NetworkSettings } from "./network";
 import { MachineSettings } from "./vms";
 import { Access } from "./access";
+import { DynamicDNS } from "./ddns";
+import { PublicAddresses } from "./public";
+import { HistorySettings } from "./history";
+import { UserSettings } from "./usersettings";
 import { Console } from "./console";
 import { NFS } from "./nfs";
 import { SMB } from "./smb";
@@ -44,6 +48,7 @@ const pages: Record<string, (p: Page) => ComponentChildren> = {
   look: p => <Display {...p} />,
   server: p => <Server {...p} />,
   access: p => <Access {...p} />,
+  people: p => <UserSettings {...p} />,
   storage: p => <DiskSettings {...p} />,
   shares: p => <ShareSettings {...p} />,
   notices: p => <NoticeSettings {...p} />,
@@ -64,6 +69,9 @@ const pages: Record<string, (p: Page) => ComponentChildren> = {
   tuning: p => <Tuning {...p} />,
   cooling: p => <Cooling {...p} />,
   names: p => <LocalNames {...p} />,
+  ddns: p => <DynamicDNS {...p} />,
+  public: p => <PublicAddresses {...p} />,
+  history: p => <HistorySettings {...p} />,
   home: p => <HomeSettings {...p} />,
   keys: p => <Keys {...p} />,
   python: p => <PythonSettings {...p} />,

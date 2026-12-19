@@ -217,13 +217,13 @@ func composeRoutes() []Route {
 			x, err := s.Docker.Said(q.Context(), q.PathValue("name"))
 			return x, refuse(err)
 		}),
-		r("GET", "/docker/stacks/{name}/log", "What all containers of a group have written. With ?follow=1 it goes on. ?lines= says how much of the past.", read, nil, nil, func(s *Server, w http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
+		r("GET", "/docker/stacks/{name}/log", "What all containers of a group have written. With ?follow=1 it goes on. ?lines= says how much of the past. With ?marks=1, a line that went to stderr has the byte 0x1e after the name.", read, nil, nil, func(s *Server, w http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
 			n, err := strconv.Atoi(q.URL.Query().Get("lines"))
 			if err != nil || n < 0 || n > 10000 {
 				n = 500
 			}
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			if err := s.Docker.StackLog(q.Context(), q.PathValue("name"), n, q.URL.Query().Get("follow") != "", flushing{w}); err != nil {
+			if err := s.Docker.StackLog(q.Context(), q.PathValue("name"), n, q.URL.Query().Get("follow") != "", q.URL.Query().Get("marks") != "", flushing{w}); err != nil {
 				w.Header().Del("Content-Type")
 				return nil, refuse(err)
 			}

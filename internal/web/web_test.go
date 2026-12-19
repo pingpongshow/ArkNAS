@@ -492,7 +492,7 @@ func TestRights(t *testing.T) {
 	}
 	none = []string{"vms:read"}
 	every, little, other := token(append(all, "users:read")...), token(none...), token("storage:read")
-	open := map[string]bool{"GET /auth": true, "POST /auth/setup": true, "POST /auth/forgotten": true, "POST /auth/login": true, "POST /network/keep": true, "GET /auth/look": true, "GET /home": true, "GET /home/icon/{name}": true, "GET /home/background": true}
+	open := map[string]bool{"GET /auth": true, "POST /auth/setup": true, "POST /auth/forgotten": true, "POST /auth/login": true, "POST /network/keep": true, "GET /auth/look": true, "GET /home": true, "GET /home/icon/{name}": true, "GET /home/background": true, "GET /home/widgets": true}
 	own := func(p string) bool {
 		return strings.HasPrefix(p, "/auth") || p == "/logs" || p == "/logs/parts" || p == "/logs/view" || p == "/folders" || p == "/plan"
 	}

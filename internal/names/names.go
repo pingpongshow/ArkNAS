@@ -48,6 +48,10 @@ type Way struct {
 	Safe  bool   `json:"https_only,omitempty"`
 	What  string `json:"what"` // what people call it
 	Why   string `json:"why,omitempty"`
+	// Public names are reached from the internet. Only limits who may use one: "home" for
+	// the home network and VPN, "signin" for those with an account here.
+	Public bool   `json:"public,omitempty"`
+	Only   string `json:"only,omitempty"`
 }
 
 // Seen is a name with what is known about it.

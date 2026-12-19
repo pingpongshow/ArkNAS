@@ -31,7 +31,7 @@ On Windows, type `\\` and the server's name into the address line of the Explore
 
 ## 3. People
 
-Open Users. Everybody gets a name and a password of their own. The minimum password length is set there too, under Passwords.
+Open Users. Everybody gets a name and a password of their own. The minimum password length is under Settings, User settings.
 
 At "These pages", say what each may do here:
 
@@ -61,6 +61,35 @@ It has the programs of your house on one page, for everybody at home, without th
 Signed in, an administrator sees all apps that have a page, also those that others don't see, in the same look. **Arrange** puts them into groups by dragging (or select one and use the arrow keys); there the eye shows whether everybody sees an app, and containers without a page, such as databases, can be given one. **As others see it** shows the page without signing in.
 
 ![The home page](images/home.webp)
+
+### Widgets
+
+Above the apps there can be widgets. They're off until you add some, under Settings, Home page, Widgets, or with **Arrange** on the administrator's page. Each page has its own list: the administrator's page and the page for everybody. One widget can be on both. Drag a widget by its handle, or select it and use the arrow keys or the up and down buttons; **Small** or **Wide** sets its size. On a phone they're in one column.
+
+| Widget | Shows |
+|---|---|
+| Server status | Whether all is well, how long the server runs, how many apps run, the array, a running parity check |
+| Storage | Free space of the array and each pool |
+| System load | Processor load with the last hour as a line, its temperature, memory |
+| Network | Traffic now. On the administrator's page also the addresses, and the public address if you choose it (known when Dynamic DNS is on) |
+| Apps that need attention | Apps that don't start, stopped although they should run, or have an update |
+| Notifications | The newest ones that aren't archived |
+| Backups | Whether the planned backups worked, the last good one, the next |
+| Drive health | The verdict of each drive's health history: good, watch or bad |
+| Clock and weather | The time and date; with weather, the temperature and today's high and low at a place you give by latitude and longitude. The server asks open-meteo.com every 30 minutes; only the latitude and longitude are sent |
+| Search | Searches the apps on the page, or the web with an address such as `https://duckduckgo.com/?q=%s` |
+| Bookmarks | Links you add |
+| Pi-hole | Requests and how many were blocked in the last 24 hours, from the Pi-hole linked under Settings, Local names |
+| Now playing | What plays on Jellyfin or Plex, with an API key |
+| Downloads | Speed and active downloads of qBittorrent, Transmission or SABnzbd |
+
+The page for everybody never shows addresses, keys, the server's version or who watches something. Apps, notifications, backups, drives, what plays and what downloads only say how many there, unless "Everybody sees the names in it" is on. Keys and passwords of the programs are kept on the server in a file only the system can read; they're never shown again. What the widgets show is asked at most every 10 seconds to 30 minutes, depending on the widget, and only while a page with them is open and in front.
+
+## The history of values
+
+The clock on the tiles Processor, System, Interface and on each pool's tile opens its history: processor load and temperature, power (the processor's own measure, graphics cards and the UPS, where there are), memory, network traffic, and each pool's space and reading and writing. Choose 1 hour, 1 day, 1 week, 1 month or 1 year. Values are measured each minute, kept each minute for a day, as 5-minute averages for a month and as hourly averages for a year.
+
+They're kept in a hidden folder `.arknas/history` on a pool, usually the one with the share system (Settings, History), never on the boot stick or the array. Each value is one file of 77 KB that never grows. Every 15 minutes only what changed is written, a few hundred bytes for all of them, and not while the pool's drives sleep (then at most once a day). Until the pool is open, the values stay in memory.
 
 ## How saving works
 

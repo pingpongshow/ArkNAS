@@ -184,7 +184,7 @@ function NewForm({ first, taken, users, pools, array, close, saved }: { first: T
 
 const Fact = ({ name, children }: { name: string; children?: ComponentChildren }) => <div><dt>{name}</dt><dd>{children}</dd></div>;
 
-export function One({ share, list, me, users, pools, array, set, size, counting }: Page & { share: T.ShareSeen; list: T.ShareSeen[]; users: T.UsersUser[]; set: (x: T.Shares) => void; size: (names: string[]) => Promise<unknown>; counting: Error | undefined }) {
+export function One({ share, list, me, users, pools, array, set, size, counting, docker }: Page & { share: T.ShareSeen; list: T.ShareSeen[]; users: T.UsersUser[]; set: (x: T.Shares) => void; size: (names: string[]) => Promise<unknown>; counting: Error | undefined; docker?: boolean }) {
   const [base, begin] = useState<T.ShareShare>(() => plain(share)), f = useShare(share), d = useDo(), m = useDo(), e = useGet<T.Hollow>(`/shares/${encodeURIComponent(share.name)}/empty`);
   const [ask, about] = useState<"rename" | "remove" | "from" | "to">(), [saved, done] = useState(false), [left, gone] = useState(false), mover = useGet<T.Mover>("/mover", 5);
   const change = me.can.includes("shares:change") && !share.system, i = list.findIndex(s => s.name === share.name), before = list[i - 1], after = list[i + 1];
@@ -193,7 +193,7 @@ export function One({ share, list, me, users, pools, array, set, size, counting 
   const save = () => d.go(async () => { const x = await call<T.Shares>("PUT", "/shares/" + encodeURIComponent(share.name), f.whole), s = x.shares.find(q => q.name === share.name); if (s) { begin(plain(s)); f.put(s); } set(x); done(true); });
   const on = share.on.map(n => capital(n.replace(/^disk(\d+)$/, "disk $1"))).join(", "), z = share.size;
   return <div class="one">
-    <div class="head"><h1><Link to="/shares" class="up">Shares</Link> <Icon name="right" size={16} /> {share.name}</h1><div class="right">
+    <div class="head"><h1><Link to="/shares" class="up">Shares</Link> <Icon name="right" size={16} /> {docker && <><Link to="/shares/:docker" class="up">Docker</Link> <Icon name="right" size={16} /> </>}{share.name}</h1><div class="right">
       <button type="button" class="step" disabled={!before} aria-label={before ? `Previous share: ${before.name}` : "Previous share"} title={before?.name} onClick={() => go(address(before!.name))}><Icon name="left" thick={2.4} /></button>
       <button type="button" class="step" disabled={!after} aria-label={after ? `Next share: ${after.name}` : "Next share"} title={after?.name} onClick={() => go(address(after!.name))}><Icon name="right" thick={2.4} /></button></div></div>
     <Wrong error={m.error ?? counting} />
@@ -212,7 +212,7 @@ export function One({ share, list, me, users, pools, array, set, size, counting 
     {ask === "from" && <CopyFrom share={f.whole} shares={list} close={() => about(undefined)} take={x => { f.put(x); done(false); about(undefined); }} />}
     {ask === "to" && <CopyTo share={share} shares={list} close={() => about(undefined)} done={x => { set(x); about(undefined); }} />}
     {ask === "rename" && <Rename share={share} close={() => about(undefined)} done={(x, to) => { go(address(to)); set(x); }} />}
-    {ask === "remove" && <Sure title={`Remove the share ${share.name}?`} yes="Remove it" danger close={() => about(undefined)} go={async () => { const x = await call<T.Shares>("DELETE", "/shares/" + encodeURIComponent(share.name)); gone(true); setTimeout(() => { go("/shares"); set(x); }); }}><p>Only an empty share can be removed. If files are in it, the server refuses, and nothing is deleted.</p></Sure>}
+    {ask === "remove" && <Sure title={`Remove the share ${share.name}?`} yes="Remove it" danger close={() => about(undefined)} go={async () => { const x = await call<T.Shares>("DELETE", "/shares/" + encodeURIComponent(share.name)); gone(true); setTimeout(() => { go(docker ? "/shares/:docker" : "/shares"); set(x); }); }}><p>Only an empty share can be removed. If files are in it, the server refuses, and nothing is deleted.</p></Sure>}
   </div>;
 }
 

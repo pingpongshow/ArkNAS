@@ -243,9 +243,15 @@ func serve(config, run, at, socket, file string, save []string, every time.Durat
 		cs, err := y.Spare()
 		out := []api.Disk{}
 		for _, c := range cs {
-			out = append(out, api.Disk{Serial: c.Serial, Model: c.Model, ID: c.ID, Device: c.Name, Bytes: c.Bytes, Holds: append([]string{}, c.Holds...), Refuse: c.Refuse})
+			out = append(out, api.Disk{Serial: c.Serial, Model: c.Model, ID: c.ID, Device: c.Name, Bytes: c.Bytes, Holds: append([]string{}, c.Holds...), Refuse: c.Refuse, Other: c.Other})
 		}
 		return out, err
+	}, EraseOther: func(serial, confirm string) error {
+		if err := y.EraseOther(serial, confirm); err != nil {
+			return err
+		}
+		log.Printf("The boot stick of another system, %s, was erased on request", serial)
+		return nil
 	}}
 
 	// Is this the first start since the computer was switched on?

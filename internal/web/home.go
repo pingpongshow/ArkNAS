@@ -22,8 +22,8 @@ import (
 
 // homeAsks are the only requests that pass at that port. Those for signed-in people work just
 // with the safe connection: browsers don't even send the cookie with the other one.
-var homeAsks = []string{"GET /auth", "GET /auth/look", "POST /auth/login", "POST /auth/logout", "GET /home", "GET /home/all", "PUT /home/settings", "GET /home/background"}
-var plainAsks = []string{"GET /auth/look", "GET /home", "GET /home/background"}
+var homeAsks = []string{"GET /auth", "GET /auth/look", "POST /auth/login", "POST /auth/logout", "GET /home", "GET /home/all", "PUT /home/settings", "GET /home/background", "GET /home/widgets"}
+var plainAsks = []string{"GET /auth/look", "GET /home", "GET /home/background", "GET /home/widgets"}
 
 // HomeHandler answers at the home page's port.
 func (s *Server) HomeHandler() http.Handler {

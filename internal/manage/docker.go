@@ -228,7 +228,7 @@ func dockerRoutes() []Route {
 		r("GET", "/docker/apps/{name}/setup", "The setup steps of a program from a list and how they went, what is done in its console afterwards, and the values that the person needs. ?stack=1 for a group.", read, nil, SetupSeen{}, func(s *Server, _ http.ResponseWriter, q *http.Request, who access.Who) (any, error) {
 			return s.setupSeenOf(q.PathValue("name"), q.URL.Query().Get("stack") == "1", who.May("docker", true))
 		}),
-		r("GET", "/docker/apps/{name}/log", "What a container has written. With ?follow=1 it goes on. ?lines= says how much of the past.", read, nil, nil, (*Server).boxLog),
+		r("GET", "/docker/apps/{name}/log", "What a container has written. With ?follow=1 it goes on. ?lines= says how much of the past. With ?marks=1, a line that went to stderr begins with the byte 0x1e.", read, nil, nil, (*Server).boxLog),
 		r("GET", "/docker/apps/{name}/use", "How much of the processor and memory it uses now. This takes about a second.", read, nil, docker.Load{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
 			x, err := s.Docker.Engine.Use(q.Context(), q.PathValue("name"))
 			return x, refuse(err)
@@ -353,7 +353,11 @@ func (s *Server) boxLog(w http.ResponseWriter, q *http.Request, _ access.Who) (a
 		n = 500
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	if err := s.Docker.Engine.Logs(q.Context(), q.PathValue("name"), n, q.URL.Query().Get("follow") != "", flushing{w}); err != nil {
+	logs := s.Docker.Engine.Logs
+	if q.URL.Query().Get("marks") != "" {
+		logs = s.Docker.Engine.LogsMarked
+	}
+	if err := logs(q.Context(), q.PathValue("name"), n, q.URL.Query().Get("follow") != "", flushing{w}); err != nil {
 		w.Header().Del("Content-Type")
 		return nil, refuse(err)
 	}
