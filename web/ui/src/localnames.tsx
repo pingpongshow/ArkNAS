@@ -3,7 +3,7 @@ import type { Page } from "./main";
 import { useEffect, useState } from "preact/hooks";
 import { call, sentence, useGet } from "./api";
 import type * as T from "./types";
-import { Card, Check, Dialog, Field, Menu, Note, Select, Sure, Tag, Text, useDo, Wrong } from "./ui";
+import { Card, Check, Dialog, Field, Link as To, Menu, Note, Select, Sure, Tag, Text, useDo, Wrong } from "./ui";
 import { listedParts } from "./words";
 
 export function LocalNames({ me }: Page) {
@@ -14,7 +14,7 @@ export function LocalNames({ me }: Page) {
   const ending = v.ending || "local", other = ending !== "local" || v.names.some(n => !n.host.endsWith(".local"));
   return <>
     <Wrong error={d.error ?? g.error} />
-    <Card title="Names for programs"><div class="stack">
+    <Card title="Names for programs" right={<To to="/tools/guides/local-names" class="button">Guide</To>}><div class="stack">
       <p>Open Jellyfin as <span class="mono">media.local</span>, for example, instead of remembering an address with a port. The server passes the pages on itself. Names that end in <span class="mono">.local</span> work at once on computers, phones and tablets in your home network. Any other ending works too, once your router knows it. Only your home network can use them.</p>
       <Check on={v.on} disabled={!change || d.busy} set={on => d.go(() => put({ on }))}>Use names for programs</Check>
       <p>New names end in <span class="mono">.{ending}</span> {change && <button type="button" onClick={() => ask(true)}>Change the ending …</button>}</p>

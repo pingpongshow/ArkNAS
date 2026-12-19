@@ -59,6 +59,11 @@ func (c *Change) String() string {
 		return "encrypting it"
 	case "decrypt":
 		return "taking its encryption away"
+	case "move":
+		if c.Stage == moveReady {
+			return "copied to " + strings.Join(c.New, "") + ", waiting for the switch"
+		}
+		return "copying to " + strings.Join(c.New, "")
 	}
 	return "changing the profile to " + c.Profile
 }
@@ -673,7 +678,7 @@ func (m *Manager) planConvert(a Args) (*draft, error) {
 // versions are the sets of drives that a pool may have while a change is going on.
 func (s Saved) versions() []Saved {
 	c := s.Change
-	if c == nil {
+	if c == nil || c.moves() { // a move changes the drive only at its end
 		return []Saved{s}
 	}
 	with, without := s, s
@@ -787,6 +792,19 @@ func (m *Manager) Tick() (news []string, err error) {
 			continue
 		}
 		p := m.get(s.Name)
+		if s.Change.moves() {
+			if p == nil || m.h.Where(p) == "" {
+				continue
+			}
+			n, e := m.moveOn(p, *s.Change)
+			if n != "" {
+				news = append(news, "pool "+s.Name+": "+n)
+			}
+			if e != nil {
+				err = errors.Join(err, fmt.Errorf("pool %s: %w", s.Name, e))
+			}
+			continue
+		}
 		if s.Change.recrypts() {
 			if p == nil || m.h.Where(p) == "" {
 				continue

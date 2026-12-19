@@ -18,7 +18,7 @@ export function Guests({ change, me, plan, pool }: { change: boolean; me: T.Me; 
   return <>
     {v.problems.map(p => <Note key={p} kind="warn">{sentence(p)}</Note>)}<Wrong error={d.error} />
     <Card flat={v.drives.length > 0} title="Unassigned drives">
-      {!v.drives.length ? <p class="soft">Drives outside the array and pools, such as USB disks. Nothing changes on them unless you allow it.</p> :
+      {!v.drives.length ? <p class="soft">There are none.</p> :
         <div class="over"><table><thead><tr><th>Drive</th><th>On it</th><th class="n">Size</th><th>Folder</th><th /></tr></thead><tbody>
           {v.drives.flatMap(x => x.parts.length ? x.parts.map((p, i) => <tr key={p.device}>
             <td>{x.model || x.device} <span class="soft small">{p.device}</span>{x.usb && <> <Tag>USB</Tag></>}</td>

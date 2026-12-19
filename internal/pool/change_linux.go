@@ -368,6 +368,9 @@ func count(p *Pool, c *Change) int {
 }
 
 func (l *Linux) Begin(p *Pool, c *Change) error {
+	if c.moves() {
+		return l.beginMove(p, c)
+	}
 	dir := l.folder(p)
 	if p.FS == "zfs" {
 		return l.beginZFS(p, c)
@@ -417,6 +420,9 @@ var (
 )
 
 func (l *Linux) Progress(p *Pool, c *Change) (g Progress, err error) {
+	if c.moves() {
+		return l.progressMove(p, c)
+	}
 	if c.recrypts() {
 		return l.turned(p, c)
 	}

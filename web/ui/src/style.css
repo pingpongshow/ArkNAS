@@ -294,7 +294,7 @@ main form .save.wizard { padding-left: 0; } .save.wizard .end { flex: 1; } .chai
 @media (max-width: 760px) { .review > div { grid-template-columns: minmax(0, 1fr) auto; } .review dt { grid-column: 1 / -1; text-align: left; } .steps button { flex-direction: column; gap: .25rem; font-size: .88rem; padding: .5rem .2rem; } .stepbody { min-height: 0; } .finder { margin-left: 0; flex: 1 1 100%; } .jobline { grid-template-columns: auto minmax(0, 1fr); } .jobline .act { grid-column: 2; } .pickline { flex-wrap: wrap; } }
 [data-glass] :is(.stats > div, .choice:not(.on)) { background-image: var(--sheen); border-color: var(--edge-line); }
 .link[aria-pressed="true"] { color: var(--ink); text-decoration: none; font-weight: 600; } .tile h3.small { margin: .5rem 0 .2rem; }
-img.inky { background: light-dark(transparent, #e9ecef); padding: 8%; box-sizing: border-box; } img.pale { background: light-dark(#2b3035, transparent); padding: 8%; box-sizing: border-box; }
+img.inky { background: light-dark(transparent, #e9ecef); padding: var(--plate, 3px); box-sizing: border-box; } img.pale { background: light-dark(#2b3035, transparent); padding: var(--plate, 3px); box-sizing: border-box; }
 /* Words are longer in other languages. On a phone, a button may have two lines. */
 @media (max-width: 600px) { main button:not(.quiet):not(.icon), main a.button { white-space: normal; } main .card > header .right { flex-wrap: wrap; min-width: 0; } }
 .center { text-align: center; }

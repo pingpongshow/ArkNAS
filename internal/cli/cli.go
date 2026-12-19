@@ -65,6 +65,8 @@ Change something. Each command first shows what it would do, and asks.
   pool replace NAME --old SERIAL --disk SERIAL
   pool remove NAME --old SERIAL [--profile PROFILE]
   pool convert NAME --profile PROFILE
+  pool move NAME --disk SERIAL     Copy an XFS pool to another drive. Once more, without --disk: switch over.
+                                   pool move --stop NAME
   pool scrub NAME                  Compare every file with its checksum. pool scrub --stop NAME
   pool trim NAME                   Tell its SSDs which space is free
   config new --place "parity=SERIAL" --place "disk 1=SERIAL" ... [--trust] [--lose SLOT]

@@ -37,7 +37,7 @@ func (s *Server) pools(http.ResponseWriter, *http.Request) (any, error) {
 			x.ScrubDone = p.Pass.Percent
 		}
 		if p.Change != nil {
-			x.Work, x.Percent = p.Change.String(), p.Progress.Percent
+			x.Work, x.Percent, x.Moving = p.Change.String(), p.Progress.Percent, p.Moving()
 		}
 		if p.Use != nil {
 			x.Bytes, x.Used = p.Use.Bytes, p.Use.Used

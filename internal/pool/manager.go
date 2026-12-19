@@ -35,7 +35,7 @@ const (
 
 // Commands lists them all.
 func Commands() []Command {
-	return []Command{CmdImport, CmdOpen, CmdClose, CmdForget, CmdCreate, CmdAdd, CmdReplace, CmdRemove, CmdConvert, CmdScrub, CmdScrubStop, CmdTrim, CmdKey, CmdHeader, CmdEncrypt, CmdDecrypt}
+	return []Command{CmdImport, CmdOpen, CmdClose, CmdForget, CmdCreate, CmdAdd, CmdReplace, CmdRemove, CmdConvert, CmdScrub, CmdScrubStop, CmdTrim, CmdKey, CmdHeader, CmdEncrypt, CmdDecrypt, CmdMove, CmdMoveStop}
 }
 
 // Args are a command's choices.
@@ -140,7 +140,12 @@ type Host interface {
 	Trim(p *Pool) error           // begins it
 	Rejoin(p *Pool) error         // uses a drive again that was away for a while, if that is safe
 	End(p *Pool, c *Change) error // what remains to be done when it's complete
-	Store([]Saved) error          // must survive a power cut when it returns
+	// For moving an XFS pool to another drive; see move.go. Begin and Progress do the copying
+	// while it's open. Finish copies once more from a folder, and waits for the end. Unmove
+	// stops the copying, and lets go of the new drive.
+	Finish(p *Pool, c *Change, from string) error
+	Unmove(p *Pool, c *Change) error
+	Store([]Saved) error // must survive a power cut when it returns
 }
 
 // View is what is seen in an open pool.
@@ -376,7 +381,7 @@ func (m *Manager) look() error {
 	if err != nil {
 		return err
 	}
-	ps := settle(ds, ss)
+	ps := moved(ss, settle(ds, ss))
 	end()
 	unmended(ss, ps)
 	m.mu.Lock()
@@ -536,11 +541,13 @@ var builders = map[Command]func(*Manager, Args) (*draft, error){
 	CmdClose:  (*Manager).planClose,
 	CmdForget: (*Manager).planForget,
 
-	CmdCreate:  (*Manager).planCreate,
-	CmdAdd:     (*Manager).planAdd,
-	CmdReplace: (*Manager).planReplace,
-	CmdRemove:  (*Manager).planRemove,
-	CmdConvert: (*Manager).planConvert,
+	CmdCreate:   (*Manager).planCreate,
+	CmdAdd:      (*Manager).planAdd,
+	CmdReplace:  (*Manager).planReplace,
+	CmdRemove:   (*Manager).planRemove,
+	CmdConvert:  (*Manager).planConvert,
+	CmdMove:     (*Manager).planMove,
+	CmdMoveStop: (*Manager).planMoveStop,
 
 	CmdScrub:     (*Manager).planScrub,
 	CmdScrubStop: (*Manager).planScrubStop,

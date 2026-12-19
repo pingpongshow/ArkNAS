@@ -254,6 +254,7 @@ type Pool struct {
 	ScrubDone  int         `json:"scrub_percent,omitempty"`
 	Work       string      `json:"work,omitempty"` // what is being done with its drives
 	Percent    int         `json:"work_percent,omitempty"`
+	Moving     string      `json:"moving,omitempty"` // a move to another drive: "copying", or "copied" and waits for the switch
 }
 
 // Place is how programs may use a folder below /mnt right now. Whatever starts a program

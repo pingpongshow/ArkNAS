@@ -45,6 +45,7 @@ type toy struct {
 	pass     Pass
 	ssd      bool
 	dirty    bool // shows only when it's looked into
+	copying  int  // looks until the copying of a move has ended; -1 when it was stopped
 }
 
 const toyKey = "the right key"

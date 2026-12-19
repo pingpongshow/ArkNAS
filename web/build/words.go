@@ -247,7 +247,7 @@ var classes = sync.OnceValue(func() map[string]bool {
 })
 
 // command is one of "arknas", or of another system.
-var command = regexp.MustCompile(`^(array|disk|parity|pool|config) (add|allow|cancel|check|clear|close|create|decrypt|encrypt|forget|format|import|new|open|pause|rebuild|remove|repair|replace|rescan|restore|resume|scrub|settle|start|stop|swap|test|trim|unassign)( --\w+)?$|^(dnf|pkg|zypper|apt) install `)
+var command = regexp.MustCompile(`^(array|disk|parity|pool|config) (add|allow|cancel|check|clear|close|create|decrypt|encrypt|forget|format|import|move|new|open|pause|rebuild|remove|repair|replace|rescan|restore|resume|scrub|settle|start|stop|swap|test|trim|unassign)( --\w+)?$|^(dnf|pkg|zypper|apt) install `)
 
 // said are texts whose words all happen to be names in our style sheets too.
 var said = []string{"at work", "goes on", "in between", "in use", "left out", "one open file", "sound card", "three copies", "two copies", "top left", "top right"}

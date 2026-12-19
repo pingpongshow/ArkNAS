@@ -88,6 +88,11 @@ func (w *toy) label(ns map[int]uint64) {
 
 func (w *toy) Make(p *Pool) error {
 	w.step()
+	if p.FS == "xfs" {
+		i := w.index(p.Devices[0].ID)
+		w.drives[i].On = []Device{{Drive: w.drives[i].Name, Node: w.drives[i].Name + "1", Info: xfs("new"), Bytes: 1e12}}
+		return w.broken
+	}
 	ns := map[int]uint64{}
 	for k, d := range p.Devices {
 		ns[w.index(d.ID)] = uint64(k + 1)
@@ -111,6 +116,9 @@ func (w *toy) Number(p *Pool, d *Device) (string, error) {
 
 func (w *toy) Begin(p *Pool, c *Change) error {
 	w.step()
+	if c.moves() {
+		return w.beginMove(c)
+	}
 	if len(w.stored) == 0 || w.stored[0].Change == nil {
 		w.t.Error("a change began that isn't in the settings")
 	}
@@ -139,6 +147,9 @@ func (w *toy) Begin(p *Pool, c *Change) error {
 
 func (w *toy) Progress(p *Pool, c *Change) (Progress, error) {
 	w.step()
+	if c.moves() {
+		return w.progressMove(), nil
+	}
 	in := 0
 	for _, id := range c.New {
 		if _, ok := w.in[w.index(id)]; ok {

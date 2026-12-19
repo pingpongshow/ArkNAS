@@ -19,6 +19,7 @@ import storage from "../../../docs/storage.md";
 import vms from "../../../docs/vms.md";
 import security from "../../../docs/security.md";
 import updates from "../../../docs/updates.md";
+import names from "../../../docs/local-names.md";
 import { Icon } from "./icons";
 import { Card, Link } from "./ui";
 
@@ -50,6 +51,7 @@ const all: [string, string, string, string][] = [
   ["security", security, "key", "Users and roles, second factor, HTTPS, SSH, API keys and the firewall."],
   ["updates", updates, "history", "System updates on trial, going back, plugins and containers."],
   ["apps", apps, "cubes", "Install programs, every setting of a container, and how templates are written."],
+  ["local-names", names, "out", "Names such as media.local for programs, and entering them in Pi-hole."],
   ["all-settings", every, "lines", "What each page under Settings and Tools is for."],
   ["backups", backups, "archive", "Copies of what you can't replace, and how to get files back."],
   ["away", away, "globe", "VPN, Tailscale, or a page for everybody. And what never to open."],

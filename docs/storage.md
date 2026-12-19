@@ -55,6 +55,21 @@ Without an array, Main and the status line say "Pools started" or "Pools stopped
 
 A pool found on the drives but not set up here, such as a ZFS pool from another system, shows on Main with "Use this pool …" (or `arknas pool import NAME`). Its format and features stay as they are; LUKS-encrypted ones need the Unraid config folder.
 
+## Move a pool to a new drive
+
+To replace an old drive, or to have more room: Tools, **Move to a new drive**. Choose the pool and the new drive; the page says what happens, and nothing starts before you confirm it. The pool keeps its name and its folder, such as `/mnt/docker`, so containers, shares and their settings stay as they are.
+
+| Pool | How it moves |
+|---|---|
+| Btrfs or ZFS | The new drive takes the old one's place while the pool is used, as "Replace a drive …" in the pool's menu. The old drive stays connected until the end, and the move goes on after a restart. A larger drive is used fully: at once for a pool with one drive, otherwise once all its drives are as large. A smaller one is refused |
+| XFS (one drive) | Every file is copied to the new drive while the pool is used. Then **Switch over …**, when it suits you: containers and shares that use the pool stop for a few minutes, what changed is copied once more from the old drive, which is only read, and the pool opens from the new drive. Shut down virtual machines with disks there first. If anything fails before the end, the pool opens again from the old drive |
+
+The new drive needs room for what is used, not the size of the old one. It's erased first, and gets the pool's encryption if the pool has one. The old drive is never changed: remove or erase it once everything works. "Stop the move …" ends a move before the switch; the pool stays where it was. After a restart the copying goes on, except for an encrypted XFS pool, whose move then has to begin again.
+
+If the new drive can't be connected beside the old one, such as with a single M.2 slot: copy the files to another pool or to a backup, keep that copy, make the pool anew on the new drive with the same name, and copy them back.
+
+Disks of the array are replaced on Main, with "Replace it with another drive …"; parity fills the new one.
+
 ## Shares
 
 ![Shares](images/shares.webp)

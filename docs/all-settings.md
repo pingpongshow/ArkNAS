@@ -72,6 +72,7 @@ Users have a tab of their own at the top, with the minimum password length; Disp
 | ZFS | Datasets and snapshots, schedules, and the list of datasets that are Hidden |
 | Drive bays | Draw the bays of your case, put each drive in its place, and let a drive blink |
 | Move between disks | Empty an array disk, or gather a folder on one disk. Shows what would be moved first |
+| Move to a new drive | Move a pool to another drive, to replace an old one or to have more room. Its name and folder stay |
 | Changes to storage | Every change to the array and pools, step by step |
 | Setup assistant | Name, network, storage, shares, notifications and Docker for a new server, one after the other |
 | Coming from Unraid | Take over an Unraid server, trial mode, and the way back |

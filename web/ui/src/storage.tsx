@@ -113,7 +113,7 @@ function Recover({ r, can, plan }: { r: T.Recovery; can: boolean; plan: Do }) {
 }
 
 /** Chooses drives that aren't in use. What is on them is only lost if someone says so. */
-function Pick({ picked, set, one, least = 0 }: { picked: T.Disk[]; set: (d: T.Disk[]) => void; one?: boolean; least?: number }) {
+export function Pick({ picked, set, one, least = 0 }: { picked: T.Disk[]; set: (d: T.Disk[]) => void; one?: boolean; least?: number }) {
   const d = useGet<T.Disk[]>("/disks");
   if (d.error) return <Wrong error={d.error} />;
   if (!d.data) return <p class="soft">Looking at the drives …</p>;
@@ -123,7 +123,7 @@ function Pick({ picked, set, one, least = 0 }: { picked: T.Disk[]; set: (d: T.Di
     <td><label class="check"><input type={one ? "radio" : "checkbox"} name="drive" checked={on} disabled={no} onChange={() => set(one ? [x] : on ? picked.filter(p => p.serial !== x.serial) : [...picked, x])} /><span><span class="mono small">{x.id || x.serial}</span><small>{x.holds.length ? "On it: " + x.holds.join(", ") : "Nothing is on it"}{x.refuse?.map(r => ". " + sentence(r))}{x.bytes < least && ". It's too small"}</small></span></label></td><td class="n">{bytes(x.bytes)}</td></tr>; })}</tbody></table></div>;
 }
 
-const lost = (ds: T.Disk[]) => ds.filter(d => d.holds.length).map(d => d.serial);
+export const lost = (ds: T.Disk[]) => ds.filter(d => d.holds.length).map(d => d.serial);
 
 function NewPool({ close, plan }: { close: () => void; plan: Do }) {
   const [name, setName] = useState(""), [fs, setFs] = useState("btrfs"), [profile, setProfile] = useState(""), [ds, pick] = useState<T.Disk[]>([]), [crypt, encrypt] = useState(false), [key, setKey] = useState(""), [again, setAgain] = useState("");

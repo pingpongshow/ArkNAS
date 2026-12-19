@@ -6,6 +6,7 @@ import { StartDrive } from "./startdrive";
 import { Takeover } from "./takeover";
 import { Bays } from "./bays";
 import { Shift } from "./shift";
+import { NewDrive } from "./newdrive";
 import { capital, sentence, useGet, when } from "./api";
 import { Places, tools, Trail } from "./places";
 import type * as T from "./types";
@@ -26,7 +27,7 @@ import { Language } from "./language";
 import { Updates } from "./updates";
 import { Card, Note, Tag, Wrong } from "./ui";
 
-const pages: Record<string, (p: Page) => preact.JSX.Element | null> = { notices: Notices, update: Updates, files: Files, zfs: ZFS, problems: Problems, processes: Processes, hardware: Hardware, devices: Devices, drivers: Drivers, graphics: Graphics, unraid: Takeover, drive: StartDrive, config: Config, setup: Assistant, language: Language, guides: Guides, bays: Bays, shift: Shift, logs: Logs, scripts: Scripts, journal: () => <Journal />, about: Credits, terms: Terms };
+const pages: Record<string, (p: Page) => preact.JSX.Element | null> = { notices: Notices, update: Updates, files: Files, zfs: ZFS, problems: Problems, processes: Processes, hardware: Hardware, devices: Devices, drivers: Drivers, graphics: Graphics, unraid: Takeover, drive: StartDrive, config: Config, setup: Assistant, language: Language, guides: Guides, bays: Bays, shift: Shift, newdrive: NewDrive, logs: Logs, scripts: Scripts, journal: () => <Journal />, about: Credits, terms: Terms };
 
 export function Tools(p: Page) {
   const at = p.path[0], Body = at && Object.hasOwn(pages, at) ? pages[at] : undefined;

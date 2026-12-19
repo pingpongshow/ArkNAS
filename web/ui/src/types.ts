@@ -3449,6 +3449,7 @@ export interface Pool {
   known: boolean;
   missing: string[];
   mounted?: string;
+  moving?: string;
   name: string;
   notes: string[];
   open_at_start: boolean;

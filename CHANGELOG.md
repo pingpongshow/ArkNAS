@@ -1,5 +1,16 @@
 # Changes
 
+## 1.0.0
+
+Not for daily use yet. Tested in emulated PCs and on a real server (Intel with an Nvidia RTX 3080) that was moved from Unraid to ArkNAS. Moving an XFS pool to a new drive is new and hasn't run on real drives yet.
+
+- Tools, Move to a new drive: move a pool to another drive, to replace an old one or to have more room. Its name and folder, such as `/mnt/docker`, stay, so containers, shares and settings are as before. Btrfs and ZFS pools replace the drive while they're used, as "Replace a drive …" does, and grow on a larger one. A pool on one XFS drive is copied while it's used (`pool move NAME --disk SERIAL`); then "Switch over …" stops what uses it for a few minutes, copies what changed from the old drive read-only, and opens the pool from the new one. If that fails, the pool opens again from the old drive, which is never changed. See Storage in the guides.
+- Main, Array operation reads shorter: Spin up, Spin down, Restart and Switch off stand alone without a sentence that repeated their names, Move says "Starts the mover now.", and More has no note beside it.
+- Main, Unassigned drives: without any, it only says that there are none.
+- A guide for Local names: what they are, endings, the states in the list, and what connecting Pi-hole enters and removes there, with what to do when it doesn't connect. The Local names page links to it.
+- Icons that are nearly black or white on a see-through ground, such as Ollama's or Open WebUI's, keep their size on a phone and show the picture. The plate behind them had a margin of 8 % of the whole row instead of the icon, so on a narrow screen it grew larger than the other icons and covered the picture, or left an empty space.
+- The guides now also cover: the schedule of scrub and TRIM for pools, the Docker Backup page as it reads now, update checks that are kept and tried again, the space numbers of Images and volumes, older Windows drivers for VMs, the terminal staying connected, the home page as the admin sees it and Arrange, API keys for programs, Look for problems with "… is slower than it could be", and why Move between disks is for the array only.
+
 ## 0.3.7
 
 Not for daily use yet. Tested in emulated PCs and on a real server (Intel with an Nvidia RTX 3080) that was moved from Unraid to ArkNAS.

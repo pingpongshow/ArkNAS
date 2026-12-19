@@ -99,4 +99,6 @@ function inked(i: HTMLImageElement): "" | "inky" | "pale" {
   return seen < 5 || seen > .85 * side * side ? "" : light / seen < 48 ? "inky" : light / seen > 225 ? "pale" : "";
 }
 document.addEventListener("load", e => { const i = e.target; if (!(i instanceof HTMLImageElement) || !i.matches(".app, .sign-of")) return;
-  let x = ""; try { x = inked(i); } catch { /* it stays as it is */ } i.classList.toggle("inky", x === "inky"); i.classList.toggle("pale", x === "pale"); }, true);
+  let x = ""; try { x = inked(i); } catch { /* it stays as it is */ } i.classList.toggle("inky", x === "inky"); i.classList.toggle("pale", x === "pale");
+  // A margin of a tenth of the icon's own side. A percentage in CSS would be of the row around it, and on a phone eat the whole picture.
+  if (x && i.offsetWidth) i.style.setProperty("--plate", Math.max(2, Math.round(i.offsetWidth / 10)) + "px"); }, true);

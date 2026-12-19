@@ -49,7 +49,7 @@ func TestCommands(t *testing.T) {
 		t.Log(Allows(c), c)
 	}
 	for _, c := range []string{"disk add", "disk replace", "disk unassign", "disk rebuild", "disk restore", "disk clear", "disk format", "disk encrypt", "disk decrypt", "disk remove", "parity swap", "key change", "header restore", "config new", "config restore",
-		"pool create", "pool add", "pool replace", "pool remove", "pool convert", "pool encrypt", "pool decrypt", "pool key", "pool header restore"} {
+		"pool create", "pool add", "pool replace", "pool remove", "pool convert", "pool encrypt", "pool decrypt", "pool key", "pool header restore", "pool move", "pool move --stop"} {
 		if !all[c] || Allows(c) {
 			t.Errorf("%q: exists %v, allowed %v", c, all[c], Allows(c))
 		}
