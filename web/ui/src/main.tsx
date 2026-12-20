@@ -102,7 +102,7 @@ function Frame({ me, reload }: { me: T.Me; reload: () => void }) {
       <Link to="/" class="name"><span dangerouslySetInnerHTML={{ __html: icon }} /><span>ArkNAS<small>{me.version}</small></span></Link>
       <div class="right"><small>{sys.data && `Uptime ${span((+new Date(sys.data.now) - +new Date(sys.data.booted)) / 1000)}`}</small><div><TopUse array={array.data} pools={pools.data} description={me.description} /><Bell open={() => ring(true)} />
         {me.picture && <Face name={me.user!} stamp={me.picture} size={26} />}<Menu quiet label={me.user ?? ""} items={[
-          ["My account", () => to("/settings/account")], ["Theme …", () => to("/settings/look")],
+          ["Account", () => to("/settings/account")], ["Theme …", () => to("/settings/look")],
           me.can.includes("system:change") && ["Restart the server …", () => ask("restart")],
           me.can.includes("system:change") && ["Switch the server off …", () => ask("shutdown")],
           ["Sign out", leave],
