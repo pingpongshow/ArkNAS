@@ -275,7 +275,7 @@ func begin(t *testing.T) *world {
 	w.m.Home.Load()
 	w.m.Names = &names.Manager{File: dir + "/names.toml", Host: noNames{}, Persist: func() error { return nil }, Server: func() string { return "box" }}
 	w.m.Names.Load()
-	w.m.Journal = &journal.Manager{File: dir + "/log.toml", Mnt: dir, Server: func() string { return "box" }, Log: func(string) {}}
+	w.m.Journal = &journal.Manager{File: dir + "/log.toml", Place: func() (string, error) { return dir, nil }, Server: func() string { return "box" }, Log: func(string) {}}
 	w.m.Journal.Load()
 	w.m.ZFS = &zfs.Manager{File: filepath.Join(dir, "snapshots.toml"), Root: "/mnt", Persist: func() error { return nil }, Log: func(string) {}, Now: time.Now, Run: func(context.Context, string, ...string) (string, error) { return "", exec.ErrNotFound }}
 	w.m.ZFS.Load()

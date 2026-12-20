@@ -4,7 +4,7 @@ import type { Page } from "./main";
 import { useState } from "preact/hooks";
 import { bytes, call, sentence, useGet } from "./api";
 import type * as T from "./types";
-import { Card, Field, Note, Select, Sure, Text, useDo, Wrong } from "./ui";
+import { Card, Field, Note, Select, Sure, useDo, Wrong } from "./ui";
 import { word } from "./words";
 
 /** What ArkNAS keeps in it, by name. */
@@ -12,11 +12,11 @@ const whats = (): Record<string, string> => ({ packages: word("Drivers and tools
 const what = (x: T.SystemItem) => whats()[x.name] ?? (x.name.endsWith(".update") ? word("Update of ArkNAS") : "");
 
 export function SystemFolder({ me }: Page) {
-  const g = useGet<T.SystemFolderView>("/system/folder", 5), d = useDo(), [pool, setPool] = useState<string>(), [name, setName] = useState<string>(), [sure, ask] = useState(false);
+  const g = useGet<T.SystemFolderView>("/system/folder", 5), d = useDo(), [pool, setPool] = useState<string>(), [sure, ask] = useState(false);
   const change = me.role === "admin" && me.can.includes("system:change");
   const v = g.data;
   if (!v) return <Wrong error={g.error} />;
-  const [, , nowPool = "", ...rest] = v.now.split("/"), p = pool ?? nowPool, n = name ?? (rest.join("/") || "system"), to = p && n.trim() ? `/mnt/${p}/${n.trim().replace(/^\/+|\/+$/g, "")}` : "";
+  const nowPool = v.now.split("/")[2] ?? "", p = pool ?? nowPool, to = p ? `/mnt/${p}/system` : "";
   const same = to === v.now, total = v.items.reduce((a, x) => a + x.bytes, 0);
   return <>
     <Card title="System folder" icon="folder"><div class="stack">
@@ -26,8 +26,7 @@ export function SystemFolder({ me }: Page) {
       {v.moving && <Note kind="warn">It's being moved now. The history and the logs wait in memory until then.</Note>}
       {v.failed && <Note kind="bad">The last move failed: {sentence(v.failed)} It stays where it was.</Note>}
       {change && <form class="stack" onSubmit={e => { e.preventDefault(); if (to && !same) ask(true); }}><fieldset disabled={v.moving || d.busy} class="stack">
-        <div class="two"><Field label="Pool"><Select value={p} set={setPool} of={[["", word("Choose one")], ...v.pools.map((x): [string, string] => [x, x])]} /></Field>
-          <Field label="Folder" help="At the top of the pool. Use a new or empty one."><Text value={n} set={setName} required /></Field></div>
+        <Field label="On the pool" help="It's the folder “system” at the top of the pool. That share is never shared on the network. Choose a pool that is always on, such as an SSD."><Select value={p} set={setPool} of={[["", word("Choose one")], ...v.pools.map((x): [string, string] => [x, x])]} /></Field>
         <Wrong error={d.error} />
         <div class="row"><button class="main" disabled={!to || same}>Move it …</button>{v.folder && <button type="button" class="quiet" onClick={() => d.go(async () => g.set(await call<T.SystemFolderView>("PUT", "/system/folder", { folder: "" })))}>Let it be found by itself</button>}</div></fieldset></form>}</div></Card>
     {v.items.length > 0 && <Card flat title="What is in it"><div class="over"><table><thead><tr><th>Name</th><th>What it is</th><th class="n">Size</th></tr></thead><tbody>{v.items.map(x => <tr key={x.name}><td class="mono">{x.name}</td><td>{what(x) || <span class="soft">{word("Not from ArkNAS")}</span>}</td><td class="num">{bytes(x.bytes)}</td></tr>)}</tbody></table></div></Card>}

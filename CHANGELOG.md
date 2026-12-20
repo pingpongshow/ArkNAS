@@ -2,7 +2,7 @@
 
 ## 1.0.5
 
-- System folder: a new settings page shows where ArkNAS keeps what it makes and adds to itself, and what is in it. An administrator chooses the pool and folder; what is in it moves along. Libraries for Python are installed there anew.
+- System folder: a new settings page shows where ArkNAS keeps what it makes and adds to itself, and what is in it. An administrator chooses the pool it's on; what is in it moves along. It's always the share `system`, which is never shared on the network. Libraries for Python are installed there anew.
 - The dashboard's history and the drives' health history are kept in the system folder, no longer in a hidden folder `.arknas` on a pool. What earlier versions kept there is taken in at the first start.
 - Logs: this server's log is kept in the system folder, now from the start on, instead of in a share. It's written every 15 minutes rather than every few seconds, to spare the drives, and "Write them now" writes what waits.
 - Public addresses: the page opened with a fault on a server that had no public names yet.

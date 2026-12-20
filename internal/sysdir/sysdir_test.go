@@ -73,9 +73,9 @@ func TestNote(t *testing.T) {
 func TestCheck(t *testing.T) {
 	pools := []string{"data", "docker"}
 	for dir, ok := range map[string]bool{
-		"/mnt/data/system": true, "/mnt/docker/arknas/system": true, "/mnt/data/My system": true,
-		"/mnt/vm/system": false, "/mnt/data": false, "/mnt/data/": false, "/mnt/data/../etc": false,
-		"/mnt/data/.hidden": false, "/mnt/user/system": false, "/etc/system": false, "/mnt/data/a//b": false,
+		"/mnt/data/system": true, "/mnt/docker/system": true, "/mnt/docker/arknas/system": false, "/mnt/data/Films": false,
+		"/mnt/vm/system": false, "/mnt/data": false, "/mnt/data/": false, "/mnt/data/../system": false,
+		"/mnt/data/system/": false, "/mnt/user/system": false, "/etc/system": false, "/mnt/data//system": false,
 	} {
 		if err := Check(dir, pools); (err == nil) != ok {
 			t.Errorf("%s: %v", dir, err)

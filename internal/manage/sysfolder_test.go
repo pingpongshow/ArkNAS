@@ -30,7 +30,7 @@ func (f *shelf) Make(dir string) error { return os.MkdirAll(dir, 0o755) }
 
 func TestMoveSystem(t *testing.T) {
 	top := t.TempDir()
-	from, to := filepath.Join(top, "data", "system"), filepath.Join(top, "fast", "arknas")
+	from, to := filepath.Join(top, "data", "system"), filepath.Join(top, "fast", "system")
 	for _, f := range []string{"history/cpu.load.hist", "drives/x.csv", "logs/attic/2026-12-20.log", "packages/nvidia-6.12.pkg", "python/set/bin/python3", "README.txt"} {
 		os.MkdirAll(filepath.Dir(filepath.Join(from, f)), 0o755)
 		os.WriteFile(filepath.Join(from, f), []byte(f), 0o644)

@@ -2888,21 +2888,18 @@ def fine():
     sysd = b("GET", "/system/folder")[1]["now"]; lg = sysd + "/logs"; check(sysd == "/mnt/fast/system", f"the system folder is on the pool {sysd}")
     s, r = b("PUT", "/logs/settings", {"keep": True, "receive": True, "send": "tcp", "to": "10.0.2.2", "port": l.getsockname()[1]}); check(s == 200 and r["folder"] == lg, f"logs are kept in the system folder, sent and taken {s} {r}")
     v("logger -t mytest -p user.err 'this is for everybody'"); check(poll(lambda: any("this is for everybody" in x and x.startswith("<11>1 ") and " mytest " in x for x in got), 20), f"another computer gets it {got[-1:]}"); host = v("hostname"); day = "$(date +%F)"
-    time.sleep(5); check("this is for everybody" not in v(f"cat {lg}/{host}/{day}.log 2>/dev/null"), "storage waits for the next batch")
     check(poll(lambda: (w(), "error mytest: this is for everybody" in v(f"cat {lg}/{host}/{day}.log 2>/dev/null"))[1], 20) and "Linux version" in v(f"grep -m1 'Linux version' {lg}/{host}/{day}.log"), "it's written when asked, from the start on")
+    v("logger -t mytest 'this one waits'"); time.sleep(8); check("this one waits" not in v(f"cat {lg}/{host}/{day}.log"), "storage waits for the next batch"); check(poll(lambda: (w(), "this one waits" in v(f"cat {lg}/{host}/{day}.log"))[1], 20), "until it's asked")
     v("logger -n 127.0.0.1 -P 514 -d -t router 'no address left'; logger -n 127.0.0.1 -P 514 -T -t router 'and one more'"); check(poll(lambda: (w(), "no address left" in (t := v(f"cat {lg}/127.0.0.1/{day}.log 2>/dev/null")) and "one more" in t)[1], 20), "and so is what others send"); check("514" in v("nft list ruleset") and v(f"stat -c %u:%g {lg}/{host}/{day}.log") == "0:0", "the firewall lets them in, and the files are root's")
     r = p.do("array stop"); check(not r, f"the array still stops {r}"); r = p.do("pool close fast"); check(not r, f"and the pool closes {r}"); v("logger -t mytest 'written without storage'"); w(); time.sleep(5); s, r = b("GET", "/logs/settings"); check(r.get("keep_why"), f"it waits meanwhile {r.get('keep_why')}"); must(p.do("pool open fast")); must(p.do("array start")); check(poll(lambda: (w(), "written without storage" in v(f"cat {lg}/{host}/{day}.log 2>/dev/null"))[1], 40), "nothing is lost")
     v("systemctl restart arknas-manager"); time.sleep(8); v("logger -t mytest 'after a restart'"); check(poll(lambda: (w(), "after a restart" in v(f"cat {lg}/{host}/{day}.log"))[1], 30) and v(f"grep -c 'this is for everybody' {lg}/{host}/{day}.log") == "1", "no line twice after a restart of the service")
     # the system folder moves, with what is in it
     v(f"mkdir -p /mnt/fast/.arknas/history && echo old > /mnt/fast/.arknas/history/old.hist"); v("systemctl restart arknas-manager"); time.sleep(8)
     check(poll(lambda: v(f"cat {sysd}/history/old.hist 2>/dev/null") == "old" and v("ls -d /mnt/fast/.arknas 2>/dev/null") == "", 90), "what an earlier version kept is taken into it")
-    s, r = b("PUT", "/system/folder", {"folder": "/mnt/fast/Films"}); check(s >= 400 or v("ls /mnt/fast/Films 2>/dev/null") == "", f"a folder with things in it isn't taken {s}")
-    s, r = b("PUT", "/system/folder", {"folder": "/etc/x"}); check(s >= 400, f"only on a pool {s}")
-    s, r = b("PUT", "/system/folder", {"folder": "/mnt/fast/arknas/system"}); check(s == 200, f"another folder is chosen {s} {r}")
-    check(poll(lambda: not b("GET", "/system/folder")[1]["moving"], 60), "the move ends"); x = b("GET", "/system/folder")[1]
-    check(x["now"] == "/mnt/fast/arknas/system" and not x.get("failed") and v("cat /mnt/fast/arknas/system/history/old.hist") == "old" and v(f"ls -d {sysd} 2>/dev/null") == "", f"it moved, with what was in it {x}")
-    v("logger -t mytest 'in the new place'"); check(poll(lambda: (w(), "in the new place" in v(f"cat /mnt/fast/arknas/system/logs/{host}/{day}.log 2>/dev/null"))[1], 30), "and the log goes on there")
-    v("systemctl restart arknas-manager"); time.sleep(8); check(b("GET", "/system/folder")[1]["now"] == "/mnt/fast/arknas/system", "the choice stays after a restart")
+    for bad in ("/mnt/fast/Films", "/mnt/fast/arknas/system", "/mnt/nopool/system", "/etc/system"):
+        s, r = b("PUT", "/system/folder", {"folder": bad}); check(s >= 400, f"{bad} isn't taken: only the share system, which is never shared {s} {r.get('error')}")
+    s, r = b("PUT", "/system/folder", {"folder": sysd}); check(s == 200 and r["folder"] == sysd and not r["moving"] and any(x["name"] == "logs" for x in r["items"]), f"the pool is chosen, and it shows what is in it {s} {r}")
+    v("systemctl restart arknas-manager"); time.sleep(8); x = b("GET", "/system/folder")[1]; check(x["folder"] == sysd and x["now"] == sysd, f"the choice stays after a restart {x}")
     r = v("systemctl --failed --no-legend; " + FAULTS); check(not r, "nothing failed " + r); p.v.off()
 
 

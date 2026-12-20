@@ -237,7 +237,7 @@ func systemRoutes() []Route {
 			}
 			return s.systemView(), nil
 		}),
-		r("PUT", "/system/folder", "Chooses the system folder: /mnt/<pool>/<name>, or empty to find it. What ArkNAS has in the old one is moved there.", change, SystemSettings{}, SystemFolderView{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
+		r("PUT", "/system/folder", "Chooses the system folder: /mnt/<pool>/system, or empty to find it. What ArkNAS has in the old one is moved there.", change, SystemSettings{}, SystemFolderView{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
 			var x SystemSettings
 			if err := rest.Read(q, &x); err != nil {
 				return nil, err
@@ -272,11 +272,8 @@ func systemRoutes() []Route {
 				}
 				return s.systemView(), nil
 			}
-			if from != "" && (strings.HasPrefix(x.Folder+"/", from+"/") || strings.HasPrefix(from+"/", x.Folder+"/")) {
-				return nil, rest.Invalid("the new folder can't be in the old one, or the other way round")
-			}
 			if es, err := os.ReadDir(x.Folder); err == nil && slices.ContainsFunc(es, func(e fs.DirEntry) bool { return e.Name() != sysdir.Readme }) {
-				return nil, rest.Invalid("%s has something in it already. Choose an empty folder or a new one", x.Folder)
+				return nil, rest.Invalid("%s has something in it already. Empty it first, or choose another pool", x.Folder)
 			}
 			k.mu.Lock()
 			k.moving, k.failed = true, ""

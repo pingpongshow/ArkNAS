@@ -7,33 +7,24 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"syscall"
 )
 
-var part = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 _.-]{0,59}$`)
-
-// Check says whether dir can be the folder: /mnt/<pool>/<name>, with one of pools, and a name
-// of one or more parts. A share is a folder at the top of a pool too, so the folder is one of
-// them, kept from the network as the share system is.
+// Check says whether dir can be the folder: /mnt/<pool>/system, with one of pools. Only the
+// share system is never shared on the network, so the folder always has that name; the
+// administrator chooses the pool.
 func Check(dir string, pools []string) error {
-	rest, ok := strings.CutPrefix(dir, "/mnt/")
-	if !ok || filepath.Clean(dir) != dir {
-		return fmt.Errorf("%q isn't a folder on a pool", dir)
+	pool, ok := strings.CutPrefix(dir, "/mnt/")
+	if ok {
+		pool, ok = strings.CutSuffix(pool, "/"+Name)
 	}
-	pool, name, _ := strings.Cut(rest, "/")
+	if !ok || strings.Contains(pool, "/") || filepath.Clean(dir) != dir {
+		return fmt.Errorf("the system folder is %s at the top of a pool, such as /mnt/data/%s", Name, Name)
+	}
 	if !slices.Contains(pools, pool) {
 		return fmt.Errorf("%s isn't an open pool", pool)
-	}
-	if name == "" {
-		return errors.New("give the folder a name")
-	}
-	for _, p := range strings.Split(name, "/") {
-		if !part.MatchString(p) {
-			return fmt.Errorf("%q can't be the name of a folder: use letters, digits, space, _ . and -", p)
-		}
 	}
 	return nil
 }
