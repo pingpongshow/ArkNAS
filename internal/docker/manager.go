@@ -645,6 +645,10 @@ func (m *Manager) toSystem(ctx context.Context, s Daemon, up bool) (Daemon, bool
 			return Daemon{}, up, err
 		}
 		delete(m.tries, "carry")
+		if left.Kept != "" {
+			m.say("its images are kept another way on " + to + ", so they're loaded again, and the containers made anew. Its old files stay in " + left.Kept + ", with images that were made on this server, until you delete them")
+			left.Kept = ""
+		}
 		if left != (Leftover{}) {
 			b, _ := json.Marshal(left)
 			if err := write(m.leftFile(), b); err != nil {

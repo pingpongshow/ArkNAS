@@ -1543,7 +1543,21 @@ def docker(cuts=8, new=False):
     check(not bad and "v" in str(seen), f"power cuts while an app is replaced {bad} {seen}")
     r = v("cat /mnt/cache/appdata/web/empty /mnt/cache/appdata/two/empty"); check(r == "new\nnew", f"no container ever began without its files: {r!r}")
     if not new:
-        s, r = b("PUT", "/docker/settings", {"pool": "tank"}); d = look(runs("site", "two"), 240); check(s == 200 and runs("site", "two")(d) and "zfs" in v("docker info --format '{{.Driver}}'") and "new\nnew" == v("cat /mnt/cache/appdata/web/empty /mnt/cache/appdata/two/empty"), f"Docker moves to a ZFS pool, and the apps are made there anew {s} {d['state']} {d.get('why')}")
+        # Docker's files are in the system folder, and follow it.
+        r = v("docker info --format '{{.DockerRootDir}}'; s=$(curl -s --unix-socket /run/arknas/manager/manager.sock http://arknas/api/v1/system/folder); echo $s"); check(r.startswith("/mnt/cache/system/containers\n") and '"now":"/mnt/cache/system"' in r.replace(" ", ""), f"Docker's files are in the system folder {r}")
+        s, r = b("PUT", "/docker/settings", {"pool": "tank"}); check(s == 200 and b("GET", "/docker/settings")[1]["pool"] == "cache", f"its pool isn't chosen on its own any more {s} {r}")
+        v("docker volume create keep; docker run --rm -v keep:/k 127.0.0.1:5000/web sh -c 'echo kept > /k/x'")
+        s, r = b("PUT", "/system/folder", {"folder": "/mnt/tank/system"}); seen = set()
+        for _ in range(240):
+            seen.add(look()["state"]); d = b("GET", "/system/folder")[1]
+            if not d.get("moving") and d.get("now") == "/mnt/tank/system": break
+            time.sleep(1)
+        d = look(runs("site", "two"), 300); r = v("docker info --format '{{.Driver}} {{.DockerRootDir}}'; docker run --rm -v keep:/k 127.0.0.1:5000/web cat /k/x; ls -d /mnt/cache/system/containers; journalctl -b -u arknas-manager -o cat | grep -c 'Its old files stay in /mnt/cache/system/containers'")
+        check(s == 200 and runs("site", "two")(d) and r.split() == ["zfs", "/mnt/tank/system/containers", "kept", "/mnt/cache/system/containers", "1"] and "new\nnew" == v("cat /mnt/cache/appdata/web/empty /mnt/cache/appdata/two/empty") and b("GET", "/docker/settings")[1]["pool"] == "tank", f"with the system folder, Docker moves to a ZFS pool: its volumes go along, the apps are made there anew, and the old images stay {s} {r} {d['state']} {d.get('why')} {seen}")
+        # Where 1.0.5 kept them, they're carried to the system folder.
+        s, r = b("PUT", "/docker/settings", {"enabled": False}); look(lambda d: d["state"] == "off"); v("mv /mnt/tank/system/containers /mnt/tank/.arknas-docker")
+        s, r = b("PUT", "/docker/settings", {"enabled": True}); d = look(runs("site", "two"), 300); r = v("docker info --format '{{.DockerRootDir}}'; docker run --rm -v keep:/k 127.0.0.1:5000/web cat /k/x; ls -A /mnt/tank | grep -c arknas-docker; docker images -q | wc -l")
+        check(s == 200 and runs("site", "two")(d) and r.split()[:3] == ["/mnt/tank/system/containers", "kept", "0"] and r.split()[3] != "0", f"the files of an earlier version are carried to the system folder, with images and volumes {r}")
         must(p.do("pool close tank")); check(True, "which can be closed"); must(p.do("pool open tank")); d = look(runs("site", "two")); check(runs("site", "two")(d), "and opened")
         s, r = b("PUT", "/docker/settings", {"enabled": False}); d = look(lambda d: d["state"] == "off"); check(d["state"] == "off" and "inactive" in v("systemctl is-active arknas-docker"), "switched off"); r = v("arknas diagnostics | grep -c 'very secret'"); check(r == "0", "no secrets in the report " + r)
     p.v.off()
@@ -1695,9 +1709,14 @@ def vms(cuts=4, rest=False):
 
     # One as Windows wants it.
     s, w = b("GET", "/vms/new?os=windows"); w.update(name="Win 11 (test)", memory_mb=512); w["disks"][0].update(file="/mnt/user/domains/win/disk1.img", new_gb=5); s, r = b("PUT", "/vms/machines", w); check(s == 200, f"a machine with Secure Boot, a security chip and a new disk {s} {r if s != 200 else ''}"); w = r["machine"]; him = "/vms/machines/" + w["id"]
-    s, r = b("POST", him + "/start"); time.sleep(5); d = look(state(w["name"], "running")); x = v(f"ls /mnt/cache/.arknas-vms/nvram /mnt/cache/.arknas-vms/tpm/{w['id']}; stat -c %s /mnt/user/domains/win/disk1.img"); check(s == 200 and "secure.fd" in x and "tpm2" in x and str(5 << 30) in x, f"it starts, and its chip and settings are on the pool {s} {r} {x}")
+    s, r = b("POST", him + "/start"); time.sleep(5); d = look(state(w["name"], "running")); x = v(f"ls /mnt/cache/system/vms/nvram /mnt/cache/system/vms/tpm/{w['id']}; stat -c %s /mnt/user/domains/win/disk1.img"); check(s == 200 and "secure.fd" in x and "tpm2" in x and str(5 << 30) in x, f"it starts, and its chip and settings are in the system folder {s} {r} {x}")
+    # Where 1.0.5 kept them, they're carried to the system folder, once no machine runs.
+    b("PUT", "/vms/settings", {"enabled": False}); look(lambda d: d["state"] == "off"); v("mv /mnt/cache/system/vms /mnt/cache/.arknas-vms; ln -sfn /mnt/cache/.arknas-vms/tpm /var/lib/libvirt/swtpm")
+    s, r = b("PUT", "/vms/settings", {"enabled": True}); look(lambda d: d["state"] == "running"); s, r = b("POST", him + "/start"); d = look(state(w["name"], "running"))
+    x = v(f"ls /mnt/cache/system/vms/nvram /mnt/cache/system/vms/tpm/{w['id']}; ls -d /mnt/cache/.arknas-vms 2>&1; readlink /var/lib/libvirt/swtpm; virsh dumpxml '{w['name']}' | grep -c /mnt/cache/system/vms/nvram/")
+    check(s == 200 and "secure.fd" in x and "tpm2" in x and "No such file" in x and x.split()[-2:] == ["/mnt/cache/system/vms/tpm", "1"], f"the files of an earlier version are carried to the system folder, and the machine starts with them {s} {r} {x}")
     s, r = b("PUT", "/vms/machines", {**w, "name": "ark"}); check(s == 409, f"a name can't be used twice {r}"); s, r = b("PUT", "/vms/text", {"id": w["id"], "text": b("GET", him)[1]["text"].replace("<acpi/>", "<nonsense/>")}); check(s == 409, f"a wrong description is refused {str(r)[:200]}")
-    s, r = b("DELETE", him + "?disks=1"); check(s == 409, f"one that runs can't be removed {r}"); b("POST", him + "/end"); look(state(w["name"], "stopped")); s, r = b("DELETE", him + "?disks=1"); check(s == 200 and not r["files"] and not v(f"ls -d /mnt/user/domains/win /mnt/cache/.arknas-vms/tpm/{w['id']} 2>/dev/null"), f"removed with its disk {s} {r}")
+    s, r = b("DELETE", him + "?disks=1"); check(s == 409, f"one that runs can't be removed {r}"); b("POST", him + "/end"); look(state(w["name"], "stopped")); s, r = b("DELETE", him + "?disks=1"); check(s == 200 and not r["files"] and not v(f"ls -d /mnt/user/domains/win /mnt/cache/system/vms/tpm/{w['id']} 2>/dev/null"), f"removed with its disk {s} {r}")
     s, r = b("GET", "/vms/devices"); check(s == 200 and any("disks" in d.get("busy", "") for d in r) and any("network" in d.get("busy", "") for d in r), f"the server's devices {[(d['name'], d.get('busy', '')[:40]) for d in r]}")
 
     # The card that many machines from Unraid have.
@@ -2658,7 +2677,7 @@ def chips():
         print("not as expected", m, d.get("why")); return False
     until("running"); s, q = b("GET", "/vms/new?os=windows"); q.update(name="win", memory_mb=512, start=False, disks=[]); s, r = b("PUT", "/vms/machines", q); i = r["machine"]["id"]; me = "/vms/machines/" + i
     s, r = b("POST", me + "/start"); check(until("running", i), f"a machine with a security chip runs {s} {r}"); time.sleep(20); b("POST", me + "/end"); until("stopped", i)
-    home = "/mnt/cache/.arknas-vms"; sums = lambda: [l.split()[0] for l in v(f"sha256sum {home}/nvram/{i}* {home}/tpm/{i}/tpm2/tpm2-00.permall 2>/dev/null; true").splitlines() if "/mnt" in l]; was = sums(); check(len(was) == 2, f"its two files {was}")
+    home = "/mnt/cache/system/vms"; sums = lambda: [l.split()[0] for l in v(f"sha256sum {home}/nvram/{i}* {home}/tpm/{i}/tpm2/tpm2-00.permall 2>/dev/null; true").splitlines() if "/mnt" in l]; was = sums(); check(len(was) == 2, f"its two files {was}")
     backup = lambda: b.raw("POST", "/system/backup", {"password": pw}); s, head, blob = backup(); check(s == 200 and "x-without" not in head and blob.startswith(b"ArkNAS backup 1"), f"a backup with them {s} {len(blob)} {head}")
     v(f"rm -rf {home}/nvram/* {home}/tpm/*"); s, r = b("POST", "/system/restore", {"password": pw, "backup": base64.b64encode(blob).decode(), "take": True}); print(s, r); time.sleep(15); p.v.up(); p.ready(); b = Browser(p)
     for _ in range(60):
@@ -2900,6 +2919,14 @@ def fine():
         s, r = b("PUT", "/system/folder", {"folder": bad}); check(s >= 400, f"{bad} isn't taken: only the share system, which is never shared {s} {r.get('error')}")
     s, r = b("PUT", "/system/folder", {"folder": sysd}); check(s == 200 and r["folder"] == sysd and not r["moving"] and any(x["name"] == "logs" for x in r["items"]), f"the pool is chosen, and it shows what is in it {s} {r}")
     v("systemctl restart arknas-manager"); time.sleep(8); x = b("GET", "/system/folder")[1]; check(x["folder"] == sysd and x["now"] == sysd, f"the choice stays after a restart {x}")
+    # The log of a run is kept in the system folder when the server shuts down, not on the stick.
+    v("logger -t mytest 'the last words'"); b("POST", "/system/restart"); time.sleep(25); p.v.up(900); p.ready()
+    for _ in range(120):
+        b = Browser(p)
+        if b("POST", "/auth/login", {"name": "anna", "password": pw})[0] == 200: break
+        time.sleep(1)
+    s, r = b("GET", "/logs/runs"); was = next((x for x in r.get("runs", []) if x["how"] != "now" and x["kept"]), {}); size = v(f"stat -c %s {lg}/runs.bin")
+    s2, r2 = b("GET", f"/logs?run={was.get('id', 'none')}&find=the+last+words"); check(s == 200 and was.get("lines", 0) > 0 and size == str(20 << 20) and s2 == 200 and "the last words" in json.dumps(r2), f"the last run's log is in the system folder {size} {was} {s2} {str(r2)[:300]}")
     r = v("systemctl --failed --no-legend; " + FAULTS); check(not r, "nothing failed " + r); p.v.off()
 
 

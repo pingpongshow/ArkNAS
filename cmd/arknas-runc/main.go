@@ -37,7 +37,7 @@ const (
 const extras = "/run/arknas/extra"
 
 // dockerOwn is Docker's own folder in the system folder of a pool.
-var dockerOwn = regexp.MustCompile(`^/mnt/[^/]+/system/docker/`)
+var dockerOwn = regexp.MustCompile(`^/mnt/[^/]+/system/containers/`)
 
 func main() {
 	if filepath.Base(os.Args[0]) == extra.Hook { // Docker only looks whether it's there

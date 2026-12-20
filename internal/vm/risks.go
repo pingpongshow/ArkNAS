@@ -12,7 +12,7 @@ import (
 var emulators = []string{"", "/usr/bin/qemu-system-x86_64", "/usr/bin/kvm"}
 
 // ownSystem are the folders of Docker and the machines in a system folder.
-var ownSystem = regexp.MustCompile(`^/mnt/[^/]+/system/(vms|docker)(/|$)`)
+var ownSystem = regexp.MustCompile(`^/mnt/[^/]+/system/(vms|containers)(/|$)`)
 
 // banned says why a machine can't have a file or folder of the server.
 func banned(p string) error {

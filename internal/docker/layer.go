@@ -28,8 +28,9 @@ const (
 )
 
 // Home is where Docker keeps its files: in the system folder, which is always the share
-// system of a pool and never shared on the network.
-func Home(pool string) string { return "/mnt/" + pool + "/system/docker" }
+// system of a pool and never shared on the network. Not in its folder docker, where Unraid keeps
+// its file docker.img.
+func Home(pool string) string { return "/mnt/" + pool + "/system/containers" }
 
 // OldHome is where versions before 1.0.6 kept them, at the top of a pool.
 func OldHome(pool string) string { return "/mnt/" + pool + "/.arknas-docker" }
@@ -50,6 +51,9 @@ func HomeOf(pool string) string {
 type Leftover struct {
 	Home string `json:"home,omitempty"`
 	Set  string `json:"set,omitempty"`
+	// Kept is a folder that stays, because its images couldn't go along. Nobody deletes it but
+	// the admin.
+	Kept string `json:"kept,omitempty"`
 }
 
 // Store is where the changes are, on a pool. Like each name with a dot, shares don't show it.

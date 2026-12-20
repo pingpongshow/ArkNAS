@@ -8,17 +8,20 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 
 	"github.com/BurntSushi/toml"
 
 	"arrayinspect/internal/access"
 	"arrayinspect/internal/api"
+	"arrayinspect/internal/mnt"
 	"arrayinspect/internal/rest"
 	"arrayinspect/internal/sysdir"
 )
@@ -70,10 +73,59 @@ type SystemFolderView struct {
 	Failed string       `json:"failed,omitempty"` // why the last move failed
 }
 
+// filesBelow counts the files below a folder on its own filesystem, so not what is mounted there,
+// such as the layers of running containers.
+func filesBelow(top string) (n int64) {
+	st, err := os.Lstat(top)
+	if err != nil {
+		return 0
+	}
+	dev := device(st)
+	filepath.WalkDir(top, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		i, err := d.Info()
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() && device(i) != dev {
+			return fs.SkipDir
+		}
+		if d.Type().IsRegular() {
+			n += i.Size()
+		}
+		return nil
+	})
+	return n
+}
+
+func device(i fs.FileInfo) uint64 {
+	if st, ok := i.Sys().(*syscall.Stat_t); ok {
+		return uint64(st.Dev)
+	}
+	return 0
+}
+
+// images is the room that Docker's images take with ZFS on the pool at top, or 0.
+func images(top string) int64 {
+	src := mnt.Table()[top]
+	if src == "" || strings.HasPrefix(src, "/") {
+		return 0
+	}
+	b, err := exec.Command("zfs", "list", "-Hp", "-o", "used", src+"/arknas-docker").Output()
+	if err != nil {
+		return 0
+	}
+	n, _ := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
+	return n
+}
+
 // whats say what ArkNAS keeps in the folder.
 var whats = map[string]string{
 	"packages": "Drivers and tools", "python": "Libraries for Python", "history": "History of the dashboard",
 	"drives": "Health history of the drives", "logs": "Logs", sysdir.Readme: "What this folder is",
+	"containers": "Docker's files", "vms": "Firmware of virtual machines",
 }
 
 const movingWhy = "the system folder is being moved"
@@ -179,14 +231,10 @@ func (s *Server) systemView() SystemFolderView {
 		if strings.HasSuffix(x.Name, ".update") {
 			x.What = "Update of ArkNAS"
 		}
-		filepath.WalkDir(filepath.Join(dir, x.Name), func(_ string, d fs.DirEntry, err error) error {
-			if err == nil && d.Type().IsRegular() {
-				if i, err := d.Info(); err == nil {
-					x.Bytes += i.Size()
-				}
-			}
-			return nil
-		})
+		x.Bytes = filesBelow(filepath.Join(dir, x.Name))
+		if x.Name == "containers" { // with ZFS, Docker's images are in datasets of their own
+			x.Bytes += images(filepath.Dir(dir))
+		}
 		v.Items = append(v.Items, x)
 	}
 	return v
@@ -207,8 +255,8 @@ func (s *Server) moveSystem(from, to string, x SystemSettings) {
 		if from == "" {
 			return nil
 		}
-		moved, err = sysdir.Move(from, to, []string{"python", "docker", "vms"}) // Docker and the machines follow by themselves, while they don't run
-		if err != nil && len(moved) > 0 {                                       // what was moved goes back, so that nothing is in two places
+		moved, err = sysdir.Move(from, to, []string{"python", "containers", "vms"}) // Docker and the machines follow by themselves, while they don't run
+		if err != nil && len(moved) > 0 {                                           // what was moved goes back, so that nothing is in two places
 			if e := sysdir.Back(to, from, moved); e != nil {
 				err = fmt.Errorf("%w, and what was moved couldn't be moved back: %v", err, e)
 			}

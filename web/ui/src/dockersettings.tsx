@@ -54,7 +54,7 @@ export function DockerSettings({ me, pools }: Page) {
       <Field label="Individual container log size limit (MB)">{few("log_mb", 1)}</Field>
       <Field label="Stop timeout (seconds)">{few("stop_seconds", 1, 600)}</Field></div></Card>
     <Card title="Where files are kept" icon="folder"><div class="stack">
-      <p class="soft small">Docker's own files, such as images, are in the folder “docker” of the <Link to="/settings/system">system folder</Link>. When that moves to another pool, they follow: Docker stops while they're copied.</p>
+      <p class="soft small">Docker's own files, such as images, are in the folder “containers” of the <Link to="/settings/system">system folder</Link>. When that moves to another pool, they follow: Docker stops while they're copied.</p>
       <Folder label="App files" help="Default folder for app files: in a share, or a pool's top folder." value={x.appdata} set={appdata => put({ appdata })} of="docker" required /></div></Card>
     {about.data && !about.data.data && shareOf(was.appdata) && me.can.includes("shares:change") && <Place path={was.appdata} change={change} again={about.again} />}
     <Card title="Limits" icon="gauge"><div class="stack">

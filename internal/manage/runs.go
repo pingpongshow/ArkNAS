@@ -192,7 +192,7 @@ func runRoutes() []Route {
 	}
 	look := Right{Group: "system", Person: true, Admin: true}
 	return []Route{
-		r("GET", "/logs/runs", "The present run of the server and the last ones, how each ended, and whether its log is kept on the boot stick. Its lines come from /logs?run=.", look, nil, RunLogs{}, func(s *Server, _ http.ResponseWriter, _ *http.Request, _ access.Who) (any, error) {
+		r("GET", "/logs/runs", "The present run of the server and the last ones, how each ended, and whether its log is kept in the system folder. Its lines come from /logs?run=.", look, nil, RunLogs{}, func(s *Server, _ http.ResponseWriter, _ *http.Request, _ access.Who) (any, error) {
 			return s.runLogs(), nil
 		}),
 		r("POST", "/logs/write", "Writes the lines that wait in memory to the system folder now. They're written every 15 minutes by themselves.", commander, nil, Accepted{}, func(s *Server, _ http.ResponseWriter, _ *http.Request, _ access.Who) (any, error) {
@@ -202,7 +202,7 @@ func runRoutes() []Route {
 			s.Journal.Write()
 			return Accepted{}, nil
 		}),
-		r("DELETE", "/logs/runs", "Deletes the logs of the last runs from the boot stick.", commander, nil, RunLogs{}, func(s *Server, _ http.ResponseWriter, _ *http.Request, _ access.Who) (any, error) {
+		r("DELETE", "/logs/runs", "Deletes the logs of the last runs from the system folder.", commander, nil, RunLogs{}, func(s *Server, _ http.ResponseWriter, _ *http.Request, _ access.Who) (any, error) {
 			if s.Journal.Runs == nil {
 				return nil, refuse(journal.ErrNoRoom)
 			}

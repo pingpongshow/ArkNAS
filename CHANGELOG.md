@@ -1,5 +1,15 @@
 # Changes
 
+## 1.0.6
+
+- System folder: Docker's own files, such as images, containers and volumes, are kept in its folder `docker`. At the first start they're carried there from the hidden folder `.arknas-docker` of their pool, while Docker is stopped. With ZFS the images go along with all their layers, and the old copy is deleted once Docker runs at the new place. When the system folder moves to another pool, Docker follows. If one pool keeps images with ZFS and the other doesn't, the volumes go along, the images are loaded again, and the old files stay until you delete them, with any images that were made on this server.
+- System folder: the machines' firmware settings and security chips are kept in its folder `vms`, carried there from `.arknas-vms` once no machine runs. Their descriptions and snapshots name the new place. Copies of disks in snapshots stay beside the disks.
+- Docker and virtual machines: their pool is no longer chosen on their settings pages. It's that of the system folder.
+- Logs: the log of the last 5 runs is kept in the system folder, in `logs/runs.bin`, no longer on the boot stick. The runs the stick kept are taken along once. It's written at a shutdown while the pools are still open.
+- Updates: once a new version is known to work, the update files of it and of older versions are deleted from the system folder.
+- Languages: Chinese, Portuguese (Brazil), Japanese, Italian, Dutch and Polish.
+- Hardware and Boot drive pages: two sentences that said little are gone.
+
 ## 1.0.5
 
 - System folder: a new settings page shows where ArkNAS keeps what it makes and adds to itself, and what is in it. An administrator chooses the pool it's on; what is in it moves along. It's always the share `system`, which is never shared on the network. Libraries for Python are installed there anew.

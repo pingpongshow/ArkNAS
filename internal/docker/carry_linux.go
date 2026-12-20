@@ -70,10 +70,11 @@ func (l *Linux) Carry(ctx context.Context, fromPool, to string) (Leftover, error
 		return Leftover{}, err
 	}
 	var left Leftover
-	if a, b := dataset(fromPool), dataset(to); a != "" && a != b && zfsHas(a) {
-		if b == "" {
-			return Leftover{}, fmt.Errorf("the images are kept with ZFS on %s, and %s isn't a ZFS pool, so they can't be moved there", fromPool, to)
-		}
+	a, b := dataset(fromPool), dataset(to)
+	if (a == "") != (b == "") { // ZFS on one of them only: the images can't go along
+		return l.volumes(src, dst)
+	}
+	if a != "" && a != b && zfsHas(a) {
 		if zfsHas(b) {
 			return Leftover{}, fmt.Errorf("%s is there already", b)
 		}
@@ -81,10 +82,6 @@ func (l *Linux) Carry(ctx context.Context, fromPool, to string) (Leftover, error
 			return Leftover{}, err
 		}
 		left.Set = a
-	} else if b := dataset(to); b != "" && a == "" {
-		if l, _ := os.ReadDir(filepath.Join(src, "overlay2")); len(l) > 1 {
-			return Leftover{}, fmt.Errorf("the images are kept in folders on %s, and Docker keeps them with ZFS on %s, so they can't be moved there", fromPool, to)
-		}
 	}
 	if err := os.Rename(src, dst); err == nil { // the same filesystem
 		return left, nil
@@ -111,6 +108,31 @@ func (l *Linux) Carry(ctx context.Context, fromPool, to string) (Leftover, error
 	}
 	left.Home = src
 	return left, nil
+}
+
+// volumes takes only Docker's volumes along, when its images are kept another way on the new
+// pool. They are loaded again, and the containers made anew, as after any change of the pool.
+// The old folder stays, with images that may have been made here and can't be loaded again.
+func (l *Linux) volumes(src, dst string) (Leftover, error) {
+	part := dst + ".part"
+	os.RemoveAll(part)
+	if err := os.Mkdir(part, 0o710); err != nil {
+		return Leftover{}, err
+	}
+	if _, err := os.Lstat(filepath.Join(src, "volumes")); err == nil {
+		var said bytes.Buffer
+		c := exec.Command("cp", "-a", "--", filepath.Join(src, "volumes"), part+"/volumes")
+		c.Stderr = &said
+		if err := c.Run(); err != nil {
+			os.RemoveAll(part)
+			return Leftover{}, fmt.Errorf("the volumes can't be copied: %s", cmp.Or(strings.TrimSpace(said.String()), err.Error()))
+		}
+	}
+	if err := os.Rename(part, dst); err != nil {
+		os.RemoveAll(part)
+		return Leftover{}, err
+	}
+	return Leftover{Kept: src}, nil
 }
 
 // sendAll copies the datasets below a to b, with their snapshots and clones.

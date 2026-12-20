@@ -8,7 +8,7 @@ import { Card, Field, Note, Select, Sure, useDo, Wrong } from "./ui";
 import { word } from "./words";
 
 /** What ArkNAS keeps in it, by name. */
-const whats = (): Record<string, string> => ({ packages: word("Drivers and tools"), python: word("Libraries for Python"), history: word("History of the dashboard"), drives: word("Health history of the drives"), logs: word("Logs"), "README.txt": word("What this folder is") });
+const whats = (): Record<string, string> => ({ packages: word("Drivers and tools"), python: word("Libraries for Python"), history: word("History of the dashboard"), drives: word("Health history of the drives"), logs: word("Logs"), containers: word("Docker's files"), vms: word("Firmware of virtual machines"), "README.txt": word("What this folder is") });
 const what = (x: T.SystemItem) => whats()[x.name] ?? (x.name.endsWith(".update") ? word("Update of ArkNAS") : "");
 
 export function SystemFolder({ me }: Page) {
