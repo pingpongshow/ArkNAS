@@ -1493,7 +1493,7 @@ def docker(cuts=8, new=False):
             time.sleep(.5)
         return "it takes too long"
     get = lambda port=8081: v(f"curl -s -m 5 http://localhost:{port}/version")
-    s, r = b("PUT", "/docker/settings", {"enabled": True}); check(s == 409, f"without a pool it can't be switched on {s} {r}")
+    s, r = b("PUT", "/docker/settings", {"enabled": True}); b("PUT", "/docker/settings", {"enabled": False}); check(s == 200 and r["pool"] == "cache", f"without a pool of its own it takes the system folder's {s} {r}")
     s, r = b("PUT", "/docker/settings", {"enabled": True, "pool": "cache", "networks": [{"name": "proxy", "driver": "bridge", "subnet": "172.30.0.0/24"}, {"name": "lan", "driver": "macvlan", "parent": v("ls /sys/class/net | grep ^e | head -1"), "subnet": "192.168.77.0/24", "gateway": "192.168.77.1"}]}); d = look(lambda d: d["state"] == "running"); nets = v("docker network ls --format '{{.Name}} {{.Driver}}'")
     check(s == 200 and d["state"] == "running" and "proxy bridge" in nets and "lan macvlan" in nets, f"Docker runs, with its networks {s} {d['state']} {d.get('why')} " + v("docker info --format '{{.Driver}} {{.DockerRootDir}} {{.DefaultRuntime}}'"))
     # Each container notes if it ever begins without the file that has to be in its folder.
@@ -1541,7 +1541,7 @@ def docker(cuts=8, new=False):
     for i in range(cuts):
         reg.make("web", f"v{i}", 8000000); said = b("POST", "/docker/apps/site/update"); t = random.uniform(6, 16) if i % 4 else 0.6; time.sleep(t); v("sync") if i % 2 else None; p.v.kill(); p.on(); tunnel(); d = look(runs("site", "two"), 180)
         names, ver = v("docker ps -a --format '{{.Names}}'").split("\n"), get(8082); seen.append((round(t, 1), ver, said[0] if said[0] == 200 else said))
-        if not (runs("site", "two")(d) and sorted(n for n in names if "group" not in n) == ["site", "two"] and ver in (f"v{i}", "two", "calm", *[f"v{j}" for j in range(i)])): bad = f"{i}: {t} {names} {ver} {[(a['name'], a['state'], a.get('why')) for a in d['apps']]}"; break
+        if not (runs("site", "two")(d) and sorted(n for n in names if "group" not in n) == ["site", "two"] and ver in (f"v{i}", "two", "calm", *[f"v{j}" for j in range(i)])): bad = f"{i}: {t} {names} {ver} {[(a['name'], a['state'], a.get('why')) for a in d['apps']]}"; print(v("docker network inspect bridge; docker ps -a --format '{{.Names}} {{.ID}} {{.Status}} {{.Ports}}'; ss -ltnp | grep 8082; journalctl -b -u arknas-docker --no-pager | grep -iE 'sandbox|endpoint|8082|cleanup|restor' | tail -40", 60)); break
     check(not bad and "v" in str(seen), f"power cuts while an app is replaced {bad} {seen}")
     r = v("cat /mnt/cache/appdata/web/empty /mnt/cache/appdata/two/empty"); check(r == "new\nnew", f"no container ever began without its files: {r!r}")
     if not new:

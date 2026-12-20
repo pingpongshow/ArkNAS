@@ -119,6 +119,7 @@ func (l *Linux) Up(s Daemon) error {
 	}
 	run("systemctl", "reset-failed", unit)
 	run("systemctl", "start", "docker.slice")
+	_, was := run("systemctl", "is-active", "--quiet", unit) // nil if it runs already
 	if _, err := run("systemctl", "start", unit); err != nil {
 		why, _ := run("journalctl", "-u", unit, "-n", "20", "-o", "cat", "--no-pager")
 		for _, w := range strings.Split(why, "\n") { // its own reason
@@ -128,7 +129,27 @@ func (l *Linux) Up(s Daemon) error {
 		}
 		return err
 	}
+	// After a power cut Docker brings back the ports of the containers that ran, and keeps them
+	// even though it removes what they were for: no container could use those ports until
+	// Docker starts again. No container runs yet, so a restart costs nothing.
+	if was != nil && proxies() > 0 {
+		if _, err := run("systemctl", "restart", unit); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// proxies counts Docker's programs that pass ports to containers.
+func proxies() int {
+	n := 0
+	ds, _ := os.ReadDir("/proc")
+	for _, d := range ds {
+		if b, err := os.ReadFile("/proc/" + d.Name() + "/comm"); err == nil && strings.TrimSpace(string(b)) == "docker-proxy" {
+			n++
+		}
+	}
+	return n
 }
 
 // Down ends Docker with all containers.
