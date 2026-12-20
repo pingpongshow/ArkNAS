@@ -175,6 +175,7 @@ type Manager struct {
 	runs    map[string]*going
 	plugged map[string]bool // drives that were connected at the last look
 	drives  []Plugged
+	looked  time.Time // when drives was read
 	held    int
 	first   bool
 	kick    chan struct{}
@@ -756,7 +757,7 @@ func (m *Manager) Tick(ctx context.Context) {
 				}
 			}
 		}
-		m.plugged, m.drives, m.first = here, drives, true
+		m.plugged, m.drives, m.first, m.looked = here, drives, true, time.Now()
 	}
 	if m.held > 0 || ctx.Err() != nil {
 		return
@@ -1128,6 +1129,17 @@ type View struct {
 
 func (m *Manager) View() View {
 	checking := m.Host.Checking()
+	// The page sees drives as they are now: one that just became part of a pool isn't offered.
+	m.mu.Lock()
+	old := time.Since(m.looked) > 3*time.Second
+	m.mu.Unlock()
+	if old {
+		if ds, err := m.Host.Plugged(); err == nil {
+			m.mu.Lock()
+			m.drives, m.looked = ds, time.Now()
+			m.mu.Unlock()
+		}
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	s := clone(m.set)

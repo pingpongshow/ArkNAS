@@ -19,7 +19,6 @@ storage-inner 21869abfabaa 2026-12-13
 storage-names e59075cc6313 2026-12-13
 storage-hole af681b682072 2026-12-13
 storage-trialzfs a6778c9a259f 2026-12-13
-storage-boxsave 020a378fd180 2026-12-13
 storage-around 0681c1ad620c 2026-12-13
 storage-nvidia 34d9f0cce213 2026-12-13
 storage-datasets 47b6395a426c 2026-12-13
@@ -98,3 +97,4 @@ storage-dockerparts c9e91fff4047 2026-12-16
 storage-appformat ef9122652ab9 2026-12-17
 drives e182bcc72e15 2026-12-18
 power-plug e25a0bbe8588 2026-12-18
+storage-boxsave 1a19871a485c 2026-12-19
