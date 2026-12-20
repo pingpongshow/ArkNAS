@@ -26,6 +26,7 @@ func (f *shelf) Folder() (string, error) {
 	return f.dir, nil
 }
 func (f *shelf) Found() string         { return f.dir }
+func (f *shelf) OnPool() string        { return f.dir }
 func (f *shelf) Hold(why string)       { f.held = append(f.held, why) }
 func (f *shelf) Make(dir string) error { return os.MkdirAll(dir, 0o755) }
 

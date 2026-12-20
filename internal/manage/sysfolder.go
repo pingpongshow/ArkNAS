@@ -31,6 +31,7 @@ import (
 type SystemPlace interface {
 	Folder() (string, error) // made if it's missing
 	Found() string           // as it was found last, without looking
+	OnPool() string          // the folder if it's on a pool, without making it
 	Hold(why string)         // makes it unusable while it's moved; "" ends that
 	Make(dir string) error   // makes a folder for it, for root only
 }
@@ -199,6 +200,15 @@ func (s *Server) SystemDir() (string, error) {
 		s.System.told(d)
 	}
 	return d, err
+}
+
+// SystemOnPool is the system folder if it's on a pool, or "": Docker's files and the machines'
+// firmware follow it. Asking makes nothing.
+func (s *Server) SystemOnPool() string {
+	if s.System == nil || s.System.Place == nil {
+		return ""
+	}
+	return s.System.Place.OnPool()
 }
 
 // told writes down the system folder for the program that keeps the log at a shutdown.

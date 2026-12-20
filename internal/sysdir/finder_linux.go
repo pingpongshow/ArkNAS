@@ -2,6 +2,7 @@ package sysdir
 
 import (
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -20,11 +21,14 @@ type Finder struct {
 	// Chosen is the folder the administrator chose, or "" to find it as the package says.
 	Chosen func() string
 
-	mu   sync.Mutex
-	last string    // the folder, once it was found
-	why  error     // why it wasn't found
-	at   time.Time // when it was looked for
-	held string    // why it can't be used while it's moved
+	mu    sync.Mutex
+	last  string    // the folder, once it was found
+	why   error     // why it wasn't found
+	at    time.Time // when it was looked for
+	held  string    // why it can't be used while it's moved
+	pools []string  // the pools, as they were when it was looked for
+	peek  string    // what OnPool found itself
+	seen  time.Time
 }
 
 func (f *Finder) chosen() string {
@@ -47,6 +51,32 @@ func (f *Finder) Found() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.last
+}
+
+// OnPool is the folder if it's on a pool, without making anything: where Docker's files and
+// the machines' firmware go. It's "" while it's moved, isn't known yet or is on a disk of the
+// array, so that asking never puts the folder somewhere before the pools are there.
+func (f *Finder) OnPool() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.held != "" {
+		return ""
+	}
+	if c := f.chosen(); c != "" { // only ever a pool
+		return c
+	}
+	d := f.last
+	if d == "" {
+		if time.Since(f.seen) >= 30*time.Second {
+			f.seen = time.Now()
+			f.peek, f.pools, _ = f.pick()
+		}
+		d = f.peek
+	}
+	if name, _, _ := strings.Cut(strings.TrimPrefix(d, "/mnt/"), "/"); strings.HasPrefix(d, "/mnt/") && slices.Contains(f.pools, name) {
+		return d
+	}
+	return ""
 }
 
 // Folder is the folder "system", made if it's missing, such as /mnt/data/system.
@@ -82,7 +112,8 @@ func (f *Finder) Folder() (string, error) {
 		return "", f.why
 	}
 	f.at = time.Now()
-	d, err := f.pick()
+	d, pools, err := f.pick()
+	f.pools = pools
 	if err == nil {
 		if why := f.Ready(d); why != "" {
 			err = errorf(why)
@@ -94,14 +125,17 @@ func (f *Finder) Folder() (string, error) {
 	return d, err
 }
 
-func (f *Finder) pick() (string, error) {
+// pick finds the folder, and says which pools there are.
+func (f *Finder) pick() (string, []string, error) {
 	var spots []Spot
 	var ps []api.Pool
+	var pools []string
 	if err := f.Storage.Do("GET", "/pools", nil, &ps); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	for _, p := range ps {
 		if p.Known {
+			pools = append(pools, p.Name)
 			s := Spot{Name: p.Name, Pool: true}
 			if p.State == "open" {
 				s.Dir = "/mnt/" + p.Name
@@ -111,7 +145,7 @@ func (f *Finder) pick() (string, error) {
 	}
 	var a api.Array
 	if err := f.Storage.Do("GET", "/array", nil, &a); err != nil {
-		return "", err
+		return "", pools, err
 	}
 	for _, s := range a.Slots {
 		if !s.Parity {
@@ -122,7 +156,8 @@ func (f *Finder) pick() (string, error) {
 	if f.Docker != nil {
 		docker = f.Docker()
 	}
-	return Pick(spots, docker, func(p string) bool { _, err := os.Lstat(p); return err == nil })
+	d, err := Pick(spots, docker, func(p string) bool { _, err := os.Lstat(p); return err == nil })
+	return d, pools, err
 }
 
 // Make makes a folder for it, for root only, with the README.
