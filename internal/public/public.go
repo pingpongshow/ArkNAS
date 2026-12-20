@@ -272,7 +272,7 @@ func (m *Manager) View() View {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	v := View{Settings: m.s, Seen: []Seen{}, Local: []string{}}
-	v.Names = slices.Clone(v.Names)
+	v.Names = append([]Name{}, v.Names...) // [] rather than null on the page when there are none
 	for _, n := range m.s.Names {
 		x := Seen{Name: n}
 		if st := m.state[n.Host]; st != nil {

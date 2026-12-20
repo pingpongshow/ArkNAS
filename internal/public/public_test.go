@@ -157,3 +157,17 @@ func TestRecords(t *testing.T) {
 		}
 	}
 }
+
+// A server with no public names gives the page empty lists, not null.
+func TestViewEmpty(t *testing.T) {
+	m := &Manager{File: filepath.Join(t.TempDir(), "public.toml")}
+	if err := m.Load(); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(m.View())
+	for _, k := range []string{`"names":[]`, `"seen":[]`, `"local":[]`} {
+		if !strings.Contains(string(b), k) {
+			t.Errorf("%s not in %s", k, b)
+		}
+	}
+}
