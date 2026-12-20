@@ -61,6 +61,12 @@ func (m *Manager) Routes(only []string) (out []mover.Route, not []mover.Stayed) 
 			}
 			continue
 		}
+		if n == System { // the server's own files, such as Docker's, stay where the system folder is
+			if len(only) > 0 {
+				no("the server keeps its own files there, and moves them itself")
+			}
+			continue
+		}
 		if why := lacks(s, st); why != "" {
 			no(why)
 			continue
