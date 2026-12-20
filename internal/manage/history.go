@@ -1,8 +1,6 @@
 package manage
 
 import (
-	"bytes"
-	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -20,10 +18,11 @@ import (
 	"arrayinspect/internal/api"
 	"arrayinspect/internal/history"
 	"arrayinspect/internal/rest"
+	"arrayinspect/internal/sysdir"
 )
 
-// Graphs is where the history of values is kept: in a hidden folder of a pool, which isn't a
-// share, and never on the boot stick or on the array, whose disks it would keep awake.
+// Graphs is where the history of values is kept: in the folder "history" of the system
+// folder, never on the boot stick.
 type Graphs struct {
 	File    string
 	Persist func() error
@@ -38,19 +37,17 @@ type Graphs struct {
 	busy    sync.Mutex
 	last    *sample
 	drives  driveHist
+	adopted bool // the files of earlier versions were looked for
 }
 
-// GraphsSettings say which pool keeps it. Empty is the pool of the share system, or the first one.
+// GraphsSettings are kept for later. Earlier versions chose a pool here.
 type GraphsSettings struct {
-	Schema int    `toml:"schema" json:"-"`
-	Pool   string `toml:"pool,omitempty" json:"pool"`
+	Schema int `toml:"schema" json:"-"`
 }
 
 // GraphsView is for the settings page.
 type GraphsView struct {
 	GraphsSettings
-	Pools  []string      `json:"pools"`  // those that can keep it
-	Usual  string        `json:"usual"`  // the one taken when none is chosen
 	Folder string        `json:"folder"` // where it is now
 	State  history.State `json:"state"`
 }
@@ -61,7 +58,8 @@ type Lines map[string]history.Line
 const (
 	sampleEvery = time.Minute
 	flushEvery  = 15 * time.Minute
-	historyDir  = ".arknas/history" // a share's name can't begin with a dot
+	historyDir  = "history" // in the system folder
+	oldDir      = ".arknas" // where earlier versions kept it, at the top of a pool
 )
 
 func (k *Graphs) Load() error {
@@ -81,55 +79,38 @@ func (k *Graphs) Load() error {
 	return nil
 }
 
-// usual picks the pool for the history: the one that has the share system, else the first
-// open one.
-func usual(ps []api.Pool, shares *api.Shares) string {
-	if shares != nil {
-		for _, s := range shares.Shares {
-			if p, ok := strings.CutPrefix(s.Place.Primary, "pool:"); ok && s.Name == "system" {
-				return p
-			}
-		}
+// HistoryPlace is the folder, in the system folder.
+func (s *Server) HistoryPlace() (string, error) {
+	dir, err := s.SystemDir()
+	if err != nil {
+		return "", err
 	}
-	for _, p := range ps {
-		if p.Known && p.State == "open" {
-			return p.Name
-		}
-	}
-	return ""
+	return filepath.Join(dir, historyDir), nil
 }
 
-// HistoryPlace finds the folder, if its pool is open.
-func (s *Server) HistoryPlace() (string, error) {
-	k := s.Graphs
-	k.mu.Lock()
-	want := k.set.Pool
-	k.mu.Unlock()
-	if s.api == nil {
-		return "", errors.New("the storage service doesn't answer")
-	}
-	var ps []api.Pool
-	if err := s.api.Do("GET", "/pools", nil, &ps); err != nil {
-		return "", errors.New("the storage service doesn't answer")
-	}
-	if want == "" {
-		var sh api.Shares
-		if s.api.Do("GET", "/shares", nil, &sh) != nil {
-			return "", errors.New("the storage service doesn't answer")
+// adopt takes what earlier versions kept at the top of a pool into the system folder sys,
+// once: the history and the drives' health. A file the folder has already stays where it was.
+func (s *Server) adopt(sys string) {
+	for _, p := range s.openPools() {
+		old := filepath.Join("/mnt", p, oldDir)
+		if st, err := os.Lstat(old); err != nil || !st.IsDir() {
+			continue
 		}
-		want = usual(ps, &sh)
+		for _, n := range []string{historyDir, "drives"} {
+			if st, err := os.Lstat(filepath.Join(old, n)); err != nil || !st.IsDir() {
+				continue
+			}
+			moved, err := sysdir.Gather(filepath.Join(old, n), filepath.Join(sys, n))
+			if err != nil {
+				log.Printf("%s/%s stays there: %v", old, n, err)
+			}
+			if len(moved) > 0 {
+				log.Printf("%d files of %s/%s are now in %s", len(moved), old, n, sys)
+			}
+			os.Remove(filepath.Join(old, n)) // only if it's empty
+		}
+		os.Remove(old)
 	}
-	if want == "" {
-		return "", errors.New("there is no pool for it. It's only kept until the server restarts")
-	}
-	i := slices.IndexFunc(ps, func(p api.Pool) bool { return p.Name == want })
-	if i < 0 {
-		return "", fmt.Errorf("the pool %s isn't there", want)
-	}
-	if ps[i].State != "open" || ps[i].Mounted == "" {
-		return "", fmt.Errorf("the pool %s isn't open", want)
-	}
-	return filepath.Join(ps[i].Mounted, historyDir), nil
 }
 
 // asleep says whether a drive of the pool with dir sleeps, so that writing would wake it.
@@ -205,6 +186,13 @@ func (s *Server) historyFlush(now time.Time, end bool) {
 	k.mu.Unlock()
 	if err != nil {
 		return
+	}
+	k.mu.Lock()
+	adopt := !k.adopted
+	k.adopted = true
+	k.mu.Unlock()
+	if adopt {
+		s.adopt(filepath.Dir(dir))
 	}
 	if !end && !long && s.historyAsleep(dir) {
 		return
@@ -390,36 +378,6 @@ func historyRoutes() []Route {
 		r("GET", "/history/settings", "Where the history is kept.", read, nil, GraphsView{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
 			return s.graphsView(), nil
 		}),
-		r("PUT", "/history/settings", "Chooses the pool for the history. What was kept on another one stays there.", change, GraphsSettings{}, GraphsView{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
-			var x GraphsSettings
-			if err := rest.Read(q, &x); err != nil {
-				return nil, err
-			}
-			v := s.graphsView()
-			if x.Pool != "" && !slices.Contains(v.Pools, x.Pool) {
-				return nil, rest.Invalid("the pool %s can't keep it: it has to be open", x.Pool)
-			}
-			k := s.Graphs
-			x.Schema = 1
-			var b bytes.Buffer
-			if err := toml.NewEncoder(&b).Encode(x); err != nil {
-				return nil, err
-			}
-			if err := os.WriteFile(k.File, b.Bytes(), 0o644); err != nil {
-				return nil, err
-			}
-			if k.Persist != nil {
-				if err := k.Persist(); err != nil {
-					return nil, err
-				}
-			}
-			k.mu.Lock()
-			k.set, k.flushed = x, time.Time{}
-			k.mu.Unlock()
-			// The new place gets all that is in memory at the next write; the old files stay.
-			k.Store.Moved()
-			return s.graphsView(), nil
-		}),
 		r("DELETE", "/history", "Deletes the whole history, also its files.", change, nil, GraphsView{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
 			if err := s.Graphs.Store.Forget(); err != nil {
 				return nil, refuse(err)
@@ -432,20 +390,8 @@ func historyRoutes() []Route {
 func (s *Server) graphsView() GraphsView {
 	k := s.Graphs
 	k.mu.Lock()
-	v := GraphsView{GraphsSettings: k.set, Pools: []string{}}
+	v := GraphsView{GraphsSettings: k.set}
 	k.mu.Unlock()
-	var ps []api.Pool
-	var sh api.Shares
-	if s.api != nil && s.api.Do("GET", "/pools", nil, &ps) == nil {
-		for _, p := range ps {
-			if p.Known && p.State == "open" && p.Mounted != "" {
-				v.Pools = append(v.Pools, p.Name)
-			}
-		}
-		if s.api.Do("GET", "/shares", nil, &sh) == nil {
-			v.Usual = usual(ps, &sh)
-		}
-	}
 	if dir, err := s.HistoryPlace(); err == nil {
 		v.Folder = dir
 	}

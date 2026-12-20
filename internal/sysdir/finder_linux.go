@@ -17,17 +17,58 @@ type Finder struct {
 	Docker func() string
 	// Ready says why a folder below /mnt can't be used now, or "".
 	Ready func(path string) string
+	// Chosen is the folder the administrator chose, or "" to find it as the package says.
+	Chosen func() string
 
 	mu   sync.Mutex
 	last string    // the folder, once it was found
 	why  error     // why it wasn't found
 	at   time.Time // when it was looked for
+	held string    // why it can't be used while it's moved
+}
+
+func (f *Finder) chosen() string {
+	if f.Chosen == nil {
+		return ""
+	}
+	return f.Chosen()
+}
+
+// Hold makes the folder unusable while it's moved, saying why. "" ends that, and it's looked
+// for again.
+func (f *Finder) Hold(why string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.held, f.last, f.why = why, "", nil
+}
+
+// Found is the folder as it was found last, without looking or making it.
+func (f *Finder) Found() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.last
 }
 
 // Folder is the folder "system", made if it's missing, such as /mnt/data/system.
 func (f *Finder) Folder() (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.held != "" {
+		return "", errorf(f.held)
+	}
+	if c := f.chosen(); c != "" { // never another one, even while it can't be used
+		if c != f.last {
+			f.last, f.why = "", nil
+		}
+		if why := f.Ready(c); why != "" {
+			return c, errorf(why)
+		}
+		if err := f.make(c); err != nil {
+			return c, err
+		}
+		f.last = c
+		return c, nil
+	}
 	if f.last != "" {
 		if why := f.Ready(f.last); why != "" {
 			return f.last, errorf(why)
@@ -83,6 +124,9 @@ func (f *Finder) pick() (string, error) {
 	}
 	return Pick(spots, docker, func(p string) bool { _, err := os.Lstat(p); return err == nil })
 }
+
+// Make makes a folder for it, for root only, with the README.
+func (f *Finder) Make(dir string) error { return f.make(dir) }
 
 // make makes the folder for root only, and says what it is in it.
 func (f *Finder) make(dir string) error {

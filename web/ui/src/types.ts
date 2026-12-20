@@ -2419,16 +2419,9 @@ export interface GraphicsPart {
   total: number;
 }
 
-export interface GraphsSettings {
-  pool: string;
-}
-
 export interface GraphsView {
   folder: string;
-  pool: string;
-  pools: string[];
   state: HistoryState;
-  usual: string;
 }
 
 export interface GuestDrive {
@@ -2665,7 +2658,6 @@ export interface JournalSettings {
   port: number;
   receive: boolean;
   send: string;
-  share: string;
   stick_until?: string;
   to: string;
 }
@@ -2688,7 +2680,6 @@ export interface JournalView {
   send: string;
   send_why?: string;
   sent: number;
-  share: string;
   stick_until?: string;
   stick_why?: string;
   take_why?: string;
@@ -4417,6 +4408,26 @@ export interface System {
   networks: Net[];
   now: string;
   version: string;
+}
+
+export interface SystemFolderView {
+  failed?: string;
+  folder: string;
+  items: SystemItem[];
+  moving: boolean;
+  now: string;
+  pools: string[];
+  why?: string;
+}
+
+export interface SystemItem {
+  bytes: number;
+  name: string;
+  what: string;
+}
+
+export interface SystemSettings {
+  folder: string;
 }
 
 export interface TailBoxes {

@@ -59,7 +59,7 @@ func TestFrame(t *testing.T) {
 }
 
 func TestValid(t *testing.T) {
-	for _, f := range []func(*Settings){func(s *Settings) { s.Send = "udp" }, func(s *Settings) { s.Send, s.To = "tcp", "a b" }, func(s *Settings) { s.Keep = true }, func(s *Settings) { s.Share = "../etc" }, func(s *Settings) { s.Listen = 0 }, func(s *Settings) { s.Days = 0 }} {
+	for _, f := range []func(*Settings){func(s *Settings) { s.Send = "udp" }, func(s *Settings) { s.Send, s.To = "tcp", "a b" }, func(s *Settings) { s.Listen = 0 }, func(s *Settings) { s.Days = 0 }} {
 		s := Usual()
 		if s.Valid() != nil {
 			t.Fatal("the usual ones are right")
@@ -76,17 +76,17 @@ func TestWrite(t *testing.T) {
 	outside := filepath.Join(t.TempDir(), "x")
 	os.WriteFile(outside, nil, 0o644)
 	for range 2 {
-		if err := write(d, "s", "attic", day, []string{"a\n", "b\n"}); err != nil {
+		if err := write(d+"/s", "attic", day, []string{"a\n", "b\n"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if b, _ := os.ReadFile(d + "/s/logs/attic/2026-12-13.log"); string(b) != "a\nb\na\nb\n" {
 		t.Errorf("%q", b)
 	}
-	// Somebody who can write to the share puts links in the way.
+	// Links in the way are never followed.
 	os.Symlink(outside, d+"/s/logs/attic/2026-12-14.log")
 	os.Symlink(filepath.Dir(outside), d+"/s/logs/evil")
-	if write(d, "s", "attic", day.AddDate(0, 0, 1), []string{"a\n"}) == nil || write(d, "s", "evil", day, []string{"a\n"}) == nil {
+	if write(d+"/s", "attic", day.AddDate(0, 0, 1), []string{"a\n"}) == nil || write(d+"/s", "evil", day, []string{"a\n"}) == nil {
 		t.Error("it followed a link")
 	}
 	if b, _ := os.ReadFile(outside); len(b) != 0 {
@@ -98,7 +98,7 @@ func TestWrite(t *testing.T) {
 		os.WriteFile(d+"/s/logs/attic/"+n+".log", make([]byte, (i+1)*300<<10), 0o644)
 	}
 	os.WriteFile(d+"/s/logs/attic/mine.txt", nil, 0o644)
-	if err := tidy(d, Settings{Share: "s", Days: 30, MB: 2}, day); err != nil {
+	if err := tidy(d+"/s", Settings{Days: 30, MB: 2}, day); err != nil {
 		t.Fatal(err)
 	}
 	in, _ := os.ReadDir(d + "/s/logs/attic")
@@ -117,7 +117,8 @@ func TestSendAndTake(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer l.Close()
-	m := &Manager{File: filepath.Join(t.TempDir(), "log.toml"), Mnt: t.TempDir(), Server: func() string { return "attic" }, Log: func(s string) { t.Log(s) }}
+	top := filepath.Join(t.TempDir(), "system")
+	m := &Manager{File: filepath.Join(t.TempDir(), "log.toml"), Place: func() (string, error) { return top, nil }, Server: func() string { return "attic" }, Log: func(s string) { t.Log(s) }}
 	m.Follow = func(ctx context.Context, after string, each func([]byte)) error {
 		if after == "" {
 			for i, p := range []int{6, 3, 7} {
@@ -135,11 +136,8 @@ func TestSendAndTake(t *testing.T) {
 	free := x.LocalAddr().(*net.UDPAddr).Port
 	x.Close()
 	s := Usual()
-	s.Send, s.To, s.Port, s.Receive, s.Listen, s.Share = "tcp", "127.0.0.1", l.Addr().(*net.TCPAddr).Port, true, free, "s"
-	if m.Set(s) == nil {
-		t.Fatal("this share isn't there")
-	}
-	os.Mkdir(m.Mnt+"/s", 0o755)
+	s.Send, s.To, s.Port, s.Receive, s.Listen = "tcp", "127.0.0.1", l.Addr().(*net.TCPAddr).Port, true, free
+	os.Mkdir(top, 0o755)
 	if err := m.Set(s); err != nil {
 		t.Fatal(err)
 	}
@@ -179,5 +177,13 @@ func TestSendAndTake(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Error("it doesn't end")
+	}
+	// What waited is written at the end, in the system folder.
+	day := time.Now().Format("2006-01-02")
+	if b, _ := os.ReadFile(filepath.Join(top, "logs", "127.0.0.1", day+".log")); strings.Count(string(b), "hello") != 2 {
+		t.Errorf("%q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(top, "logs", "attic", day+".log")); !strings.Contains(string(b), "line 2") {
+		t.Errorf("%q", b)
 	}
 }

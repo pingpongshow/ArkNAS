@@ -11,20 +11,11 @@ import (
 	"time"
 )
 
-func same(a, b fs.FileInfo) bool {
-	x, ok1 := a.Sys().(*syscall.Stat_t)
-	y, ok2 := b.Sys().(*syscall.Stat_t)
-	return ok1 && ok2 && x.Dev == y.Dev
-}
-
-// nobody and users are who files in shares belong to.
-const nobody, users = 99, 100
-
-// write adds lines to the files of a day. Files are only open for this moment, so that
-// storage can be stopped at any time. People can write to shares, so nothing here follows a
-// link that they may have put in the way.
-func write(mnt, share, name string, day time.Time, lines []string) (err error) {
-	r, err := os.OpenRoot(mnt + "/" + share)
+// write adds lines to the files of a day in the folder top, the system folder. Files are
+// only open for this moment, so that storage can be stopped at any time. Nothing here follows
+// a link.
+func write(top, name string, day time.Time, lines []string) (err error) {
+	r, err := os.OpenRoot(top)
 	if err != nil {
 		return err
 	}
@@ -32,18 +23,17 @@ func write(mnt, share, name string, day time.Time, lines []string) (err error) {
 	at := ""
 	for _, d := range []string{Folder, name} {
 		at = path.Join(at, d)
-		if err := r.Mkdir(at, 0o755); err == nil {
-			own(r, at)
-		} else if x, e := r.Lstat(at); e != nil || !x.IsDir() {
-			return fmt.Errorf("%s in the share %s isn't a folder", at, share)
+		if err := r.Mkdir(at, 0o755); err != nil {
+			if x, e := r.Lstat(at); e != nil || !x.IsDir() {
+				return fmt.Errorf("%s in %s isn't a folder", at, top)
+			}
 		}
 	}
 	file := path.Join(at, day.Format("2006-01-02")+".log")
 	x, err := r.Lstat(file)
 	if err == nil && !x.Mode().IsRegular() {
-		return fmt.Errorf("%s in the share %s isn't a file", file, share)
+		return fmt.Errorf("%s in %s isn't a file", file, top)
 	}
-	fresh := err != nil
 	f, err := r.OpenFile(file, os.O_WRONLY|os.O_APPEND|os.O_CREATE|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0o644)
 	if err != nil {
 		return err
@@ -53,18 +43,8 @@ func write(mnt, share, name string, day time.Time, lines []string) (err error) {
 			err = e
 		}
 	}()
-	if fresh {
-		f.Chown(nobody, users)
-	}
 	_, err = f.WriteString(strings.Join(lines, ""))
 	return err
-}
-
-func own(r *os.Root, at string) {
-	if d, err := r.Open(at); err == nil {
-		d.Chown(nobody, users)
-		d.Close()
-	}
 }
 
 type file struct {
@@ -98,8 +78,8 @@ func files(r *os.Root) map[string][]file {
 
 // tidy removes files that are too old, or that are more than a device may have. The file of
 // today stays, because it can't be larger than that itself.
-func tidy(mnt string, s Settings, now time.Time) error {
-	r, err := os.OpenRoot(mnt + "/" + s.Share)
+func tidy(top string, s Settings, now time.Time) error {
+	r, err := os.OpenRoot(top)
 	if err != nil {
 		return err
 	}

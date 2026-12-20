@@ -67,7 +67,7 @@ covers() { case $1 in
   storage-inside) echo "internal/stick internal/manage/start.go cmd/arknas-system os/image/inside.sh os/image/initramfs test/os/storage.py test/os/vm.py";;
   storage-boot) echo "internal/bootopt internal/stick internal/vm internal/manage/boot.go os/image/grub.cfg os/image/initramfs cmd/arknas-system test/os/storage.py";;
   storage-files) echo "internal/files internal/appstore internal/manage/files.go internal/manage/store.go test/os/storage.py";;
-  storage-fine) echo "internal/journal internal/manage/power.go internal/lan/lan.go test/os/storage.py";;
+  storage-fine) echo "internal/journal internal/sysdir internal/manage/sysfolder.go internal/manage/history.go internal/manage/power.go internal/lan/lan.go test/os/storage.py";;
   storage-catalogue) echo "internal/appstore internal/manage/store.go internal/manage/compose.go internal/manage/docker.go internal/firewall internal/docker/app.go test/os/storage.py";;
   storage-bundle) echo "internal/docker/seen.go internal/manage/docker.go test/os/storage.py";;
   storage-hole) echo "internal/names/pihole.go test/os/storage.py";;

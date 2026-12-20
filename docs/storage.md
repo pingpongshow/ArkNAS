@@ -111,7 +111,7 @@ Snapshots aren't a backup: they are lost with the pool.
 - Each disk's menu: "Test the drive …" (array) or "Test its health …" (pools and other drives) runs a SMART short or long test. "All about the drive" has "All readings".
 - Disks in a group spin up together, so files spread over several disks don't wait several times.
 - "All about the drive" also has **Health history**: one reading a day while the drive is awake, and one after each of its tests, kept for years (about 25 KB a year per drive). It shows how replaced (reallocated) sectors, unreadable (pending) sectors, uncorrectable errors and transfer (CRC) errors went from the first reading to now, charts of temperature and, for SSDs, wear and spare blocks, and a verdict: "No worsening", "Watch it" or "Getting worse". As Backblaze found, any growth of replaced, pending or uncorrectable sectors makes a failure far more likely, so that counts as getting worse; so do a failed test, 100 % wear and few spare blocks. Watch it means sectors that were replaced long ago, rising transfer errors (usually the cable), 90 % wear, or a week that ran 5 °C warmer than the month before. Sleeping drives are never woken for it.
-- The history is in `.arknas/drives` beside the dashboard's history (Settings, History), one CSV file per drive that any computer can open. New bad sectors, errors and failed tests are told as before; SSDs that are 90 % worn or low on spare blocks are told too.
+- The history is in the folder `drives` of the system folder (Settings, System folder), one CSV file per drive that any computer can open. New bad sectors, errors and failed tests are told as before; SSDs that are 90 % worn or low on spare blocks are told too.
 
 ## Move files between disks
 

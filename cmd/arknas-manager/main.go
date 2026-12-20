@@ -301,6 +301,11 @@ func run() error {
 		Host: &docker.Linux{Storage: patient(), Run: "/run/arknas/docker"}, Log: func(s string) { log.Print(s) }}
 	boxes.Pool = boxes.Host.(*docker.Linux).Pool
 	system := &sysdir.Finder{Storage: patient(), Ready: place, Docker: func() string { return boxes.Settings().Pool }}
+	s.System = &manage.SystemFolder{File: filepath.Join(config, "system.toml"), Persist: persist, Place: system}
+	if err := s.System.Load(); err != nil {
+		log.Print(err)
+	}
+	system.Chosen = s.System.Chosen
 	boxes.Shipped = appstore.Picture
 	boxes.Home = func() (out []string) {
 		for _, a := range (&names.Avahi{}).Addresses() {
@@ -485,7 +490,7 @@ func run() error {
 	if err := s.Public.Load(); err != nil {
 		log.Print(err)
 	}
-	records := &journal.Manager{File: filepath.Join(config, "log.toml"), Mark: filepath.Join(private, "log.mark"), Mnt: "/mnt/user", Server: host.Name, Persist: persist, Log: func(s string) { log.Print(s) }, Follow: journal.Journal, Taken: manage.Taken, Runs: journal.Stick(s.Start)}
+	records := &journal.Manager{File: filepath.Join(config, "log.toml"), Mark: filepath.Join(private, "log.mark"), Place: s.SystemDir, Server: host.Name, Persist: persist, Log: func(s string) { log.Print(s) }, Follow: journal.Journal, Taken: manage.Taken, Runs: journal.Stick(s.Start)}
 	if err := records.Load(); err != nil {
 		log.Print(err)
 	}

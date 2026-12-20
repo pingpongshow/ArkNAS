@@ -3,7 +3,7 @@ import type { Page } from "./main";
 import { useState } from "preact/hooks";
 import { bytes, call, day, degrees, hour, number, sentence, useGet } from "./api";
 import type * as T from "./types";
-import { Card, Dialog, Field, Select, Sides, Sure, useDo, Wrong } from "./ui";
+import { Card, Dialog, Link, Sides, Sure, useDo, Wrong } from "./ui";
 import { word } from "./words";
 
 export type Unit = "%" | "°C" | "W" | "B" | "B/s";
@@ -42,10 +42,10 @@ function Chart({ graph, lines, span }: { graph: Graph; lines: Record<string, T.H
 export function HistorySettings({ me }: Page) {
   const g = useGet<T.GraphsView>("/history/settings", 30), d = useDo(), [gone, drop] = useState(false), change = me.role === "admin" && me.can.includes("system:change");
   if (!g.data) return <Wrong error={g.error} />;
-  const v = g.data, usual = v.usual ? `${word("Usual")} (${v.usual})` : word("Usual");
+  const v = g.data;
   return <><Card title="History" icon="history"><div class="stack">
     <p>The dashboard keeps how the processor, memory, power, network and pools did: each minute for a day, each 5 minutes for a month, and each hour for a year. Open it with the clock on a tile.</p>
-    <Field label="Kept on the pool" help="Not on the boot stick or the array. It's written every 15 minutes, a few bytes, and not while the pool's drives sleep. Usual is the pool of the share system."><Select value={v.pool} disabled={!change || d.busy} set={pool => d.go(async () => g.set(await call<T.GraphsView>("PUT", "/history/settings", { pool })))} of={[["", usual], ...v.pools.map((p): [string, string] => [p, p])]} /></Field>
+    <p class="soft small">It's kept in the <Link to="/settings/system">system folder</Link>, not on the boot stick. It's written every 15 minutes, a few bytes, and not while the drives there sleep.</p>
     <dl class="facts small"><dt>Folder</dt><dd class="mono">{v.folder || "–"}</dd><dt>Values</dt><dd>{number(v.state.series)}</dd><dt>Written since the start</dt><dd>{bytes(v.state.written_bytes)}</dd></dl>
     {v.state.why && <p class="small warn">{sentence(v.state.why)}</p>}
     <Wrong error={d.error} />

@@ -1,0 +1,288 @@
+package manage
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/BurntSushi/toml"
+
+	"arrayinspect/internal/access"
+	"arrayinspect/internal/api"
+	"arrayinspect/internal/rest"
+	"arrayinspect/internal/sysdir"
+)
+
+// SystemPlace is the system folder on the running server: where ArkNAS keeps what it makes
+// and adds to itself, so that nothing of it wears the boot stick.
+type SystemPlace interface {
+	Folder() (string, error) // made if it's missing
+	Found() string           // as it was found last, without looking
+	Hold(why string)         // makes it unusable while it's moved; "" ends that
+	Make(dir string) error   // makes a folder for it, for root only
+}
+
+// SystemFolder is the administrator's choice of the folder.
+type SystemFolder struct {
+	File    string
+	Persist func() error
+	Place   SystemPlace
+
+	mu     sync.Mutex
+	set    SystemSettings
+	moving bool
+	failed string
+}
+
+// SystemSettings say where the folder is. Empty finds it: a folder "system" on a pool.
+type SystemSettings struct {
+	Schema int    `toml:"schema" json:"-"`
+	Folder string `toml:"folder,omitempty" json:"folder"`
+}
+
+// SystemItem is one thing in the folder.
+type SystemItem struct {
+	Name  string `json:"name"`
+	What  string `json:"what"`
+	Bytes int64  `json:"bytes"`
+}
+
+// SystemFolderView is for the page.
+type SystemFolderView struct {
+	SystemSettings
+	Now    string       `json:"now"`           // where it is
+	Why    string       `json:"why,omitempty"` // why it can't be used now
+	Pools  []string     `json:"pools"`         // the open ones, which can have it
+	Items  []SystemItem `json:"items"`
+	Moving bool         `json:"moving"`
+	Failed string       `json:"failed,omitempty"` // why the last move failed
+}
+
+// whats say what ArkNAS keeps in the folder.
+var whats = map[string]string{
+	"packages": "Drivers and tools", "python": "Libraries for Python", "history": "History of the dashboard",
+	"drives": "Health history of the drives", "logs": "Logs", sysdir.Readme: "What this folder is",
+}
+
+const movingWhy = "the system folder is being moved"
+
+func (k *SystemFolder) Load() error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.set = SystemSettings{Schema: 1}
+	b, err := os.ReadFile(k.File)
+	if os.IsNotExist(err) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	if _, err := toml.Decode(string(b), &k.set); err != nil {
+		k.set = SystemSettings{Schema: 1}
+		return fmt.Errorf("%s can't be read: %w", k.File, err)
+	}
+	return nil
+}
+
+// Chosen is the folder the administrator chose, or "".
+func (k *SystemFolder) Chosen() string {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.set.Folder
+}
+
+func (k *SystemFolder) save(x SystemSettings) error {
+	x.Schema = 1
+	var b bytes.Buffer
+	if err := toml.NewEncoder(&b).Encode(x); err != nil {
+		return err
+	}
+	if err := os.WriteFile(k.File, b.Bytes(), 0o644); err != nil {
+		return err
+	}
+	k.mu.Lock()
+	k.set = x
+	k.mu.Unlock()
+	if k.Persist != nil {
+		return k.Persist()
+	}
+	return nil
+}
+
+// SystemDir is the system folder, made if it's missing.
+func (s *Server) SystemDir() (string, error) {
+	if s.System == nil || s.System.Place == nil {
+		return "", errors.New("there is no system folder")
+	}
+	return s.System.Place.Folder()
+}
+
+func (s *Server) openPools() []string {
+	out := []string{}
+	var ps []api.Pool
+	if s.api != nil && s.api.Do("GET", "/pools", nil, &ps) == nil {
+		for _, p := range ps {
+			if p.Known && p.State == "open" && p.Mounted == "/mnt/"+p.Name {
+				out = append(out, p.Name)
+			}
+		}
+	}
+	return out
+}
+
+func (s *Server) systemView() SystemFolderView {
+	k := s.System
+	k.mu.Lock()
+	v := SystemFolderView{SystemSettings: k.set, Moving: k.moving, Failed: k.failed, Items: []SystemItem{}}
+	k.mu.Unlock()
+	v.Pools = s.openPools()
+	if v.Moving {
+		v.Now = k.Place.Found()
+		return v
+	}
+	dir, err := s.SystemDir()
+	v.Now = dir
+	if err != nil {
+		v.Why = err.Error()
+		return v
+	}
+	es, _ := os.ReadDir(dir)
+	for _, e := range es {
+		x := SystemItem{Name: e.Name(), What: whats[e.Name()]}
+		if strings.HasSuffix(x.Name, ".update") {
+			x.What = "Update of ArkNAS"
+		}
+		filepath.WalkDir(filepath.Join(dir, x.Name), func(_ string, d fs.DirEntry, err error) error {
+			if err == nil && d.Type().IsRegular() {
+				if i, err := d.Info(); err == nil {
+					x.Bytes += i.Size()
+				}
+			}
+			return nil
+		})
+		v.Items = append(v.Items, x)
+	}
+	return v
+}
+
+// moveSystem takes what is in the folder to another one, and then uses that. While it's
+// moved, nothing writes there: the history and the logs wait in memory. Libraries for Python
+// aren't moved, because they know their place; they're made anew there.
+func (s *Server) moveSystem(from, to string, x SystemSettings) {
+	k := s.System
+	s.FlushHistory()
+	k.Place.Hold(movingWhy)
+	var moved []string
+	err := func() (err error) {
+		if err := k.Place.Make(to); err != nil {
+			return err
+		}
+		if from == "" {
+			return nil
+		}
+		moved, err = sysdir.Move(from, to, []string{"python"})
+		if err != nil && len(moved) > 0 { // what was moved goes back, so that nothing is in two places
+			if e := sysdir.Back(to, from, moved); e != nil {
+				err = fmt.Errorf("%w, and what was moved couldn't be moved back: %v", err, e)
+			}
+		}
+		return err
+	}()
+	if err == nil {
+		if err = k.save(x); err != nil && from != "" {
+			if e := sysdir.Back(to, from, moved); e != nil {
+				err = fmt.Errorf("%w, and what was moved couldn't be moved back: %v", err, e)
+			}
+		}
+	}
+	if err == nil && from != "" {
+		os.RemoveAll(filepath.Join(from, "python"))
+		os.Remove(filepath.Join(from, sysdir.Readme))
+		os.Remove(from) // only if nothing else is left
+	}
+	k.Place.Hold("")
+	if s.Graphs != nil && s.Graphs.Store != nil {
+		s.Graphs.Store.Moved()
+	}
+	if s.Python != nil {
+		s.Python.Again("")
+	}
+	k.mu.Lock()
+	k.moving, k.failed = false, ""
+	if err != nil {
+		k.failed = err.Error()
+		log.Printf("the system folder couldn't be moved to %s: %v", to, err)
+	} else {
+		log.Printf("the system folder is now %s", to)
+	}
+	k.mu.Unlock()
+}
+
+func systemRoutes() []Route {
+	r := func(method, path, says string, right Right, in, out any, do func(*Server, http.ResponseWriter, *http.Request, access.Who) (any, error)) Route {
+		return Route{rest.Route{Method: method, Path: path, Says: says, In: in, Out: out}, right, do}
+	}
+	read, change := Right{Group: "system"}, Right{Group: "system", Change: true, Admin: true}
+	return []Route{
+		r("GET", "/system/folder", "The system folder: where ArkNAS keeps what it makes and adds to itself, and what is in it.", read, nil, SystemFolderView{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
+			if s.System == nil {
+				return nil, errors.New("there is no system folder")
+			}
+			return s.systemView(), nil
+		}),
+		r("PUT", "/system/folder", "Chooses the system folder: /mnt/<pool>/<name>, or empty to find it. What ArkNAS has in the old one is moved there.", change, SystemSettings{}, SystemFolderView{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
+			var x SystemSettings
+			if err := rest.Read(q, &x); err != nil {
+				return nil, err
+			}
+			k := s.System
+			if k == nil {
+				return nil, errors.New("there is no system folder")
+			}
+			k.mu.Lock()
+			busy := k.moving
+			k.mu.Unlock()
+			if busy {
+				return nil, rest.Invalid("it's being moved now")
+			}
+			x.Folder = strings.TrimSuffix(strings.TrimSpace(x.Folder), "/")
+			if x.Folder == "" { // found as before, where it is now
+				if err := k.save(x); err != nil {
+					return nil, err
+				}
+				return s.systemView(), nil
+			}
+			if err := sysdir.Check(x.Folder, s.openPools()); err != nil {
+				return nil, rest.Invalid("%s", err.Error())
+			}
+			from, err := s.SystemDir()
+			if err != nil {
+				from = "" // there is nothing to move
+			}
+			if from == x.Folder {
+				if err := k.save(x); err != nil {
+					return nil, err
+				}
+				return s.systemView(), nil
+			}
+			if from != "" && (strings.HasPrefix(x.Folder+"/", from+"/") || strings.HasPrefix(from+"/", x.Folder+"/")) {
+				return nil, rest.Invalid("the new folder can't be in the old one, or the other way round")
+			}
+			if es, err := os.ReadDir(x.Folder); err == nil && slices.ContainsFunc(es, func(e fs.DirEntry) bool { return e.Name() != sysdir.Readme }) {
+				return nil, rest.Invalid("%s has something in it already. Choose an empty folder or a new one", x.Folder)
+			}
+			k.mu.Lock()
+			k.moving, k.failed = true, ""
+			k.mu.Unlock()
+			go s.moveSystem(from, x.Folder, x)
+			return s.systemView(), nil
+		}),
+	}
+}

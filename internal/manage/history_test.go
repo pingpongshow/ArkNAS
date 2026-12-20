@@ -6,9 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"arrayinspect/internal/api"
 	"arrayinspect/internal/history"
-	"arrayinspect/internal/share"
 )
 
 type countingHost struct {
@@ -37,19 +35,5 @@ func TestMeasure(t *testing.T) {
 	}
 	if _, ok := v["net.bad name!.in"]; ok {
 		t.Error("a name that can't be a key")
-	}
-}
-
-func TestUsualPool(t *testing.T) {
-	ps := []api.Pool{{Name: "cache", Known: true, State: "open"}, {Name: "fast", Known: true, State: "open"}}
-	sh := &api.Shares{Shares: []share.Seen{{Share: share.Share{Name: "system", Place: share.Place{Primary: "pool:fast"}}}}}
-	if p := usual(ps, sh); p != "fast" {
-		t.Error(p)
-	}
-	if p := usual(ps, &api.Shares{}); p != "cache" {
-		t.Error(p)
-	}
-	if p := usual(nil, nil); p != "" {
-		t.Error(p)
 	}
 }

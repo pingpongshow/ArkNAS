@@ -1,4 +1,4 @@
-// Package journal passes the server's log on to another computer, keeps it on storage, and
+// Package journal passes the server's log on to another computer, keeps it in the system folder, and
 // takes in what routers, cameras and other devices write about themselves. The usual way to
 // do that is called syslog.
 package journal
@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
-	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -27,7 +26,7 @@ type Settings struct {
 	Port  int    `toml:"port" json:"port"`
 	Worst int    `toml:"level" json:"level"` // only lines up to this level are sent, from 0 to 7
 
-	Keep    bool `toml:"keep" json:"keep"`       // writes this server's log to storage
+	Keep    bool `toml:"keep" json:"keep"`       // writes this server's log to the system folder
 	Receive bool `toml:"receive" json:"receive"` // takes the logs of other devices
 	Listen  int  `toml:"listen" json:"listen"`   // at this port
 
@@ -37,14 +36,15 @@ type Settings struct {
 	OnStick bool      `toml:"on_stick,omitempty" json:"on_stick"`
 	Until   time.Time `toml:"stick_until,omitempty" json:"stick_until,omitzero"`
 
-	Share string `toml:"share,omitempty" json:"share"` // where logs are kept
-	Days  int    `toml:"days" json:"days"`             // so long
-	MB    int    `toml:"megabytes" json:"megabytes"`   // and so much for each device
+	// Logs are kept in the folder "logs" of the system folder. Earlier versions had a share
+	// for them; that setting is read and left alone.
+	Days int `toml:"days" json:"days"`           // so long
+	MB   int `toml:"megabytes" json:"megabytes"` // and so much for each device
 }
 
 // Usual are the settings of a new server.
 func Usual() Settings {
-	return Settings{Port: 514, Worst: 6, Listen: 514, Days: 30, MB: 100, Runs: true}
+	return Settings{Port: 514, Worst: 6, Listen: 514, Days: 30, MB: 100, Runs: true, Keep: true}
 }
 
 // Device is one whose log is kept.
@@ -74,7 +74,7 @@ type View struct {
 // writes says whether the log goes to the stick all the time now.
 func (s Settings) writes(now time.Time) bool { return s.OnStick && now.Before(s.Until) }
 
-// Folder is where the logs are in a share.
+// Folder is where the logs are in the system folder.
 const Folder = "logs"
 
 var host = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
@@ -97,12 +97,6 @@ func (s Settings) Valid() error {
 	}
 	if s.Days < 1 || s.Days > 3650 || s.MB < 1 || s.MB > 100000 {
 		return errors.New("logs can be kept for 1 to 3650 days, with 1 to 100000 MB for each device")
-	}
-	if (s.Keep || s.Receive) && s.Share == "" {
-		return errors.New("choose the share in which the logs are kept")
-	}
-	if strings.ContainsAny(s.Share, "/\x00") || s.Share == "." || s.Share == ".." || len(s.Share) > 255 {
-		return fmt.Errorf("%q isn't the name of a share", s.Share)
 	}
 	return nil
 }
@@ -250,19 +244,4 @@ func device(a net.Addr) string {
 		return ""
 	}
 	return strings.ReplaceAll(p.Unmap().WithZone("").String(), ":", "-")
-}
-
-// folder says whether a share is there, and not just the empty place where it will be.
-func folder(mnt, share string) error {
-	a, err := os.Stat(mnt)
-	if err == nil {
-		_, err = os.Stat(mnt + "/" + share)
-	}
-	if err != nil {
-		return errors.New("the share " + share + " isn't there now")
-	}
-	if b, err := os.Stat(mnt + "/.."); err != nil || same(a, b) {
-		return errors.New("storage isn't running")
-	}
-	return nil
 }

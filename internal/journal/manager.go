@@ -19,9 +19,10 @@ import (
 
 // Manager does the work.
 type Manager struct {
-	File    string // the settings
-	Mark    string // remembers which line was kept last. It has to be gone after a restart, as the log is
-	Mnt     string // "/mnt/user"
+	File string // the settings
+	Mark string // remembers which line was kept last. It has to be gone after a restart, as the log is
+	// Place is the system folder, or why it can't be used now. Logs are in its folder "logs".
+	Place   func() (string, error)
 	Server  func() string
 	Persist func() error
 	Log     func(string)
@@ -38,6 +39,7 @@ type Manager struct {
 	ended chan struct{}
 	ctx   context.Context
 
+	poke  chan struct{}       // writes what waits now
 	lines map[string][]string // to be written, by device
 	sizes map[string]int64    // how much was written for a device today
 	day   string
@@ -48,7 +50,17 @@ type Manager struct {
 const (
 	waiting = 20000 // so many lines can wait for storage or for the other computer
 	devices = 100   // more senders than this are a mistake, or somebody's joke
+	// Lines are written to storage in batches, to spare its drives: every 15 minutes, when
+	// half as many as can wait are there, and at the end.
+	keepEvery = 15 * time.Minute
 )
+
+func (m *Manager) place() (string, error) {
+	if m.Place == nil {
+		return "", errors.New("there is no system folder")
+	}
+	return m.Place()
+}
 
 // Load reads the settings.
 func (m *Manager) Load() error {
@@ -104,11 +116,6 @@ func (m *Manager) Set(s Settings) error {
 			return fmt.Errorf("the port %d is used by %s", s.Listen, who)
 		}
 	}
-	if (s.Keep || s.Receive) && (s.Share != old.Share || !old.Keep && !old.Receive) {
-		if _, err := os.Stat(m.Mnt + "/" + s.Share); err != nil {
-			return fmt.Errorf("the share %s isn't there now", s.Share)
-		}
-	}
 	f, err := os.CreateTemp(m.dir(), ".log-*")
 	if err != nil {
 		return err
@@ -149,11 +156,12 @@ func (m *Manager) View() View {
 		v.Until = time.Time{}
 	}
 	v.Devices = []Device{}
-	if v.Share == "" || folder(m.Mnt, v.Share) != nil {
+	top, err := m.place()
+	if err != nil {
 		return v
 	}
-	v.Folder = m.Mnt + "/" + v.Share + "/" + Folder
-	r, err := os.OpenRoot(m.Mnt + "/" + v.Share)
+	v.Folder = top + "/" + Folder
+	r, err := os.OpenRoot(top)
 	if err != nil {
 		return v
 	}
@@ -218,7 +226,11 @@ func (m *Manager) begin(all context.Context) {
 		run(func() { m.take(ctx, s) })
 	}
 	if s.Keep || s.Receive {
-		run(func() { m.keep(ctx, s) })
+		poke := make(chan struct{}, 1)
+		m.mu.Lock()
+		m.poke = poke
+		m.mu.Unlock()
+		run(func() { m.keep(ctx, s, poke) })
 	}
 	if s.writes(time.Now()) && m.Runs != nil {
 		run(func() { m.live(ctx, s.Until) })
@@ -477,16 +489,48 @@ func frame(r *bufio.Reader) ([]byte, error) {
 }
 
 // keep writes what came in every few seconds.
-func (m *Manager) keep(ctx context.Context, s Settings) {
-	var tidied time.Time
+// Write writes what waits now, without waiting for the next time.
+func (m *Manager) Write() {
+	m.mu.Lock()
+	p := m.poke
+	m.mu.Unlock()
+	if p != nil {
+		select {
+		case p <- struct{}{}:
+		default:
+		}
+	}
+}
+
+func (m *Manager) keep(ctx context.Context, s Settings, poke chan struct{}) {
+	var tidied, next time.Time // the first lines are written soon after the start
 	for on := true; on; {
-		on = pause(ctx, 3*time.Second)
+		poked := false
+		t := time.NewTimer(3 * time.Second)
+		select {
+		case <-ctx.Done():
+			on = false
+		case <-poke:
+			poked = true
+		case <-t.C:
+		}
+		t.Stop()
 		now := time.Now()
-		err := folder(m.Mnt, s.Share)
+		m.mu.Lock()
+		many := m.count >= waiting/2
+		m.mu.Unlock()
+		if on && !poked && !many && now.Before(next) {
+			continue
+		}
+		next = now.Add(keepEvery)
+		top, err := m.place()
 		if err == nil {
-			if err = m.flush(s, now); err == nil && now.Sub(tidied) > time.Hour {
-				err, tidied = tidy(m.Mnt, s, now), now
+			if err = m.flush(top, s, now); err == nil && now.Sub(tidied) > time.Hour {
+				err, tidied = tidy(top, s, now), now
 			}
+		}
+		if err != nil {
+			next = now.Add(time.Minute)
 		}
 		m.mu.Lock()
 		if m.view.KeepWhy = ""; err != nil {
@@ -496,7 +540,7 @@ func (m *Manager) keep(ctx context.Context, s Settings) {
 	}
 }
 
-func (m *Manager) flush(s Settings, now time.Time) error {
+func (m *Manager) flush(top string, s Settings, now time.Time) error {
 	m.mu.Lock()
 	lines, mark, day := m.lines, m.last, now.Format("2006-01-02")
 	m.lines, m.count = map[string][]string{}, 0
@@ -513,7 +557,7 @@ func (m *Manager) flush(s Settings, now time.Time) error {
 			}
 			m.mu.Lock()
 			if _, known := m.sizes[name]; !known { // it may have been written before a restart
-				if i, err := os.Lstat(m.Mnt + "/" + s.Share + "/" + Folder + "/" + name + "/" + day + ".log"); err == nil {
+				if i, err := os.Lstat(top + "/" + Folder + "/" + name + "/" + day + ".log"); err == nil {
 					m.sizes[name] = i.Size()
 				}
 			}
@@ -527,7 +571,7 @@ func (m *Manager) flush(s Settings, now time.Time) error {
 			if full { // one that never stops shouldn't fill the storage
 				continue
 			}
-			if bad = write(m.Mnt, s.Share, name, now, l); bad == nil {
+			if bad = write(top, name, now, l); bad == nil {
 				continue
 			}
 		}

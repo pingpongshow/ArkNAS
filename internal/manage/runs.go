@@ -3,6 +3,7 @@ package manage
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -193,6 +194,13 @@ func runRoutes() []Route {
 	return []Route{
 		r("GET", "/logs/runs", "The present run of the server and the last ones, how each ended, and whether its log is kept on the boot stick. Its lines come from /logs?run=.", look, nil, RunLogs{}, func(s *Server, _ http.ResponseWriter, _ *http.Request, _ access.Who) (any, error) {
 			return s.runLogs(), nil
+		}),
+		r("POST", "/logs/write", "Writes the lines that wait in memory to the system folder now. They're written every 15 minutes by themselves.", commander, nil, Accepted{}, func(s *Server, _ http.ResponseWriter, _ *http.Request, _ access.Who) (any, error) {
+			if s.Journal == nil {
+				return nil, errors.New("the log isn't kept")
+			}
+			s.Journal.Write()
+			return Accepted{}, nil
 		}),
 		r("DELETE", "/logs/runs", "Deletes the logs of the last runs from the boot stick.", commander, nil, RunLogs{}, func(s *Server, _ http.ResponseWriter, _ *http.Request, _ access.Who) (any, error) {
 			if s.Journal.Runs == nil {

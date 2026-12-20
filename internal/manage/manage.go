@@ -134,6 +134,7 @@ type Server struct {
 	Public    *public.Manager // names reached from the internet, with their certificates
 	DDNS      *ddns.Manager
 	Graphs    *Graphs
+	System    *SystemFolder
 	Journal   *journal.Manager
 	Runs      RunBook
 	Files     *files.Manager

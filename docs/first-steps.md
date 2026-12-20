@@ -89,7 +89,7 @@ The page for everybody never shows addresses, keys, the server's version or who 
 
 The clock on the tiles Processor, System, Interface and on each pool's tile opens its history: processor load and temperature, power (the processor's own measure, graphics cards and the UPS, where there are), memory, network traffic, and each pool's space and reading and writing. Choose 1 hour, 1 day, 1 week, 1 month or 1 year. Values are measured each minute, kept each minute for a day, as 5-minute averages for a month and as hourly averages for a year.
 
-They're kept in a hidden folder `.arknas/history` on a pool, usually the one with the share system (Settings, History), never on the boot stick or the array. Each value is one file of 77 KB that never grows. Every 15 minutes only what changed is written, a few hundred bytes for all of them, and not while the pool's drives sleep (then at most once a day). Until the pool is open, the values stay in memory.
+They're kept in the folder `history` of the system folder (Settings, System folder), never on the boot stick. Each value is one file of 77 KB that never grows. Every 15 minutes only what changed is written, a few hundred bytes for all of them, and not while the drives there sleep (then at most once a day). Until its pool is open, the values stay in memory.
 
 ## How saving works
 
