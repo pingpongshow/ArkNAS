@@ -47,6 +47,7 @@ type paper struct {
 	got   []string
 	fails string
 	slow  chan bool
+	prev  []string // what each copy could take from the backup before
 }
 
 func (p *paper) Pack(ctx context.Context, from, to string, _ []string, _ func(int64)) (int64, string, string, error) {
@@ -61,6 +62,14 @@ func (p *paper) Pack(ctx context.Context, from, to string, _ []string, _ func(in
 		return 0, "", "", errors.New("no")
 	}
 	return 3, "sum", "", os.WriteFile(to, []byte("abc"), 0o600)
+}
+func (p *paper) Copy(ctx context.Context, from, dir, name, prev string, _ func(string, bool) bool, _ func(int64)) (Copied, error) {
+	_, _, _, err := p.Pack(ctx, from, filepath.Join(dir, name), nil, nil)
+	p.prev = append(p.prev, prev)
+	return Copied{Bytes: 3, Written: 3, Files: 1}, err
+}
+func (p *paper) Bring(context.Context, string, string, func(int64)) error {
+	return errors.New("not here")
 }
 func (p *paper) Check(context.Context, string, string) error { return nil }
 func (p *paper) Unpack(context.Context, string, string, string, func(int64)) error {
@@ -122,7 +131,7 @@ func TestMake(t *testing.T) {
 	p := &paper{d: d}
 	now := time.Date(2026, 3, 1, 3, 0, 0, 0, time.Local)
 	var told []Last
-	m := &Manager{File: filepath.Join(root, "set"), Persist: func() error { return nil }, Boxes: d, Tar: p, Now: func() time.Time { return now }, Told: func(r Last) { told = append(told, r) }, Server: func() (string, []byte, error) { return "x.arknas", []byte("all"), nil }}
+	m := &Manager{File: filepath.Join(root, "set"), Persist: func() error { return nil }, Boxes: d, Tar: p, Files: p, Now: func() time.Time { return now }, Told: func(r Last) { told = append(told, r) }, Server: func() (string, []byte, error) { return "x.arknas", []byte("all"), nil }}
 	if err := m.Load(); err != nil {
 		t.Fatal(err)
 	}
@@ -146,6 +155,15 @@ func TestMake(t *testing.T) {
 	}
 	if x := strings.Join(ids(), " "); x != "04 05 pi" {
 		t.Error("kept:", x)
+	}
+	a, _ := os.Stat(m.set.To + "/2026-03-04_030000/x.arknas")
+	b, _ := os.Stat(m.set.To + "/2026-03-05_030000/x.arknas")
+	if a == nil || b == nil || !os.SameFile(a, b) {
+		t.Error("the same settings were written again")
+	}
+	// The first copy has nothing before it; each later one takes what didn't change from the one before.
+	if p.prev[0] != "" || p.prev[2] != "../2026-03-02_030000/001-a" || p.prev[3] != "../2026-03-02_030000/002-b" {
+		t.Error(p.prev)
 	}
 	if x := strings.Join(d.log[:6], ", "); x != "stop a, pack "+root+"/a, start, stop b, pack "+root+"/b, start" {
 		t.Error(x)
@@ -186,6 +204,19 @@ func TestMake(t *testing.T) {
 	}
 }
 
+func TestSkipping(t *testing.T) {
+	f := skipping([]string{"cache", "*.log", "/mnt/docker/plex/Library/Transcode"}, "/mnt/docker/plex")
+	for rel, want := range map[string]bool{"cache": true, "a/b/cache": true, "a/x.log": true, "x.log": true, "Library/Transcode": true,
+		"Library/Transcode/x": false, "Library/Transcoder": false, "cached": false, "Library": false} {
+		if f(rel, true) != want {
+			t.Error(rel, !want)
+		}
+	}
+	if skipping(nil, "/mnt/docker/plex") != nil {
+		t.Error("a test for nothing")
+	}
+}
+
 func TestDue(t *testing.T) {
 	now := time.Date(2026, 3, 1, 2, 59, 0, 0, time.Local)
 	m := &Manager{Now: func() time.Time { return now }, set: Settings{On: true, When: "0 3 * * *"}}
@@ -209,7 +240,10 @@ func TestDamaged(t *testing.T) {
 	to := t.TempDir()
 	id := "2026-03-04_030000"
 	os.MkdirAll(filepath.Join(to, id), 0o700)
-	for _, x := range []string{``, `{}`, `{"id":"2026-03-04_030000","version":2}`,
+	for _, x := range []string{``, `{}`, `{"id":"2026-03-04_030000","version":3}`,
+		`{"id":"2026-03-04_030000","version":2,"parts":[{"path":"/mnt/user/a/x","file":"001-x.tar.zst"}]}`,
+		`{"id":"2026-03-04_030000","version":2,"parts":[{"path":"/mnt/user/a/x","file":".."}]}`,
+		`{"id":"2026-03-04_030000","version":1,"parts":[{"path":"/mnt/user/a/x","file":"001-x"}]}`,
 		`{"id":"2026-03-04_030000","version":1,"parts":[{"path":"/etc/x/y","file":"001-x.tar.zst"}]}`,
 		`{"id":"2026-03-04_030000","version":1,"parts":[{"path":"/mnt/user/../../etc/x","file":"001-x.tar.zst"}]}`,
 		`{"id":"2026-03-04_030000","version":1,"parts":[{"path":"/mnt/user/a/x","file":"../x.tar.zst"}]}`,

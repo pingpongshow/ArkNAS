@@ -13,7 +13,7 @@ A good rule: three copies of what you can't replace, on two kinds of drives, one
 3. Say **where to**. The next part helps you choose.
 4. Say **when**, and how many versions are kept.
 
-The first run copies everything and takes longest. Later ones only copy what is new.
+The first run copies everything and takes longest. Later ones only copy what is new or changed; every other file is shared with the version before, so each version looks whole but takes no room for what didn't change, and the drives aren't written to for it.
 
 ## Containers
 
@@ -25,6 +25,8 @@ Docker, Backup copies the containers' own folders on a plan, such as weekly, int
 | Folders to backup or skip | **Share with the folders of containers**, empty for Docker's App files. Each container or Compose group with its folders, and **Stop it meanwhile**. Files in Docker's own volumes aren't part of it. **Leave out** takes one pattern per line, such as `Cache` or `*.log`; a full path leaves out just that folder |
 
 Containers that belong together are stopped together before any of their folders is copied: those in one group on the Docker page, and an app with the database or cache that it reaches by name or by its port. A Compose group is one already. Afterwards the databases and caches, such as PostgreSQL, MariaDB or Redis, start first, and the apps once those run and, if they have a health check, are healthy, for at most 3 minutes. Containers that were stopped before stay stopped.
+
+Each backup is a plain copy of the folders, file by file, with owners, rights, links, holes and attributes. A file that hasn't changed since the backup before is shared with it, not written again, so a backup takes only as long, as much room and as much wear on the drives as what changed, and the containers are stopped only that long. **Written** in the list says how much that was. Deleting one backup never harms another. Backups made by ArkNAS 1.0.3 and before are packed files; they can still be brought back.
 
 ## Where to
 

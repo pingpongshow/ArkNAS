@@ -31,7 +31,9 @@ type Copying struct {
 	Leave   []string
 	Avoid   []string // folders that are never part of it, such as the destination itself
 	Damaged []string // files of the version before that must not be used again
-	Step    func(Step)
+	// Skip leaves out more, by its path in the unit, as another part of ArkNAS says it.
+	Skip func(rel string, dir bool) bool
+	Step func(Step)
 	// Full is asked to make room. It says whether it did.
 	Full func() bool
 
@@ -282,7 +284,7 @@ func (c *Copying) walk(u Unit, from, to, rel string, was *syscall.Stat_t, dirs *
 			continue
 		}
 		dir := mover.Kind(s) == syscall.S_IFDIR
-		if leaves(c.Leave, p, dir) || dir && c.avoid[[2]uint64{uint64(s.Dev), s.Ino}] || strings.HasPrefix(n, ".arknas-") || rel == "" && n == ".zfs" {
+		if leaves(c.Leave, p, dir) || c.Skip != nil && c.Skip(p, dir) || dir && c.avoid[[2]uint64{uint64(s.Dev), s.Ino}] || strings.HasPrefix(n, ".arknas-") || rel == "" && n == ".zfs" {
 			continue
 		}
 		if dir {

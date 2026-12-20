@@ -618,7 +618,7 @@ func (h *BackupHost) sweep(ctx context.Context, set string) {
 func (h *BackupHost) Own(ctx context.Context, item, dir string, step func(backup.Step)) (string, []string, error) {
 	switch item {
 	case backup.OwnSettings:
-		_, b, without, err := h.S.Packed("")
+		_, b, without, made, err := h.S.Steady()
 		if err != nil {
 			return "", nil, err
 		}
@@ -626,7 +626,9 @@ func (h *BackupHost) Own(ctx context.Context, item, dir string, step func(backup
 		if len(without) > 0 {
 			notes = append(notes, "the firmware of these machines isn't in the settings, as they are running: "+strings.Join(without, ", "))
 		}
-		return dir, notes, os.WriteFile(filepath.Join(dir, "settings.arknas"), b, 0o600)
+		// Its time is when the settings were last different, so an unchanged file isn't copied again.
+		f := filepath.Join(dir, "settings.arknas")
+		return dir, notes, errors.Join(os.WriteFile(f, b, 0o600), os.Chtimes(f, made, made))
 	case backup.OwnContainers:
 		if h.S.Saves.Settings().To == "" {
 			return "", nil, errors.New("the backup of containers has no folder yet. Choose one on its page, under Docker")

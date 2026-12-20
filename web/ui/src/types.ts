@@ -132,6 +132,7 @@ export interface AppSet {
 
 export interface AppsaveBackup {
   bytes: number;
+  files?: number;
   id: string;
   made: string;
   notes?: string[];
@@ -139,6 +140,7 @@ export interface AppsaveBackup {
   server?: string;
   units: AppsaveSaved[];
   version: number;
+  written: number;
 }
 
 export interface AppsaveFolderSeen {
@@ -162,7 +164,8 @@ export interface AppsavePart {
   bytes: number;
   file: string;
   path: string;
-  sha256: string;
+  sha256?: string;
+  written?: number;
 }
 
 export interface AppsaveSaved {

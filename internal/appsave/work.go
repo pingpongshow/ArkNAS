@@ -1,6 +1,7 @@
 package appsave
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -25,6 +26,24 @@ type Tar interface {
 	Check(ctx context.Context, file, sum string) error
 	// Unpack writes into an empty folder.
 	Unpack(ctx context.Context, file, sum, into string, moved func(int64)) error
+}
+
+// Files copies folders into a backup, and back.
+type Files interface {
+	// Copy brings a folder or file into dir/name. prev is the same part of the backup before,
+	// relative to dir: what is the same there isn't read or written again.
+	Copy(ctx context.Context, from, dir, name, prev string, skip func(rel string, isDir bool) bool, moved func(int64)) (Copied, error)
+	// Bring copies a part of a backup to a place that isn't there yet.
+	Bring(ctx context.Context, from, to string, moved func(int64)) error
+}
+
+// Copied says what a copy took.
+type Copied struct {
+	Bytes   int64 // in it
+	Written int64 // of those, really written: new or changed
+	Files   int64
+	Links   bool
+	Notes   []string
 }
 
 // errLeft ends a backup because its storage is being closed.
@@ -212,6 +231,11 @@ func (m *Manager) make(ctx context.Context, step task.Step) (id string, notes []
 		return "", nil, err
 	}
 	sweep(s.To)
+	// Files that are the same as in the newest backup are taken from there.
+	var before *Backup
+	if l, err := list(s.To); err == nil && len(l) > 0 && l[0].Version == format {
+		before = &l[0]
+	}
 	now := m.Now()
 	b := Backup{ID: now.Format("2006-01-02_150405"), Made: now.UTC().Truncate(time.Second), Version: format, Units: []Saved{}, Parts: []Part{}}
 	dir := filepath.Join(s.To, b.ID+unready)
@@ -245,10 +269,9 @@ func (m *Manager) make(ctx context.Context, step task.Step) (id string, notes []
 			defer release()
 			for _, f := range x.parts {
 				n := len(b.Parts)
-				p := Part{Path: f, File: fmt.Sprintf("%03d-%.60s.tar.zst", n+1, strings.Trim(odd.ReplaceAllString(path.Base(f), "_"), "_")+"_")}
-				p.File = strings.Replace(p.File, "_.tar", ".tar", 1)
-				if !parts.MatchString(p.File) {
-					p.File = fmt.Sprintf("%03d-folder.tar.zst", n+1)
+				p := Part{Path: f, File: strings.TrimSuffix(fmt.Sprintf("%03d-%.60s", n+1, strings.Trim(odd.ReplaceAllString(path.Base(f), "_"), "_")), "-")}
+				if !copies.MatchString(p.File) || strings.HasSuffix(p.File, ".tar.zst") {
+					p.File = fmt.Sprintf("%03d-folder", n+1)
 				}
 				if err := m.Boxes.Ready(f); err != nil {
 					return err
@@ -262,22 +285,30 @@ func (m *Manager) make(ctx context.Context, step task.Step) (id string, notes []
 				} else if err == nil && i.Mode()&os.ModeSymlink != 0 {
 					notes = append(notes, f+" is a link, and only the link is in the backup")
 				}
-				note := ""
+				prev := ""
+				if before != nil {
+					if i := slices.IndexFunc(before.Parts, func(q Part) bool { return q.Path == f }); i >= 0 {
+						prev = filepath.Join("..", before.ID, before.Parts[i].File)
+					}
+				}
 				last := time.Time{}
-				p.Bytes, p.Sum, note, err = m.Tar.Pack(ctx, f, filepath.Join(dir, p.File), s.Skip, func(d int64) {
+				c, err := m.Files.Copy(ctx, f, dir, p.File, prev, skipping(s.Skip, f), func(d int64) {
 					if time.Since(last) > 500*time.Millisecond {
 						last = time.Now()
-						step(fmt.Sprintf("Saving %s (%d MB so far)", f, d/1e6), int64(n), int64(total))
+						step(fmt.Sprintf("Saving %s (%d MB looked at)", f, d/1e6), int64(n), int64(total))
 					}
 				})
 				if err != nil {
 					return fmt.Errorf("%s can't be saved: %w", f, err)
 				}
-				if note != "" {
-					notes = append(notes, f+": "+note)
+				for _, x := range c.Notes {
+					notes = append(notes, f+": "+x)
 				}
+				p.Bytes, p.Written = c.Bytes, c.Written
 				b.Parts = append(b.Parts, p)
 				b.Bytes += p.Bytes
+				b.Written += p.Written
+				b.Files += c.Files
 			}
 			return nil
 		}
@@ -304,20 +335,24 @@ func (m *Manager) make(ctx context.Context, step task.Step) (id string, notes []
 		n, c, err := m.Server()
 		if err == nil {
 			b.Server, b.Bytes = filepath.Base(n), b.Bytes+int64(len(c))
-			err = put(filepath.Join(dir, b.Server), c)
+			to := filepath.Join(dir, b.Server)
+			if was := ""; before != nil && before.Server != "" {
+				was = filepath.Join(s.To, before.ID, filepath.Base(before.Server))
+				if o, e := os.ReadFile(was); e == nil && bytes.Equal(o, c) && os.Link(was, to) == nil {
+					c = nil // the same as before: it's shared
+				}
+			}
+			if c != nil {
+				b.Written += int64(len(c))
+				err = put(to, c)
+			}
 		}
 		if err != nil {
 			return "", notes, fmt.Errorf("the server's settings can't be saved: %w", err)
 		}
 	}
-	// The containers run again. Now everything is read once more, because a copy that can't be
-	// read is none.
-	for i, p := range b.Parts {
-		step("Checking "+p.Path, int64(i), int64(len(b.Parts)))
-		if err := m.Tar.Check(ctx, filepath.Join(dir, p.File), p.Sum); err != nil {
-			return "", notes, fmt.Errorf("the copy of %s isn't as it was written: %w", p.Path, err)
-		}
-	}
+	// Each file that was written got its checksum while it was read, and was safe on its drive
+	// before it got its time. Files that are the same as before aren't read again.
 	b.Notes = notes
 	j, err := json.MarshalIndent(b, "", "  ")
 	if err != nil {
@@ -341,6 +376,68 @@ func (m *Manager) make(ctx context.Context, step task.Step) (id string, notes []
 		}
 	}
 	return b.ID, notes, nil
+}
+
+// skipping says what of a folder is left out, as tar did it for the backups of the first kind:
+// a folder by its whole path, or a pattern for the names in it at any depth, in which * also
+// stands for slashes, such as "cache" or "*/cache".
+func skipping(skip []string, from string) func(rel string, isDir bool) bool {
+	dir, base := path.Split(from)
+	var whole []string
+	var pats []*regexp.Regexp
+	for _, s := range skip {
+		if strings.HasPrefix(s, "/") {
+			if rest, ok := strings.CutPrefix(everywhere(s), below(dir)); ok {
+				whole = append(whole, "./"+rest)
+			}
+			continue
+		}
+		for _, p := range []string{s, "*/" + s} {
+			if r, err := regexp.Compile("^" + glob(p) + "$"); err == nil {
+				pats = append(pats, r)
+			}
+		}
+	}
+	if len(whole) == 0 && len(pats) == 0 {
+		return nil
+	}
+	return func(rel string, _ bool) bool {
+		name := "./" + path.Join(base, rel)
+		if slices.Contains(whole, name) {
+			return true
+		}
+		return slices.ContainsFunc(pats, func(r *regexp.Regexp) bool { return r.MatchString(name) })
+	}
+}
+
+// glob turns a pattern of tar into a regular expression.
+func glob(p string) string {
+	var b strings.Builder
+	for i := 0; i < len(p); i++ {
+		switch c := p[i]; c {
+		case '*':
+			b.WriteString(".*")
+		case '?':
+			b.WriteString(".")
+		case '[':
+			if j := strings.IndexByte(p[i+1:], ']'); j > 0 {
+				b.WriteString("[" + strings.Replace(p[i+1:i+1+j], "!", "^", 1) + "]")
+				i += j + 1
+				continue
+			}
+			b.WriteString(`\[`)
+		case '\\':
+			if i+1 < len(p) {
+				i++
+				b.WriteString(regexp.QuoteMeta(string(p[i])))
+				continue
+			}
+			b.WriteString(`\\`)
+		default:
+			b.WriteString(regexp.QuoteMeta(string(c)))
+		}
+	}
+	return b.String()
 }
 
 // sweep removes what an interruption left behind.
@@ -465,13 +562,19 @@ func (m *Manager) restore(ctx context.Context, w Wish, step task.Step) error {
 		}
 		ps = append(ps, p)
 		last := time.Time{}
-		if err := m.Tar.Unpack(ctx, filepath.Join(s.To, b.ID, x.File), x.Sum, p.ready, func(d int64) {
+		moved := func(d int64) {
 			if time.Since(last) > 500*time.Millisecond {
 				last = time.Now()
-				step(fmt.Sprintf("Unpacking %s (%d MB so far)", x.Path, d/1e6), int64(k), int64(len(u.Parts)))
+				step(fmt.Sprintf("Copying %s (%d MB so far)", x.Path, d/1e6), int64(k), int64(len(u.Parts)))
 			}
-		}); err != nil {
-			return fmt.Errorf("%s can't be unpacked: %w. Nothing was changed", x.Path, err)
+		}
+		if b.Version == packed {
+			err = m.Tar.Unpack(ctx, filepath.Join(s.To, b.ID, x.File), x.Sum, p.ready, moved)
+		} else {
+			err = m.Files.Bring(ctx, filepath.Join(s.To, b.ID, x.File, path.Base(x.Path)), path.Join(p.ready, path.Base(x.Path)), moved)
+		}
+		if err != nil {
+			return fmt.Errorf("%s can't be brought back: %w. Nothing was changed", x.Path, err)
 		}
 		if _, err := os.Lstat(path.Join(p.ready, path.Base(x.Path))); err != nil {
 			return fmt.Errorf("%s isn't in its file. Nothing was changed", x.Path)

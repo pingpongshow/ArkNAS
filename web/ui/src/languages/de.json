@@ -2736,6 +2736,7 @@
  "New name of the drive": "Neuer Name des Laufwerks",
  "New names end in {0} {1}": "Neue Namen enden auf {0} {1}",
  "New options are tried once. If the server doesn't come up, it restarts with the previous ones.": "Neue Optionen werden einmal versucht. Startet der Server nicht, nutzt er beim Neustart die vorherigen.",
+ "New or changed. The rest is shared with the backup before.": "Neu oder geändert. Der Rest wird mit der vorherigen Sicherung geteilt.",
  "New passphrase": "Neue Passphrase",
  "New password": "Neues Passwort",
  "New set": "Neuer Satz",

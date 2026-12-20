@@ -2,11 +2,13 @@ package manage
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"arrayinspect/internal/access"
@@ -127,12 +129,45 @@ func (s *Server) Renew(ctx context.Context, step task.Step) error {
 
 // Packed is a file with the server's settings. without names machines whose firmware isn't in it.
 func (s *Server) Packed(passphrase string) (name string, b []byte, without []string, err error) {
+	name, b, without, _, err = s.packed(passphrase, false)
+	return name, b, without, err
+}
+
+// Steady is Packed without a passphrase, for backups: while the settings are the same, so is
+// the file, to the byte and in its time, and a backup doesn't write it again.
+func (s *Server) Steady() (name string, b []byte, without []string, made time.Time, err error) {
+	return s.packed("", true)
+}
+
+// steady is the last file that Steady gave.
+type steady struct {
+	mu    sync.Mutex
+	sum   [32]byte
+	name  string
+	b     []byte
+	made  time.Time
+	there bool
+}
+
+func (s *Server) packed(passphrase string, same bool) (name string, b []byte, without []string, made time.Time, err error) {
 	if b, without, err = s.plainConfig(); err != nil {
-		return "", nil, nil, err
+		return "", nil, nil, made, err
 	}
 	a := About{Server: s.Host.Name(), Version: s.Version, Made: time.Now().UTC().Truncate(time.Second)}
-	if b, err = seal(passphrase, a, b); err != nil {
-		return "", nil, nil, err
+	sum := sha256.Sum256(append([]byte(a.Server+"\x00"+a.Version+"\x00"), b...))
+	if same {
+		s.last.mu.Lock()
+		defer s.last.mu.Unlock()
+		if s.last.there && s.last.sum == sum {
+			return s.last.name, s.last.b, without, s.last.made, nil
+		}
 	}
-	return fmt.Sprintf("%s-%s.arknas", a.Server, a.Made.Format("2006-01-02")), b, without, nil
+	if b, err = seal(passphrase, a, b); err != nil {
+		return "", nil, nil, made, err
+	}
+	name = fmt.Sprintf("%s-%s.arknas", a.Server, a.Made.Format("2006-01-02"))
+	if same {
+		s.last.sum, s.last.name, s.last.b, s.last.made, s.last.there = sum, name, b, a.Made, true
+	}
+	return name, b, without, a.Made, nil
 }

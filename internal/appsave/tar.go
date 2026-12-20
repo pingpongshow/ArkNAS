@@ -52,7 +52,7 @@ func (GNU) Pack(ctx context.Context, from, to string, skip []string, moved func(
 	args := []string{"tar", "--create", "--zstd", "--file=-", "--numeric-owner", "--acls", "--xattrs", "--xattrs-include=*", "--sparse", "--warning=no-file-ignored", "--anchored", "--wildcards", "--wildcards-match-slash"}
 	for _, s := range skip {
 		if strings.HasPrefix(s, "/") { // a folder by its whole path
-			if rest, ok := strings.CutPrefix(everywhere(s), everywhere(path.Clean(dir))+"/"); ok {
+			if rest, ok := strings.CutPrefix(everywhere(s), below(dir)); ok {
 				args = append(args, "--exclude=./"+quote(rest))
 			}
 			continue

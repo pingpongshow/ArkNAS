@@ -90,6 +90,7 @@ func cookie(q *http.Request) (string, bool) {
 
 // Server answers requests.
 type Server struct {
+	last    steady // the server's settings, as backups saw them last
 	Keeper  *access.Keeper
 	SignIns SignIns
 	Setup   *Setup

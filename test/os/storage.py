@@ -3424,6 +3424,11 @@ def boxsave():
         return poll(lambda: (lambda l: l if l and l["began"] != n and l.get("ended") else None)(b("GET", "/docker/backup")[1].get("last")), 300)
     l = save(); check(l and not l.get("error"), f"a backup {l}"); x = b("GET", "/docker/backup")[1]["backups"]; check(len(x) == 1 and x[0]["bytes"] > 60e6, f"it's listed {json.dumps(x)[:400]}"); check(poll(lambda: state_(b, "notes") == "running", 60), "the container runs again"); first = x[0]["id"]
     r = v("ls -lR /mnt/user/backup/boxes | head -20; du -sm /mnt/user/backup/boxes"); check(int(r.split()[-2]) < 150, "empty parts of files take no room: " + r[-300:])
+    # A second one takes what didn't change from the first, by a second name: nothing of it is written again.
+    v(f"echo second > {d}/new; sync"); l = save(); x = b("GET", "/docker/backup")[1]["backups"]; two = x[0]["id"] if x else ""
+    big = lambda i: v(f"stat -c %i /mnt/user/backup/boxes/{i}/*-notes/notes/big")
+    check(l and not l.get("error") and len(x) == 2 and big(first) == big(two) and x[0]["written"] < 1e6 and x[0]["bytes"] > 60e6, f"a second backup writes only what changed {json.dumps(x)[:400]}")
+    b("DELETE", f"/docker/backup/{two}"); v(f"rm {d}/new"); check(big(first) and v(f"sha256sum < /mnt/user/backup/boxes/{first}/*-notes/notes/big") == v(f"sha256sum < {d}/big"), "removing it leaves the first whole")
     v(f"cd {d} && rm -rf big 'a b' old && echo broken > twin"); s, r = b("POST", "/docker/backup/restore", {"id": first, "unit": "notes"}); t = r.get("task", r)
     ok = poll(lambda: v(look) == was, 180); check(ok, f"brought back exactly {s} {r}" + ("" if ok else "\n" + was + "\n---\n" + v(look))); check(poll(lambda: state_(b, "notes") == "running", 60), "and runs"); r = v("ls /mnt/user/appdata; cat /mnt/user/appdata/notes*/twin | sort -u"); check("broken" in r, "what was there is put aside " + r)
     b("DELETE", "/docker/apps/notes"); poll(lambda: state_(b, "notes") == "gone", 60); v(f"rm -rf {d}"); s, r = b("POST", "/docker/backup/restore", {"id": first, "unit": "notes"}); check(poll(lambda: state_(b, "notes") == "running", 180) and v(look) == was, f"a container that is gone comes back with its folder {s}")

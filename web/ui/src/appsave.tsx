@@ -27,8 +27,8 @@ export function Saves({ me }: Page) {
     {!now && last?.error && <Note kind="bad">The last backup didn't work ({when(last.ended)}). {sentence(last.error)}</Note>}
     {!now && last && !last.error && !!last.notes?.length && <Note kind="warn">{last.notes.map(n => <p key={n}>{sentence(n)}</p>)}</Note>}
     {v.data.why && <Note kind="warn">{sentence(v.data.why)}</Note>}
-    <Card flat title="Backups">{!v.data.backups.length ? <p class="in soft">There are none yet.</p> : <div class="over"><table><thead><tr><th>Made</th><th>Containers and groups</th><th class="n">Size</th><th /></tr></thead><tbody>{v.data.backups.map(b => <tr key={b.id}>
-      <td class="nowrap">{when(b.made)}</td><td>{b.units.length}{!!b.notes?.length && <> <Tag kind="warn">notes</Tag></>}</td><td class="n">{bytes(b.bytes)}</td><td class="act">{change && <Menu label="More" items={[["Bring something back …", () => bring(b), "undo"], "-", ["Delete …", () => drop(b), "bin"]]} />}</td></tr>)}</tbody></table></div>}</Card>
+    <Card flat title="Backups">{!v.data.backups.length ? <p class="in soft">There are none yet.</p> : <div class="over"><table><thead><tr><th>Made</th><th>Containers and groups</th><th class="n">Size</th><th class="n">Written</th><th /></tr></thead><tbody>{v.data.backups.map(b => <tr key={b.id}>
+      <td class="nowrap">{when(b.made)}</td><td>{b.units.length}{!!b.notes?.length && <> <Tag kind="warn">notes</Tag></>}</td><td class="n">{bytes(b.bytes)}</td><td class="n" title={b.version > 1 ? "New or changed. The rest is shared with the backup before." : undefined}>{b.version > 1 ? bytes(b.written) : bytes(b.bytes)}</td><td class="act">{change && <Menu label="More" items={[["Bring something back …", () => bring(b), "undo"], "-", ["Delete …", () => drop(b), "bin"]]} />}</td></tr>)}</tbody></table></div>}</Card>
     <form onSubmit={e => { e.preventDefault(); save(); }}><fieldset disabled={!change}>
       <Card title="Schedule" right={v.data.next && <Tag kind="good">next {when(v.data.next)}</Tag>}><div class="stack">
         <Folder label="Docker Backup folder" value={x.to} set={to => put({ to })} of="docker" placeholder="/mnt/user/backups/containers" />

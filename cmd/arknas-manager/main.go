@@ -338,8 +338,8 @@ func run() error {
 	tasks.Handle(manage.SaveApps, s.SaveTask)
 	tasks.Handle(manage.SetupTask, s.SetupWork)
 	tasks.Handle(manage.BringApps, s.SaveTask)
-	s.Saves = &appsave.Manager{File: filepath.Join(config, "appsave.toml"), Persist: persist, Boxes: boxes, Tar: appsave.GNU{}, Log: func(s string) { log.Print(s) }, Told: s.Saved,
-		Server: func() (string, []byte, error) { n, b, _, err := s.Packed(""); return n, b, err }, AppFiles: func() string { return boxes.Settings().Data }}
+	s.Saves = &appsave.Manager{File: filepath.Join(config, "appsave.toml"), Persist: persist, Boxes: boxes, Tar: appsave.GNU{}, Files: appsave.Tree{}, Log: func(s string) { log.Print(s) }, Told: s.Saved,
+		Server: func() (string, []byte, error) { n, b, _, _, err := s.Steady(); return n, b, err }, AppFiles: func() string { return boxes.Settings().Data }}
 	if err := s.Saves.Load(); err != nil {
 		log.Print(err)
 	}

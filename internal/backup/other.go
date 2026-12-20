@@ -19,6 +19,7 @@ type Copying struct {
 	Leave   []string
 	Avoid   []string
 	Damaged []string
+	Skip    func(rel string, dir bool) bool
 	Step    func(Step)
 	Full    func() bool
 }

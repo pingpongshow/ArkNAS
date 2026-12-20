@@ -104,6 +104,11 @@ func everywhere(p string) string {
 	return p
 }
 
+// below is how what is in a folder begins, as everywhere writes it: /mnt/docker becomes /mnt/*/.
+func below(dir string) string {
+	return strings.TrimSuffix(everywhere(path.Join(path.Clean(dir), "_")), "_")
+}
+
 // Boxes is what is needed of Docker.
 type Boxes interface {
 	Units(context.Context) ([]docker.Unit, error)
@@ -118,7 +123,8 @@ type Manager struct {
 	File    string
 	Persist func() error
 	Boxes   Boxes
-	Tar     Tar
+	Tar     Tar   // for the backups of ArkNAS before 1.0.4, which are packed
+	Files   Files // copies folders
 	Log     func(string)
 	Server  func() (name string, content []byte, err error) // the server's settings as a file
 	// AppFiles is Docker's folder for the files of programs, such as /mnt/docker.
@@ -362,6 +368,8 @@ type Backup struct {
 	Made    time.Time `json:"made"`
 	Version int       `json:"version"`
 	Bytes   int64     `json:"bytes"`
+	Written int64     `json:"written"` // what was new or had changed: the rest is the backup before's
+	Files   int64     `json:"files,omitempty"`
 	Units   []Saved   `json:"units"`
 	Parts   []Part    `json:"parts"`
 	Server  string    `json:"server,omitempty"` // the file with the server's settings
@@ -376,23 +384,27 @@ type Saved struct {
 	Parts []int             `json:"parts"`
 }
 
-// Part is one folder.
+// Part is one folder. In a backup of the first kind it's a packed file with its checksum; since
+// the second, it's a folder with the copy in it, and each file carries its own checksum.
 type Part struct {
-	Path  string `json:"path"`
-	File  string `json:"file"`
-	Bytes int64  `json:"bytes"`
-	Sum   string `json:"sha256"`
+	Path    string `json:"path"`
+	File    string `json:"file"`
+	Bytes   int64  `json:"bytes"`
+	Written int64  `json:"written,omitempty"`
+	Sum     string `json:"sha256,omitempty"`
 }
 
 const (
 	index   = "backup.json"
-	format  = 1
+	packed  = 1 // each folder in a .tar.zst
+	format  = 2 // each folder copied, with unchanged files shared with the backup before
 	unready = ".part"
 )
 
 var (
-	ids   = regexp.MustCompile(`^\d{4}-\d\d-\d\d_\d{6}$`)
-	parts = regexp.MustCompile(`^\d{3,4}-[A-Za-z0-9_.-]{1,60}\.tar\.zst$`)
+	ids    = regexp.MustCompile(`^\d{4}-\d\d-\d\d_\d{6}$`)
+	parts  = regexp.MustCompile(`^\d{3,4}-[A-Za-z0-9_.-]{1,60}\.tar\.zst$`)
+	copies = regexp.MustCompile(`^\d{3,4}-[A-Za-z0-9_.-]{1,60}$`)
 )
 
 var top = "/mnt/" // the tests have another one
@@ -409,11 +421,15 @@ func read(to, id string) (b Backup, err error) {
 	if err := json.Unmarshal(f, &b); err != nil || b.ID != id {
 		return b, fmt.Errorf("the backup %s is damaged", id)
 	}
-	if b.Version != format {
+	if b.Version != packed && b.Version != format {
 		return b, fmt.Errorf("the backup %s was made by a newer version of ArkNAS", id)
 	}
+	names := parts
+	if b.Version == format {
+		names = copies
+	}
 	for _, p := range b.Parts {
-		if !parts.MatchString(p.File) || path.Clean(p.Path) != p.Path || len(strings.Split(p.Path, "/")) < 4 || !strings.HasPrefix(p.Path, top) {
+		if !names.MatchString(p.File) || strings.HasSuffix(p.File, ".tar.zst") != (b.Version == packed) || path.Clean(p.Path) != p.Path || len(strings.Split(p.Path, "/")) < 4 || !strings.HasPrefix(p.Path, top) {
 			return b, fmt.Errorf("the backup %s is damaged", id)
 		}
 	}
