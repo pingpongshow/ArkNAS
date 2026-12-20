@@ -1,9 +1,10 @@
 [Unit]
 Description=ArkNAS: keep the log of this run when the server is shut down
-After=arknas-apply.service
-# It begins before all others, so when the server is shut down, it ends after them and their
-# last lines are kept too. This is the same if the power has failed or one of them hangs.
-Before=arknas-settings.service arknas-storage.service arknas-manager.service arknas-web.service arknas-docker.service arknas-vms.service arknas-smb.service nfs-server.service
+# The log is kept in the system folder, on a pool. So it begins after the storage service and
+# ends before it, while the pools are still open, and after the services that use them. Nothing
+# else waits for it to begin.
+After=arknas-apply.service arknas-storage.service
+Before=arknas-docker.service arknas-vms.service arknas-smb.service nfs-server.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes

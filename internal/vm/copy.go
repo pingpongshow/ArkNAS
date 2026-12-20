@@ -90,7 +90,7 @@ func (m *Manager) Copy(id, name string, whole bool) error {
 			s.set("file", seen)
 			d.without("backingStore")
 		}
-		home, now := Home(m.Settings().Pool), newID()
+		home, now := HomeOf(m.Settings().Pool), newID()
 		n.find("name").say(name)
 		n.need("uuid").say(now)
 		n.without("genid")

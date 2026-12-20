@@ -19,8 +19,9 @@ import (
 	"time"
 )
 
-// The log of the last runs is kept in a file of the boot stick that has a fixed place and
-// size, so writing it never changes anything else there, whenever the power fails. It has a
+// The log of the last runs is kept in a file of the system folder (before, of the boot stick)
+// that has a fixed size, so writing it never changes anything else there, whenever the power
+// fails. It has a
 // part for each run. In a part are pieces, each with a head that is written after its content.
 // When a part is full, its oldest pieces are written over.
 const (

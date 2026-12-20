@@ -127,7 +127,7 @@ func (m *Manager) Adopt(o Old) (Machine, error) {
 		return x, errors.New("this machine is here already")
 	}
 	n.find("uuid").say(x.ID)
-	home := Home(s.Pool)
+	home := HomeOf(s.Pool)
 	if ok, why := m.ready(home); !ok {
 		return x, fmt.Errorf("%s can't be used: %s", s.Pool, why)
 	}

@@ -370,3 +370,54 @@ func TestID(t *testing.T) {
 		t.Error(n, err, idOf([16]byte(h)))
 	}
 }
+
+func TestToSystem(t *testing.T) {
+	was := mntDir
+	mntDir = t.TempDir()
+	t.Cleanup(func() { mntDir = was })
+	old := OldHome("cache")
+	for _, d := range []string{old + "/nvram", old + "/tpm", old + "/snapshots/a/s1"} {
+		os.MkdirAll(d, 0o711)
+	}
+	m, d := start(t)
+	x := add(t, m, machine("one"))
+	text, _ := m.Text(x.ID)
+	if !strings.Contains(text, old+"/nvram/") {
+		t.Fatal("no firmware settings in the old folder", text)
+	}
+	os.WriteFile(old+"/nvram/vars.fd", []byte("vars"), 0o600)
+	os.WriteFile(old+"/snapshots/a/s1/snapshot.json", []byte(`{"text":"<nvram>`+old+`/nvram/x</nvram>"}`), 0o600)
+	os.WriteFile(old+"/snapshots/a/s1/disk1.img", []byte("disk"), 0o600)
+	system := mntDir + "/data/system"
+	m.System = func() string { return system }
+	if err := m.Do(x.ID, "start"); err != nil {
+		t.Fatal(err)
+	}
+	tick(t, m) // a machine runs: nothing moves
+	if !isDir(old+"/nvram") || m.Settings().Pool != "cache" || d.states() != "one running" {
+		t.Fatal("it moved while a machine ran", m.Settings().Pool, d.states())
+	}
+	if err := m.Do(x.ID, "stop"); err != nil {
+		t.Fatal(err)
+	}
+	tick(t, m)
+	now := Home("data")
+	if b, _ := os.ReadFile(now + "/nvram/vars.fd"); string(b) != "vars" || m.Settings().Pool != "data" {
+		t.Fatal("not moved", string(b), m.Settings().Pool)
+	}
+	if t2, _ := m.Text(x.ID); strings.Contains(t2, old) || !strings.Contains(t2, now+"/nvram/") {
+		t.Error("the description names the old place", t2)
+	}
+	if b, _ := os.ReadFile(now + "/snapshots/a/s1/snapshot.json"); !strings.Contains(string(b), now+"/nvram/x") {
+		t.Error(string(b))
+	}
+	if b, _ := os.ReadFile(old + "/snapshots/a/s1/disk1.img"); string(b) != "disk" || isDir(old+"/nvram") || isDir(old+"/tpm") {
+		t.Error("the copy of a disk has to stay, and nothing else", string(b))
+	}
+	if _, err := os.Stat(now + "/snapshots/a/s1/disk1.img"); err == nil {
+		t.Error("a copy of a disk was moved")
+	}
+	if HomeOf("data") != now {
+		t.Error(HomeOf("data"))
+	}
+}

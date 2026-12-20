@@ -73,8 +73,11 @@ type Manager struct {
 	From   func() string // the address for updates
 	Client *http.Client
 	Now    func() time.Time
-	Done   func()               // an update was written to the stick
-	Every  func() time.Duration // how long to wait before looking again. 0 is never
+	Done   func() // an update was written to the stick
+	// Works is called once after each start, when the running version is known to work, with
+	// its build. Update files that are no longer needed can go then.
+	Works func(build int64)
+	Every func() time.Duration // how long to wait before looking again. 0 is never
 	// Book is a file with the history of versions and a planned restart. Settings are all settings in one piece.
 	Book     string
 	Persist  func() error

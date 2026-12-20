@@ -175,6 +175,12 @@ type Host interface {
 	Reached(ways []Way) bool
 	// Files reads some small files of a folder below /mnt, without following links.
 	Files(dir string, names []string) (map[string]string, error)
+	// Moving says whether Docker's files are elsewhere than in the system folder on the pool
+	// to: on the pool from, or where an earlier version kept them. Carry takes them there
+	// while Docker doesn't run, and Drop deletes what was left once it runs there.
+	Moving(from, to string) bool
+	Carry(ctx context.Context, from, to string) (Leftover, error)
+	Drop(Leftover) error
 }
 
 // Manager looks after everything with Docker.
@@ -194,6 +200,9 @@ type Manager struct {
 	Driver func() bool
 	// NoCard says that the computer has no Nvidia card. Containers that need one aren't started.
 	NoCard func() bool
+	// System is the system folder, such as /mnt/data/system, or "" while it isn't known.
+	// Docker's files follow it to its pool.
+	System func() string
 	// Every is how long to wait before asking for updates again. 0 is never.
 	Every func() time.Duration
 	// Probe asks in the network of a connection whether a device answers to an address.
@@ -425,6 +434,9 @@ func (m *Manager) SetSettings(s Daemon) error {
 	if s.Renew.At == "" {
 		s.Renew.At = Usual.Renew.At
 	}
+	if p := m.systemPool(); p != "" && s.Copy == "" { // its files are in the system folder
+		s.Pool = p
+	}
 	if err := s.Valid(); err != nil {
 		return err
 	}
@@ -581,6 +593,107 @@ func (m *Manager) be(state, why string) {
 	m.state, m.why = state, why
 }
 
+// systemPool is the pool of the system folder, or "" if it isn't known or not on a pool.
+func (m *Manager) systemPool() string {
+	if m.System == nil {
+		return ""
+	}
+	p, ok := strings.CutPrefix(m.System(), "/mnt/")
+	if !ok {
+		return ""
+	}
+	p, ok = strings.CutSuffix(p, "/system")
+	if !ok || strings.Contains(p, "/") || notPool.MatchString(p) {
+		return ""
+	}
+	return p
+}
+
+func (m *Manager) leftFile() string { return filepath.Join(m.Dir, "carried.json") }
+
+// toSystem takes Docker's files to the system folder when it's on another pool, or when they're
+// where an earlier version kept them. Docker stops for that. With Unraid's file it waits.
+func (m *Manager) toSystem(ctx context.Context, s Daemon, up bool) (Daemon, bool, error) {
+	to := m.systemPool()
+	if to == "" || s.Copy != "" || s.Pool == "" {
+		return s, up, nil
+	}
+	if m.Host.Moving(s.Pool, to) {
+		if t := m.tries["carry"]; t != nil && time.Now().Before(t.next) {
+			m.be("failed", t.err)
+			return Daemon{}, up, nil
+		}
+		if ok, why := m.ready("/mnt/" + to); !ok {
+			m.be("waiting", "The pool "+to+" is needed: "+why)
+			return Daemon{}, up, nil
+		}
+		if up {
+			m.say("it stops while its files are moved to the system folder on " + to)
+			if err := m.down(ctx); err != nil {
+				return s, up, err
+			}
+			up = false
+		}
+		m.be("moving", "its files are moved to the system folder on "+to+". That can take a while")
+		left, err := m.Host.Carry(ctx, s.Pool, to)
+		if err != nil {
+			t := cmp.Or(m.tries["carry"], &tried{})
+			t.n++
+			t.err, t.next = "its files can't be moved to the system folder: "+err.Error(), time.Now().Add(time.Minute<<min(t.n, 6))
+			m.tries["carry"] = t
+			m.be("failed", t.err)
+			return Daemon{}, up, err
+		}
+		delete(m.tries, "carry")
+		if left != (Leftover{}) {
+			b, _ := json.Marshal(left)
+			if err := write(m.leftFile(), b); err != nil {
+				return s, up, err
+			}
+		}
+		m.say("its files are now in the system folder on " + to)
+	}
+	if s.Pool != to {
+		if up { // it ran on the other pool
+			if err := m.down(ctx); err != nil {
+				return s, up, err
+			}
+			up = false
+		}
+		s.Pool = to
+		b, err := toml.Marshal(s)
+		if err == nil {
+			err = m.store(m.file(), b)
+		}
+		if err != nil {
+			return s, up, err
+		}
+		m.mu.Lock()
+		m.set = s
+		m.mu.Unlock()
+	}
+	return s, up, nil
+}
+
+// dropLeft deletes what stayed where Docker's files were, now that it runs at their new place.
+func (m *Manager) dropLeft() {
+	b, err := os.ReadFile(m.leftFile())
+	if err != nil {
+		return
+	}
+	var left Leftover
+	if json.Unmarshal(b, &left) != nil {
+		os.Remove(m.leftFile())
+		return
+	}
+	if err := m.Host.Drop(left); err != nil {
+		m.say("what was left where its files were can't be deleted: " + err.Error())
+		return
+	}
+	os.Remove(m.leftFile())
+	m.say("what was left where its files were is deleted")
+}
+
 // Tick makes everything as it should be.
 func (m *Manager) Tick(ctx context.Context) error {
 	m.act.Lock()
@@ -603,6 +716,10 @@ func (m *Manager) Tick(ctx context.Context) error {
 	if hold { // Docker itself starts some containers again, so it has to wait too
 		m.be("held", "the server was started in safe mode")
 		return nil
+	}
+	var moved error
+	if s, up, moved = m.toSystem(ctx, s, up); moved != nil || s.Pool == "" {
+		return moved
 	}
 	ok, why := m.ready("/mnt/" + s.Pool)
 	what := "The pool " + s.Pool
@@ -648,6 +765,7 @@ func (m *Manager) Tick(ctx context.Context) error {
 	first := m.state != "running"
 	m.mu.Unlock()
 	if first {
+		m.dropLeft()
 		if err := m.mend(ctx); err != nil {
 			return err
 		}

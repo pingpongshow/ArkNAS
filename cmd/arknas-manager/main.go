@@ -297,11 +297,11 @@ func run() error {
 	}
 
 	tasks := &task.Runner{File: filepath.Join(private, "tasks")}
-	boxes := &docker.Manager{Probe: docker.Probe, Safe: s.IsSafe, Dir: filepath.Join(config, "docker"), Run: filepath.Join(private, "docker"), Persist: persistSoon, Engine: docker.Dial(docker.Socket), Tasks: tasks,
+	boxes := &docker.Manager{System: func() string { d, _ := s.SystemDir(); return d }, Probe: docker.Probe, Safe: s.IsSafe, Dir: filepath.Join(config, "docker"), Run: filepath.Join(private, "docker"), Persist: persistSoon, Engine: docker.Dial(docker.Socket), Tasks: tasks,
 		Host: &docker.Linux{Storage: patient(), Run: "/run/arknas/docker"}, Log: func(s string) { log.Print(s) }}
 	boxes.Pool = boxes.Host.(*docker.Linux).Pool
 	system := &sysdir.Finder{Storage: patient(), Ready: place, Docker: func() string { return boxes.Settings().Pool }}
-	s.System = &manage.SystemFolder{File: filepath.Join(config, "system.toml"), Persist: persist, Place: system}
+	s.System = &manage.SystemFolder{File: filepath.Join(config, "system.toml"), Persist: persist, Place: system, Said: journal.SystemPlace}
 	if err := s.System.Load(); err != nil {
 		log.Print(err)
 	}
@@ -352,7 +352,7 @@ func run() error {
 		tasks.Handle(k, s.TrialTask(k))
 	}
 	virt := &vm.Libvirt{Socket: "/run/libvirt/libvirt-sock"}
-	machines := &vm.Manager{Safe: s.IsSafe, Dir: filepath.Join(config, "vms"), Run: filepath.Join(private, "vms"), Persist: persist, Engine: virt, Files: vm.Disks{}, Host: &vm.Linux{Storage: patient(), Libvirt: virt}, Store: &vm.Linux{}, Depot: vm.DriverDepot, Log: func(s string) { log.Print(s) }}
+	machines := &vm.Manager{System: func() string { d, _ := s.SystemDir(); return d }, Safe: s.IsSafe, Dir: filepath.Join(config, "vms"), Run: filepath.Join(private, "vms"), Persist: persist, Engine: virt, Files: vm.Disks{}, Host: &vm.Linux{Storage: patient(), Libvirt: virt}, Store: &vm.Linux{}, Depot: vm.DriverDepot, Log: func(s string) { log.Print(s) }}
 	machines.Load()
 	nets := &network.Manager{File: filepath.Join(config, "network.toml"), Files: "/run/systemd/network", Air: "/run/arknas-wifi", Run: private, Persist: persist, Host: network.Linux{}, Time: 2 * time.Minute}
 	nets.Load()
@@ -431,6 +431,7 @@ func run() error {
 			err := c.Run()
 			return out.Bytes(), update.Said(bad.Bytes(), err)
 		}}
+	s.Update.Works = s.TidyUpdates
 	unit := "arknas-fans.service"
 	s.Update.Every = func() time.Duration { return notices.Every("system") }
 	boxes.Every = func() time.Duration { return notices.Every("containers") }
@@ -490,7 +491,7 @@ func run() error {
 	if err := s.Public.Load(); err != nil {
 		log.Print(err)
 	}
-	records := &journal.Manager{File: filepath.Join(config, "log.toml"), Mark: filepath.Join(private, "log.mark"), Place: s.SystemDir, Server: host.Name, Persist: persist, Log: func(s string) { log.Print(s) }, Follow: journal.Journal, Taken: manage.Taken, Runs: journal.Stick(s.Start)}
+	records := &journal.Manager{File: filepath.Join(config, "log.toml"), Mark: filepath.Join(private, "log.mark"), Place: s.SystemDir, Server: host.Name, Persist: persist, Log: func(s string) { log.Print(s) }, Follow: journal.Journal, Taken: manage.Taken, Runs: journal.InSystem(s.Start, s.SystemDir)}
 	if err := records.Load(); err != nil {
 		log.Print(err)
 	}

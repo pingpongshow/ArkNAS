@@ -9,7 +9,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -35,8 +37,10 @@ type SystemFolder struct {
 	File    string
 	Persist func() error
 	Place   SystemPlace
+	Said    string // a file in memory that names the folder for other programs, or ""
 
 	mu     sync.Mutex
+	said   string
 	set    SystemSettings
 	moving bool
 	failed string
@@ -121,7 +125,23 @@ func (s *Server) SystemDir() (string, error) {
 	if s.System == nil || s.System.Place == nil {
 		return "", errors.New("there is no system folder")
 	}
-	return s.System.Place.Folder()
+	d, err := s.System.Place.Folder()
+	if err == nil && d != "" {
+		s.System.told(d)
+	}
+	return d, err
+}
+
+// told writes down the system folder for the program that keeps the log at a shutdown.
+func (f *SystemFolder) told(d string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.said == d || f.Said == "" {
+		return
+	}
+	if err := os.WriteFile(f.Said+".new", []byte(d+"\n"), 0o644); err == nil && os.Rename(f.Said+".new", f.Said) == nil {
+		f.said = d
+	}
 }
 
 func (s *Server) openPools() []string {
@@ -187,8 +207,8 @@ func (s *Server) moveSystem(from, to string, x SystemSettings) {
 		if from == "" {
 			return nil
 		}
-		moved, err = sysdir.Move(from, to, []string{"python"})
-		if err != nil && len(moved) > 0 { // what was moved goes back, so that nothing is in two places
+		moved, err = sysdir.Move(from, to, []string{"python", "docker", "vms"}) // Docker and the machines follow by themselves, while they don't run
+		if err != nil && len(moved) > 0 {                                       // what was moved goes back, so that nothing is in two places
 			if e := sysdir.Back(to, from, moved); e != nil {
 				err = fmt.Errorf("%w, and what was moved couldn't be moved back: %v", err, e)
 			}
@@ -281,5 +301,29 @@ func systemRoutes() []Route {
 			go s.moveSystem(from, x.Folder, x)
 			return s.systemView(), nil
 		}),
+	}
+}
+
+var updateFile = regexp.MustCompile(`^arknas-[0-9A-Za-z.+~-]+-([0-9]+)\.update$`)
+
+// TidyUpdates deletes update files in the system folder of the running build and older ones,
+// once the running version works: the boot stick keeps both versions, so they aren't needed.
+// Newer ones, put there for later, stay.
+func (s *Server) TidyUpdates(build int64) {
+	dir, err := s.SystemDir()
+	if err != nil {
+		return
+	}
+	es, _ := os.ReadDir(dir)
+	for _, e := range es {
+		m := updateFile.FindStringSubmatch(e.Name())
+		if m == nil || !e.Type().IsRegular() {
+			continue
+		}
+		if n, err := strconv.ParseInt(m[1], 10, 64); err == nil && n <= build {
+			if err := os.Remove(filepath.Join(dir, e.Name())); err == nil {
+				log.Printf("%s was deleted: it's installed, and the version works", e.Name())
+			}
+		}
 	}
 }

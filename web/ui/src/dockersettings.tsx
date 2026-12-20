@@ -54,8 +54,7 @@ export function DockerSettings({ me, pools }: Page) {
       <Field label="Individual container log size limit (MB)">{few("log_mb", 1)}</Field>
       <Field label="Stop timeout (seconds)">{few("stop_seconds", 1, 600)}</Field></div></Card>
     <Card title="Where files are kept" icon="folder"><div class="stack">
-      <Field label="Docker's files" help={open.length || x.pool ? "An SSD is best." : "Make or open a pool first. An SSD is best."}><Select value={x.pool} set={pool => put({ pool })} of={(x.pool ? open : ["", ...open]).map((p): [string, string] => [p, p || "no pool"])} /></Field>
-      {was.enabled && was.pool && x.pool !== was.pool && <Note kind="warn">All containers are made anew on the pool {x.pool}, and their images are loaded again. Their folders stay where they are. What a container stored anywhere else is left behind on {was.pool}.</Note>}
+      <p class="soft small">Docker's own files, such as images, are in the folder “docker” of the <Link to="/settings/system">system folder</Link>. When that moves to another pool, they follow: Docker stops while they're copied.</p>
       <Folder label="App files" help="Default folder for app files: in a share, or a pool's top folder." value={x.appdata} set={appdata => put({ appdata })} of="docker" required /></div></Card>
     {about.data && !about.data.data && shareOf(was.appdata) && me.can.includes("shares:change") && <Place path={was.appdata} change={change} again={about.again} />}
     <Card title="Limits" icon="gauge"><div class="stack">
@@ -82,6 +81,6 @@ export function DockerSettings({ me, pools }: Page) {
     {again && <Note kind="warn">Docker has to {x.enabled ? "restart" : "stop"} for this. {runs === 1 ? "The container that runs stops" : `The ${runs} containers that run stop`}{x.enabled ? " for a moment, and start again" : ""}.</Note>}
     {change ? <SaveBar changes={changes} busy={d.busy} error={d.error} saved={saved} undo={() => set({})} save={() => again ? ask(true) : save()} /> : <Wrong error={d.error} />}
   </fieldset>
-    {sure && <Dialog title={x.enabled ? "Restart Docker now?" : "Switch Docker off?"} close={() => ask(false)} submit={save}><Wrong error={d.error} /><p>{runs === 1 ? "1 container runs now. It stops" : `${runs} containers run now. They stop`}{x.enabled ? " for a moment, and start again by themselves when Docker runs." : ", and stay off until you switch Docker on again."}</p>{x.pool !== was.pool && x.enabled && <p>On the new pool, all images are loaded again, which can take a while.</p>}<footer><button type="button" onClick={() => ask(false)}>Cancel</button><button class={x.enabled ? "main" : "danger"} disabled={d.busy}>{x.enabled ? "Save and restart" : "Switch it off"}</button></footer></Dialog>}
+    {sure && <Dialog title={x.enabled ? "Restart Docker now?" : "Switch Docker off?"} close={() => ask(false)} submit={save}><Wrong error={d.error} /><p>{runs === 1 ? "1 container runs now. It stops" : `${runs} containers run now. They stop`}{x.enabled ? " for a moment, and start again by themselves when Docker runs." : ", and stay off until you switch Docker on again."}</p><footer><button type="button" onClick={() => ask(false)}>Cancel</button><button class={x.enabled ? "main" : "danger"} disabled={d.busy}>{x.enabled ? "Save and restart" : "Switch it off"}</button></footer></Dialog>}
   </form>;
 }

@@ -1,6 +1,6 @@
 // "Hardware": what the computer is made of, in words, and what slows a part down.
 import type { Page } from "./main";
-import { bytes, capital, degrees, number, sentence, useGet } from "./api";
+import { bytes, capital, degrees, number, useGet } from "./api";
 import { bayOf, known, pcie, slowLink, slowNet, speed } from "./gear";
 import type * as T from "./types";
 import { Card, Link, Note, Tag, Wrong } from "./ui";
@@ -39,8 +39,7 @@ export function Hardware({ me }: Page) {
       {hub.length > 0 && <Card title="USB" icon="link" right={<Link to="/tools/devices">All devices</Link>}><ul class="plainList">{hub.map(u => <li key={u.at}>{known(u.name)}{u.busy && u.disks.length ? <> <Tag>drive</Tag></> : v!.ups && u.driver === "usbfs" ? <> <Tag>UPS of this server</Tag></> : u.by ? <> <Tag>{u.by}</Tag></> : null}{!!u.mbit && <span class="small soft">, {speed(u.mbit)}</span>}</li>)}</ul></Card>}
       {cool.data && (cool.data.sensors.length > 0 || cool.data.fans.length > 0) && <Card title="Sensors and fans" icon="gauge" right={<Link to="/settings/cooling">Cooling</Link>}><p>{cool.data.sensors.length === 1 ? "1 temperature" : `${cool.data.sensors.length} temperatures`}, {cool.data.fans.length === 1 ? "1 fan" : `${cool.data.fans.length} fans`}.</p></Card>}
       {ups.data?.state && <Card title="UPS" icon="battery" right={<Link to="/settings/ups">Settings</Link>}>{rows([["UPS", ups.data.state.model || word("connected")], [word("Battery"), ups.data.state.charge_percent !== undefined ? `${ups.data.state.charge_percent} %` : ""], [word("Load"), ups.data.state.load_percent !== undefined ? `${ups.data.state.load_percent} %` : ""]])}</Card>}
-    </div>
-    <p class="small soft">{sentence(word("What a part doesn't tell isn't shown"))}</p></>;
+    </div></>;
 }
 
 const Can = ({ yes, children }: { yes?: boolean; children: preact.ComponentChildren }) => <span class={"tag " + (yes ? "good" : "")}>{yes ? "✓" : "–"} {children}</span>;

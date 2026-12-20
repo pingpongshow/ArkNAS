@@ -86,6 +86,9 @@ func (m *Manager) Note(ctx context.Context) {
 	if err != nil || c.Trial && !c.Confirmed {
 		return
 	}
+	if m.Works != nil {
+		defer m.Works(c.Running.Build)
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.noted = true

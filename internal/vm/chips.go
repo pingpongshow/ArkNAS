@@ -30,11 +30,11 @@ func (m *Manager) chip(id string) map[string][2]string {
 		return nil
 	}
 	out := map[string][2]string{}
-	if v := n.find("os/nvram").val(); v != "" && within(v, Home(s.Pool)) && clean(v) {
+	if v := n.find("os/nvram").val(); v != "" && within(v, HomeOf(s.Pool)) && clean(v) {
 		out[id+".vars.gz"] = [2]string{filepath.Dir(v), filepath.Base(v)}
 	}
 	if x.TPM {
-		out[id+".tpm.gz"] = [2]string{filepath.Join(Home(s.Pool), "tpm", id, "tpm2"), "tpm2-00.permall"}
+		out[id+".tpm.gz"] = [2]string{filepath.Join(HomeOf(s.Pool), "tpm", id, "tpm2"), "tpm2-00.permall"}
 	}
 	return out
 }
@@ -49,7 +49,7 @@ func (m *Manager) Backup() (files map[string][]byte, without []string) {
 	for _, x := range all {
 		for name, at := range m.chip(x.ID) {
 			b, err := m.Host.Noted(filepath.Join(at[0], at[1]))
-			if open, _ := m.Host.Ready(Home(m.Settings().Pool)); os.IsNotExist(err) && open {
+			if open, _ := m.Host.Ready(HomeOf(m.Settings().Pool)); os.IsNotExist(err) && open {
 				continue // it never ran
 			}
 			if err != nil || len(b) > most {

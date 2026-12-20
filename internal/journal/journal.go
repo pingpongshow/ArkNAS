@@ -30,7 +30,7 @@ type Settings struct {
 	Receive bool `toml:"receive" json:"receive"` // takes the logs of other devices
 	Listen  int  `toml:"listen" json:"listen"`   // at this port
 
-	// Runs keeps the log of a run on the boot stick when the server is shut down. OnStick
+	// Runs keeps the log of a run in the system folder when the server is shut down. OnStick
 	// writes it there all the time, until a day.
 	Runs    bool      `toml:"keep_runs" json:"keep_runs"`
 	OnStick bool      `toml:"on_stick,omitempty" json:"on_stick"`
@@ -67,7 +67,7 @@ type View struct {
 	SendWhy string   `json:"send_why,omitempty"` // why sending doesn't work now
 	TakeWhy string   `json:"take_why,omitempty"` // and receiving
 	KeepWhy string   `json:"keep_why,omitempty"` // and writing
-	// StickWhy is why writing to the boot stick doesn't work.
+	// StickWhy is why writing the log of the run doesn't work.
 	StickWhy string `json:"stick_why,omitempty"`
 }
 

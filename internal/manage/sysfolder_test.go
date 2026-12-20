@@ -81,3 +81,20 @@ func TestMoveSystem(t *testing.T) {
 		t.Error("what was there before should stay")
 	}
 }
+
+func TestTidyUpdates(t *testing.T) {
+	dir := t.TempDir()
+	for _, n := range []string{"arknas-1.0.4-1801220000.update", "arknas-1.0.5-1801230000.update", "arknas-1.0.6-1801240000.update", "mine.update", "arknas-notes.txt"} {
+		os.WriteFile(filepath.Join(dir, n), nil, 0o644)
+	}
+	s := &Server{System: &SystemFolder{Place: &shelf{dir: dir, chose: func() string { return "" }}}}
+	s.TidyUpdates(1801230000)
+	es, _ := os.ReadDir(dir)
+	var left []string
+	for _, e := range es {
+		left = append(left, e.Name())
+	}
+	if got := strings.Join(left, " "); got != "arknas-1.0.6-1801240000.update arknas-notes.txt mine.update" {
+		t.Error(got)
+	}
+}

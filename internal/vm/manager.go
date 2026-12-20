@@ -101,9 +101,14 @@ type Manager struct {
 	Keep     string        // the folder for snapshots. Only for tests
 	Patience time.Duration // how long somebody waits for a snapshot. Replaced in tests
 	Listen   string        // where screens can be reached from outside. Empty for all addresses
+	// System is the system folder, such as /mnt/data/system, or "" while it isn't known. The
+	// machines' firmware settings follow it to its pool.
+	System func() string
 
 	mu      sync.Mutex
 	set     Service
+	stayed  string            // why the firmware settings wait to be moved, as said last
+	again   bool              // the descriptions changed while libvirt was off: it's told them all anew
 	all     map[string]string // the descriptions, by ID
 	broken  []string
 	live    live
@@ -251,6 +256,10 @@ func (m *Manager) Settings() Service {
 
 // SetSettings takes other ones into use.
 func (m *Manager) SetSettings(s Service) error {
+	follows := m.systemPool() != ""
+	if follows { // the pool is that of the system folder. The machines' files go there by themselves
+		s.Pool = cmp.Or(m.Settings().Pool, m.systemPool())
+	}
 	if err := s.Valid(); err != nil {
 		return err
 	}
@@ -258,7 +267,7 @@ func (m *Manager) SetSettings(s Service) error {
 	defer m.act.Unlock()
 	old := m.Settings()
 	m.mu.Lock()
-	moved := old.Pool != "" && s.Pool != old.Pool && slices.ContainsFunc(m.sorted(), func(x Machine) bool { return x.TPM || x.Firmware != "bios" })
+	moved := !follows && old.Pool != "" && s.Pool != old.Pool && slices.ContainsFunc(m.sorted(), func(x Machine) bool { return x.TPM || x.Firmware != "bios" })
 	m.mu.Unlock()
 	if moved {
 		return fmt.Errorf("the pool can't be changed now, because the settings of your machines' firmware are on %s", old.Pool)
@@ -395,6 +404,10 @@ func (m *Manager) Tick(ctx context.Context) error {
 		m.be("off", "")
 		return nil
 	}
+	var err error
+	if s, up, err = m.toSystem(s, up); err != nil {
+		return err
+	}
 	if ok, why := m.ready("/mnt/" + s.Pool); !ok {
 		if up {
 			if err := m.down(); err != nil {
@@ -440,8 +453,12 @@ func (m *Manager) Tick(ctx context.Context) error {
 				m.mu.Unlock()
 			}
 		}
+		m.mu.Lock()
+		again := m.again
+		m.again = false
+		m.mu.Unlock()
 		for _, x := range all {
-			if !slices.ContainsFunc(ds, func(d Dom) bool { return d.ID == x.ID }) {
+			if again || !slices.ContainsFunc(ds, func(d Dom) bool { return d.ID == x.ID }) {
 				if err := m.define(x.ID); err != nil {
 					m.mu.Lock()
 					m.errs[x.ID] = err.Error()
@@ -559,7 +576,7 @@ func (m *Manager) places(text string) string {
 	if err != nil {
 		return err.Error()
 	}
-	home := Home(m.Settings().Pool)
+	home := HomeOf(m.Settings().Pool)
 	for _, f := range uses(n) {
 		if within(f, home) {
 			continue
@@ -572,7 +589,23 @@ func (m *Manager) places(text string) string {
 }
 
 // Home is where the machines' firmware settings are on a pool. Shares don't show it.
-func Home(pool string) string { return "/mnt/" + pool + "/.arknas-vms" }
+func Home(pool string) string { return mntDir + "/" + pool + "/system/vms" }
+
+// OldHome is where versions before 1.0.6 kept them, at the top of a pool.
+func OldHome(pool string) string { return mntDir + "/" + pool + "/.arknas-vms" }
+
+var mntDir = "/mnt" // replaced in tests
+
+// HomeOf is where they are on a pool now: at the old place until they are carried to the
+// system folder, which waits until no machine runs.
+func HomeOf(pool string) string {
+	if _, err := os.Lstat(Home(pool)); err != nil {
+		if st, err := os.Lstat(OldHome(pool)); err == nil && st.IsDir() {
+			return OldHome(pool)
+		}
+	}
+	return Home(pool)
+}
 
 // follow starts what should run and can, and ends what lost its files.
 func (m *Manager) follow(ctx context.Context, ds []Dom) error {
@@ -831,7 +864,7 @@ func (m *Manager) Set(x Machine) (Machine, error) {
 	if s.Pool == "" {
 		return x, errors.New("choose a pool for virtual machines in the settings first")
 	}
-	n, err := write(n, x, Home(s.Pool))
+	n, err := write(n, x, HomeOf(s.Pool))
 	if err != nil {
 		return x, err
 	}
@@ -1124,10 +1157,10 @@ func (m *Manager) Remove(id string, disks bool) (left []string, err error) {
 	}
 	if disks { // without its disks, nobody needs these
 		n, _ := parse(t)
-		if v := n.find("os/nvram").val(); within(v, Home(m.Settings().Pool)) && clean(v) {
+		if v := n.find("os/nvram").val(); within(v, HomeOf(m.Settings().Pool)) && clean(v) {
 			os.Remove(v)
 		}
-		os.RemoveAll(filepath.Join(Home(m.Settings().Pool), "tpm", id))
+		os.RemoveAll(filepath.Join(HomeOf(m.Settings().Pool), "tpm", id))
 	}
 	return left, nil
 }

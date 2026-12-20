@@ -270,7 +270,7 @@ func TestDisc(t *testing.T) {
 	if err := m.Disc(x.ID, "sda", ""); err != nil || see(t, m, x.ID).Drives[1].File != "" {
 		t.Error(err)
 	}
-	for _, bad := range []string{"/etc/shadow", "/mnt/cache/.arknas-vms/x"} {
+	for _, bad := range []string{"/etc/shadow", "/mnt/cache/system/vms/x"} {
 		if m.Disc(x.ID, "sda", bad) == nil {
 			t.Error(bad, "is accepted")
 		}
@@ -397,7 +397,7 @@ func TestCopy(t *testing.T) {
 	if f.chips == nil {
 		f.chips = map[string][]byte{}
 	}
-	f.chips["/mnt/cache/.arknas-vms/tpm/"+x.ID+"/tpm2/tpm2-00.permall"] = []byte("secret")
+	f.chips["/mnt/cache/system/vms/tpm/"+x.ID+"/tpm2/tpm2-00.permall"] = []byte("secret")
 	if err := m.Copy(x.ID, "b", false); err != nil {
 		t.Fatal(err)
 	}
@@ -411,7 +411,7 @@ func TestCopy(t *testing.T) {
 	if y.ID == x.ID || y.Links[0].MAC == x.Links[0].MAC || y.Start || y.Disks[0].File != "/mnt/user/domains/b/one.img" || y.Disks[1].File != "/mnt/user/isos/w.iso" || strings.Contains(text, x.ID) {
 		t.Errorf("%+v\n%s", y, text)
 	}
-	if s.files["/mnt/disk1/domains/b/one.img"] != "first" || string(f.chips["/mnt/cache/.arknas-vms/tpm/"+y.ID+"/tpm2/tpm2-00.permall"]) != "secret" {
+	if s.files["/mnt/disk1/domains/b/one.img"] != "first" || string(f.chips["/mnt/cache/system/vms/tpm/"+y.ID+"/tpm2/tpm2-00.permall"]) != "secret" {
 		t.Error(s.files, f.chips)
 	}
 	if m.Copy(x.ID, "b", false) == nil || m.Copy(x.ID, "../b", false) == nil {
@@ -461,7 +461,7 @@ func TestImport(t *testing.T) {
 	if f := x.Disks[0].File; !slices.Equal(c.did, []string{"convert /mnt/user/old/x.vmdk " + f + " raw", "grow " + f + " raw 20"}) || !slices.Contains(m.Names(), "one") {
 		t.Error(c.did, m.Names())
 	}
-	for _, bad := range []string{"/etc/shadow", "/mnt/cache/.arknas-vms/tpm", "/mnt/user/../../etc/shadow", "/mnt/user/none"} {
+	for _, bad := range []string{"/etc/shadow", "/mnt/cache/system/vms/tpm", "/mnt/user/../../etc/shadow", "/mnt/user/none"} {
 		y := machine("two")
 		if m.Import(t.Context(), y, bad, step) == nil {
 			t.Error(bad, "is accepted")

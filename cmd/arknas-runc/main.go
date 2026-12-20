@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -34,6 +35,9 @@ const (
 
 // extras has the packages that were loaded.
 const extras = "/run/arknas/extra"
+
+// dockerOwn is Docker's own folder in the system folder of a pool.
+var dockerOwn = regexp.MustCompile(`^/mnt/[^/]+/system/docker/`)
 
 func main() {
 	if filepath.Base(os.Args[0]) == extra.Hook { // Docker only looks whether it's there
@@ -102,7 +106,7 @@ func check(dir string) error {
 		m, _ := x.(map[string]any)
 		src, _ := m["source"].(string)
 		p := filepath.Clean(src)
-		if !strings.HasPrefix(p, "/mnt/") || strings.Contains(p, "/.arknas-docker/") { // Docker's own. Nobody else gets these
+		if !strings.HasPrefix(p, "/mnt/") || strings.Contains(p, "/.arknas-docker/") || dockerOwn.MatchString(p) { // Docker's own. Nobody else gets these
 			continue
 		}
 		var at api.Place

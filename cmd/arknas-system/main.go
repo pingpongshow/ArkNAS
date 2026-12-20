@@ -558,7 +558,7 @@ func saveSoon() error {
 // savedSum is the checksum of the settings that were saved last, by anyone.
 const savedSum = runDir + "/settings.saved"
 
-// keepLog writes the log of this run to the stick. It's called when the server is shut down,
+// keepLog writes the log of this run to the system folder. It's called when the server is shut down,
 // after all services have ended.
 func keepLog() error {
 	ctx, stop := context.WithTimeout(context.Background(), 80*time.Second)
@@ -567,7 +567,18 @@ func keepLog() error {
 	if err != nil {
 		return err
 	}
-	m := &journal.Manager{File: configDir + "/log.toml", Runs: journal.Stick(strings.TrimSpace(string(start)))}
+	place := func() (string, error) { // as the manager found it last
+		b, err := os.ReadFile(journal.SystemPlace)
+		if err != nil {
+			return "", errors.New("the system folder isn't known")
+		}
+		dir := strings.TrimSpace(string(b))
+		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+			return "", fmt.Errorf("the system folder %s can't be used", dir)
+		}
+		return dir, nil
+	}
+	m := &journal.Manager{File: configDir + "/log.toml", Runs: journal.InSystem(strings.TrimSpace(string(start)), place)}
 	if err := m.Load(); err != nil { // it's kept as usual then
 		fmt.Println(err)
 	}

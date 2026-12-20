@@ -11,7 +11,7 @@ import { Help, off, tail, Works } from "./vmparts";
 import { word } from "./words";
 
 const says: Record<string, string> = { off: word("switched off"), waiting: word("waiting"), starting: word("starting"), running: word("running"), failed: word("doesn't work") };
-const named: [string, (keyof T.VmService)[]][] = [[word("Run virtual machines"), ["enabled"]], [word("Firmware settings and security chips are on"), ["pool"]], [word("Their files"), ["folder", "discs"]], [word("Usual network"), ["network"]], [word("Drivers for Windows"), ["drivers"]], [word("When the server shuts down"), ["end", "stop_seconds"]], [word("Don't start any machine by itself"), ["hold"]]];
+const named: [string, (keyof T.VmService)[]][] = [[word("Run virtual machines"), ["enabled"]], [word("Their files"), ["folder", "discs"]], [word("Usual network"), ["network"]], [word("Drivers for Windows"), ["drivers"]], [word("When the server shuts down"), ["end", "stop_seconds"]], [word("Don't start any machine by itself"), ["hold"]]];
 
 export function MachineSettings({ me, pools }: Page) {
   const g = useGet<T.VmService>("/vms/settings"), v = useGet<T.VmView>("/vms", 5), sys = useGet<T.System>("/system", 10), [mine, set] = useState<Partial<T.VmService>>({}), [saved, mark] = useState(false), d = useDo();
@@ -26,7 +26,7 @@ export function MachineSettings({ me, pools }: Page) {
         <div><dt>Programs</dt><dd class="num">{v.data?.qemu ? <>QEMU {v.data.qemu}<br />libvirt {v.data.libvirt}</> : <span class="soft">not started</span>}</dd></div>
         <div><dt>See also</dt><dd>{me.role === "admin" && <button type="button" class="link" onClick={() => logs("vms")}>Log of libvirt</button>}<br /><Link to="/settings/cores">CPU pinning</Link><br /><Link to="/settings/boot">Boot options</Link></dd></div></dl>
       <Check on={x.enabled} set={enabled => put({ enabled, pool: x.pool || open[0] || "" })}>Run virtual machines</Check>
-      <Field label="Firmware settings and security chips are on" help={open.length || x.pool ? undefined : "Make or open a pool first."}><Select value={x.pool} set={pool => put({ pool })} of={x.pool ? [...new Set([x.pool, ...open])] : ["", ...open]} /></Field>
+      <p class="soft small">The machines' firmware settings and security chips are in the folder “vms” of the <Link to="/settings/system">system folder</Link>. When that moves to another pool, they follow once no machine runs.</p>
       <Check on={x.hold} set={hold => put({ hold })}>Don't start any machine by itself</Check></div></Card>
     <Card title="Their files"><div class="stack"><Folder label="Folder for new virtual disks" value={x.folder} set={folder => put({ folder })} of="vms" /><Folder label="Folder with discs (.iso files)" value={x.discs} set={discs => put({ discs })} of="vms" /></div></Card>
     <Card title="New machines"><div class="stack"><Field label="Usual network" help={x.network === "virbr0" ? undefined : x.network === "virbr1" ? "They reach each other and the server, and nothing else." : x.network.startsWith("direct:") ? "They get addresses from your router. The server itself can't reach them this way." : "They get addresses from your router, like computers of their own."}><Select value={x.network} set={network => put({ network })} of={nets} /></Field>

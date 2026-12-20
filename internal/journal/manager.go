@@ -101,7 +101,7 @@ func (m *Manager) Set(s Settings) error {
 		if m.Runs == nil {
 			return ErrNoRoom
 		}
-		r, done, err := m.Runs.Open(false)
+		r, done, err := m.Runs.Open(true) // in the system folder, it's made now
 		if err != nil {
 			return err
 		}

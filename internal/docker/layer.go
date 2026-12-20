@@ -27,8 +27,30 @@ const (
 	Was = ".unraid"
 )
 
-// Home is where Docker keeps its files on a pool. Shares don't show it.
-func Home(pool string) string { return "/mnt/" + pool + "/.arknas-docker" }
+// Home is where Docker keeps its files: in the system folder, which is always the share
+// system of a pool and never shared on the network.
+func Home(pool string) string { return "/mnt/" + pool + "/system/docker" }
+
+// OldHome is where versions before 1.0.6 kept them, at the top of a pool.
+func OldHome(pool string) string { return "/mnt/" + pool + "/.arknas-docker" }
+
+// HomeOf is where Docker's files are on a pool now: at the old place until they are carried to
+// the system folder, which waits while Unraid's file is tried, or the system folder isn't known.
+func HomeOf(pool string) string {
+	if _, err := os.Lstat(Home(pool)); err != nil {
+		if st, err := os.Lstat(OldHome(pool)); err == nil && st.IsDir() {
+			return OldHome(pool)
+		}
+	}
+	return Home(pool)
+}
+
+// Leftover is what stays where Docker's files were, after they were carried to another place:
+// a folder, and with ZFS its datasets. It's deleted once Docker runs at the new place.
+type Leftover struct {
+	Home string `json:"home,omitempty"`
+	Set  string `json:"set,omitempty"`
+}
 
 // Store is where the changes are, on a pool. Like each name with a dot, shares don't show it.
 func Store(pool string) string { return "/mnt/" + pool + "/.arknas-trial" }
@@ -80,7 +102,7 @@ func cmpOr(a, b string) string {
 	return a
 }
 
-func (s Daemon) layer() Layer { return Layer{Below(s.Copy), Store(s.Pool), Home(s.Pool)} }
+func (s Daemon) layer() Layer { return Layer{Below(s.Copy), Store(s.Pool), HomeOf(s.Pool)} }
 
 func (l Layer) on() bool { return mnt.Table()[l.At] == layerDev }
 

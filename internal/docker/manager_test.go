@@ -34,7 +34,9 @@ type toy struct {
 	on       bool
 	away     map[string]bool // folders that can't be used
 	made     []string
-	fails    string // containers with this image don't start
+	at       string   // the pool with Docker's files, while they aren't in the system folder
+	dropped  []string // what Drop deleted
+	fails    string   // containers with this image don't start
 	calls    int
 	cut      int // after so many calls that change something, everything fails: a power cut
 	starts   []string
@@ -233,8 +235,29 @@ func (d *toy) Ready(p string) (bool, string) {
 	}
 	return true, ""
 }
-func (d *toy) Up(Daemon) error         { d.on = true; d.run++; return nil }
-func (d *toy) Down() error             { d.on = false; return nil }
+func (d *toy) Up(Daemon) error { d.on = true; d.run++; return nil }
+func (d *toy) Down() error     { d.on = false; return nil }
+func (d *toy) Moving(was, to string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.at != "" && d.at != to
+}
+func (d *toy) Carry(_ context.Context, was, to string) (Leftover, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.on {
+		return Leftover{}, errors.New("it runs")
+	}
+	left := Leftover{Home: "/mnt/" + d.at + "/.arknas-docker"}
+	d.at = to
+	return left, nil
+}
+func (d *toy) Drop(l Leftover) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.dropped = append(d.dropped, l.Home)
+	return nil
+}
 func (d *toy) Running() (bool, string) { return d.on, strconv.Itoa(d.run) }
 func (d *toy) Folder(p string) error {
 	d.mu.Lock()
@@ -699,5 +722,40 @@ func TestCuts(t *testing.T) {
 			}
 			return
 		}
+	}
+}
+
+func TestToSystem(t *testing.T) {
+	m, d := start(t)
+	tick(t, m)
+	if !d.on || m.Settings().Pool != "cache" {
+		t.Fatal("it doesn't run")
+	}
+	d.mu.Lock()
+	d.at = "cache"
+	d.mu.Unlock()
+	system := ""
+	m.System = func() string { return system }
+	tick(t, m) // the system folder isn't known yet: nothing moves
+	if d.at != "cache" || !d.on {
+		t.Fatal("it moved without a system folder")
+	}
+	system = "/mnt/data/system"
+	d.away["/mnt/data"] = true
+	m.Tick(t.Context()) // the pool isn't there: it waits, and keeps running
+	if d.at != "cache" || !d.on || m.State() != "waiting" {
+		t.Fatal(d.at, d.on, m.State())
+	}
+	delete(d.away, "/mnt/data")
+	tick(t, m)
+	if d.at != "data" || !d.on || m.Settings().Pool != "data" || m.State() != "running" {
+		t.Fatal(d.at, d.on, m.Settings().Pool, m.State())
+	}
+	if !slices.Equal(d.dropped, []string{"/mnt/cache/.arknas-docker"}) {
+		t.Error(d.dropped)
+	}
+	tick(t, m)
+	if len(d.dropped) != 1 {
+		t.Error("it was deleted twice")
 	}
 }
