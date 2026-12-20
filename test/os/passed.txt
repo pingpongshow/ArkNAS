@@ -48,7 +48,6 @@ storage-realm b838595e71be 2026-12-14
 storage fc8ae7061d38 2026-12-14
 storage-vmmore 0e2c4ff6a1d9 2026-12-14
 storage-tailbox 59bc7210df38 2026-12-14
-storage-copies 7faa8361b48c 2026-12-14
 storage-next 6df2c39f374d 2026-12-14
 storage-looks dedb7a4fc1c8 2026-12-14
 storage-guests cea7108ff138 2026-12-14
@@ -98,3 +97,4 @@ storage-appformat ef9122652ab9 2026-12-17
 drives e182bcc72e15 2026-12-18
 power-plug e25a0bbe8588 2026-12-18
 storage-boxsave 1a19871a485c 2026-12-19
+storage-copies c8075b43f575 2026-12-19
