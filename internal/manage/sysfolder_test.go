@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -96,5 +97,23 @@ func TestTidyUpdates(t *testing.T) {
 	}
 	if got := strings.Join(left, " "); got != "arknas-1.0.6-1801240000.update arknas-notes.txt mine.update" {
 		t.Error(got)
+	}
+}
+
+func TestOthersStay(t *testing.T) {
+	dir := t.TempDir()
+	for _, n := range []string{"docker", "libvirt", "history", "logs", "containers", "arknas-1.0.5-1801230000.update"} {
+		os.Mkdir(filepath.Join(dir, n), 0o755)
+	}
+	got := others(dir)
+	for _, n := range []string{"docker", "libvirt", "containers", "vms", "python"} {
+		if !slices.Contains(got, n) {
+			t.Error(n, "would be moved", got)
+		}
+	}
+	for _, n := range []string{"history", "logs", "arknas-1.0.5-1801230000.update"} {
+		if slices.Contains(got, n) {
+			t.Error(n, "would stay", got)
+		}
 	}
 }

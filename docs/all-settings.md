@@ -17,11 +17,11 @@ You don't have to change any of this to begin. The usual values are good for mos
 | Network | Connections: cards, several cards as one, VLANs, addresses, wireless. DNS and Routes: name servers and static routes. Internet Connection: a proxy. A change is undone by itself if you can't reach the server afterwards |
 | Disk settings | Starting the array, when disks sleep, health, limits for heat and space, parity checks, pools, the mover, memory for ZFS |
 | Share settings | Which disks shares may use, and what a new share begins with |
-| Docker | Where its files are, limits, networks, updates, Compose |
+| Docker | Folder for app files, limits, networks, updates, Compose. Its own files are in the system folder |
 | Virtual machines | Their folders, what happens at shutdown, drivers for Windows |
 | Schedules | All that runs by itself, in one list, with the next 24 hours |
 | History | How much of the dashboard's history was written, and "Delete the history …" |
-| System folder | Where ArkNAS keeps what it makes and adds to itself: drivers, the history, the drives' health and the logs. Choose the pool it's on; what is in it moves along |
+| System folder | Where ArkNAS keeps what it makes and adds to itself: drivers, the history, the drives' health, the logs, Docker's files and the machines' firmware settings. Choose the pool it's on; what is in it moves along, Docker and the machines while they're stopped |
 | Boot options | Own options for the kernel, and the start menu |
 | CPU pinning | Which container or machine may use which part of the processor |
 | Power | Processor speed, the power switch, graceful shutdown (seconds for services to stop), and sleep with Enable WOL (Wake-on-LAN). The server never sleeps by itself |
@@ -37,7 +37,7 @@ You don't have to change any of this to begin. The usual values are good for mos
 |---|---|
 | SMB (Windows and Mac) | Shares for Windows, Mac and phones, Time Machine, a company's domain |
 | NFS (Linux) | Shares for Linux and for other servers |
-| Logs | Keep the log in the system folder, send it to another computer, or receive those of others |
+| Logs | Keep the log and that of the last 5 runs in the system folder, send it to another computer, or receive those of others |
 | Local names | Names such as `media.local` for programs, with Pi-hole or by themselves. See [Local names](local-names.md) |
 | Public addresses | Names under Local names that are reached from the internet, with certificates from Let's Encrypt that renew themselves, and who may use each. See [Reach your server from away](away.md) |
 | Dynamic DNS | Names on the internet, such as `home.duckdns.org`, that follow your home's public address. See [Reach your server from away](away.md) |

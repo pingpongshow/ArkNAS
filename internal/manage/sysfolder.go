@@ -121,6 +121,23 @@ func images(top string) int64 {
 	return n
 }
 
+// ours says whether ArkNAS keeps something of this name in the folder. Others, such as Unraid's
+// docker.img in its folder docker, belong to somebody else, and stay where they are.
+func ours(name string) bool { return whats[name] != "" || strings.HasSuffix(name, ".update") }
+
+// others are what a move leaves: what isn't ArkNAS's, Python's libraries, which are made anew,
+// and the files of Docker and the machines, which follow while they don't run.
+func others(dir string) []string {
+	out := []string{"python", "containers", "vms"}
+	es, _ := os.ReadDir(dir)
+	for _, e := range es {
+		if !ours(e.Name()) {
+			out = append(out, e.Name())
+		}
+	}
+	return out
+}
+
 // whats say what ArkNAS keeps in the folder.
 var whats = map[string]string{
 	"packages": "Drivers and tools", "python": "Libraries for Python", "history": "History of the dashboard",
@@ -255,8 +272,8 @@ func (s *Server) moveSystem(from, to string, x SystemSettings) {
 		if from == "" {
 			return nil
 		}
-		moved, err = sysdir.Move(from, to, []string{"python", "containers", "vms"}) // Docker and the machines follow by themselves, while they don't run
-		if err != nil && len(moved) > 0 {                                           // what was moved goes back, so that nothing is in two places
+		moved, err = sysdir.Move(from, to, others(from)) // Docker and the machines follow by themselves, while they don't run
+		if err != nil && len(moved) > 0 {                // what was moved goes back, so that nothing is in two places
 			if e := sysdir.Back(to, from, moved); e != nil {
 				err = fmt.Errorf("%w, and what was moved couldn't be moved back: %v", err, e)
 			}
@@ -340,8 +357,8 @@ func systemRoutes() []Route {
 				}
 				return s.systemView(), nil
 			}
-			if es, err := os.ReadDir(x.Folder); err == nil && slices.ContainsFunc(es, func(e fs.DirEntry) bool { return e.Name() != sysdir.Readme }) {
-				return nil, rest.Invalid("%s has something in it already. Empty it first, or choose another pool", x.Folder)
+			if es, err := os.ReadDir(x.Folder); err == nil && slices.ContainsFunc(es, func(e fs.DirEntry) bool { return e.Name() != sysdir.Readme && ours(e.Name()) }) {
+				return nil, rest.Invalid("%s has files of ArkNAS in it already. Delete them first, or choose another pool", x.Folder)
 			}
 			k.mu.Lock()
 			k.moving, k.failed = true, ""
