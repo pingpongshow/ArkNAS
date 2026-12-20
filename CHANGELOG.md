@@ -5,6 +5,7 @@
 - Backup of containers: each backup is now a plain copy, and files that haven't changed are shared with the backup before instead of written again. A backup takes only as long, as much room and as much wear as what changed, and containers are stopped for less time. The list shows how much each one wrote. Older backups can still be brought back.
 - Backup of containers: a folder left out by its full path, such as `/mnt/docker/ollama/models`, was still copied when the container's folder sat on a pool's top folder. It's left out now.
 - Backup jobs: the server's settings are written again only when they changed.
+- Backups: a drive that was just made part of a pool is no longer offered as a backup drive for up to 20 seconds.
 - User menu: "My account" is now "Account".
 
 ## 1.0.3
