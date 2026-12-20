@@ -15,7 +15,7 @@ import (
 
 var (
 	verb    = regexp.MustCompile(`%[-+# 0]*[\d.]*[a-zA-Z]`)
-	english = regexp.MustCompile(`(?i)\b(the|and|is|are|isn't|aren't|were|with|can't|couldn't|didn't|it's|you|your|from|has|have)\b`)
+	english = regexp.MustCompile(`(?i)(?:^|[^\pL'])(the|and|is|are|isn't|aren't|were|with|can't|couldn't|didn't|it's|you|your|from|has|have)(?:[^\pL']|$)`) // any letter belongs to a word, as in hasło
 )
 
 // sample is a text as it could come out, or "" if nothing in it is written there.
@@ -125,8 +125,8 @@ func TestNoticesAreTranslated(t *testing.T) {
 		t.Fatalf("only %d texts were found, so this test looks at the wrong places", len(texts))
 	}
 	for s, at := range texts {
-		for _, l := range []string{"de", "es", "fr"} {
-			if out := In(l, s); out == s || english.MatchString(out) && l != "fr" {
+		for _, l := range langs(t) {
+			if out := In(l, s); out == s || english.MatchString(out) && l != "fr" && l != "nl" { // words such as "is" are theirs too
 				t.Errorf("%s: %s: %q is %q", at, l, s, out)
 				break
 			}

@@ -3,15 +3,29 @@ package speech
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 )
+
+// langs are all the languages there are files for.
+func langs(t *testing.T) []string {
+	es, err := files.ReadDir(".")
+	if err != nil || len(es) < 3 {
+		t.Fatal("the languages aren't there", err)
+	}
+	var out []string
+	for _, e := range es {
+		out = append(out, strings.TrimSuffix(e.Name(), ".json"))
+	}
+	return out
+}
 
 func holes(s string) []string { h := hole.FindAllString(s, -1); slices.Sort(h); return h }
 
 // Every list has the same messages, and each translation the same changing parts as the original.
 func TestLists(t *testing.T) {
 	var first map[string]string
-	for _, l := range []string{"de", "es", "fr"} {
+	for _, l := range langs(t) {
 		b, err := files.ReadFile(l + ".json")
 		if err != nil {
 			t.Fatal(err)
