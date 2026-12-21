@@ -153,7 +153,7 @@ func fileRoutes() []Route {
 		r("GET", "/files/jobs", "Copying and other work in the background, the newest first.", nil, []files.Job{}, func(s *Server, _ http.ResponseWriter, _ *http.Request, _ access.Who) (any, error) {
 			return s.Files.Jobs(), nil
 		}),
-		r("POST", "/files/jobs", "Begins such work: copy, move, remove, count, pack (as a ZIP archive), unpack, rights (other owners and rights), look (how many have other owners or rights than files in shares should) or repair (those).", files.Order{}, files.Job{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
+		r("POST", "/files/jobs", "Begins such work: copy, move, remove, count, pack (as an archive: the end of the name says which kind), unpack (all of an archive, or only what was chosen in it), rights (other owners and rights), look (how many have other owners or rights than files in shares should), repair (those) or twins (files whose content is the same).", files.Order{}, files.Job{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
 			var x files.Order
 			if err := rest.Read(q, &x); err != nil {
 				return nil, err
@@ -163,6 +163,13 @@ func fileRoutes() []Route {
 				return nil, refuse(err)
 			}
 			return j, nil
+		}),
+		r("POST", "/files/jobs/{id}/back", "Puts back what a move took away, as long as nothing else was changed here since. It begins one job for each folder that things came from.", nil, []files.Job{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
+			l, err := s.Files.Back(q.PathValue("id"))
+			if err != nil {
+				return nil, refuse(err)
+			}
+			return l, nil
 		}),
 		r("POST", "/files/jobs/{id}/stop", "Ends one. What was copied completely stays.", nil, []files.Job{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
 			if err := s.Files.Stop(q.PathValue("id")); err != nil {

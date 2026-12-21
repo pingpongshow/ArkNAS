@@ -238,7 +238,7 @@ func TestSmall(t *testing.T) {
 	}{"a.jpg": {j.Bytes(), 320, 160}, "b.png": {g.Bytes(), 320, 160}, "c.jpg": {side, 160, 320}} {
 		os.WriteFile(m.Root+"/cache/"+n, c.b, 0o644)
 		for range 2 {
-			b, err := m.Small(ctx, m.Root+"/cache/"+n)
+			b, err := m.Small(ctx, m.Root+"/cache/"+n, 0)
 			if err != nil {
 				t.Fatal(n, err)
 			}
@@ -250,7 +250,7 @@ func TestSmall(t *testing.T) {
 	if len(m.small.order) != 3 {
 		t.Error(m.small.order)
 	}
-	if _, err := m.Small(ctx, m.Root+"/cache/no.jpg"); err == nil {
+	if _, err := m.Small(ctx, m.Root+"/cache/no.jpg", 0); err == nil {
 		t.Error("a picture of nothing")
 	}
 	var s thumbs

@@ -57,7 +57,7 @@ type View struct {
 // Job is work in the background.
 type Job struct {
 	ID       string    `json:"id"`
-	What     string    `json:"what"` // "copy", "move", "remove", "count", "look", "repair", "rights", "pack" or "unpack"
+	What     string    `json:"what"` // "copy", "move", "remove", "count", "look", "repair", "rights", "pack", "unpack" or "twins"
 	From     []string  `json:"from"`
 	To       string    `json:"to,omitempty"`
 	Clash    string    `json:"clash,omitempty"`
@@ -74,11 +74,32 @@ type Job struct {
 	Problems []string  `json:"problems"`
 	Began    time.Time `json:"began,omitzero"`
 	Ended    time.Time `json:"ended,omitzero"`
+	// Twins are the files that are the same, found by "twins". The largest come first.
+	Twins []Twin `json:"twins,omitempty"`
+	// Undo says that what it moved can be put back, as long as nothing else was moved since.
+	Undo bool `json:"undo,omitempty"`
+	// Undoes is the job whose work this one puts back.
+	Undoes string `json:"undoes,omitempty"`
 
 	stop   context.CancelCauseFunc
 	each   map[string]string
 	name   string
 	rights *chosen
+	only   []string
+	inside string
+	least  int64
+	// What was moved whole, and where it was: to put it back.
+	moved map[string]string
+	// The names that the things moved back get, for one that puts back.
+	names map[string]string
+	stale bool // other work began after it
+}
+
+// Twin is a file that is there more than once, with the same content.
+type Twin struct {
+	Bytes int64       `json:"bytes"`
+	Paths []string    `json:"paths"`
+	Times []time.Time `json:"times"`
 }
 
 // Order asks for work.
@@ -89,14 +110,21 @@ type Order struct {
 	Clash string   `json:"clash,omitempty"` // what to do with files that are there already: "skip", "replace" or "both"
 	// Each says it for single ones, by the name below the folder “to”.
 	Each map[string]string `json:"each,omitempty"`
-	// Name is of the archive that "pack" makes, or of a folder that "unpack" makes first.
+	// Name is of the archive that "pack" makes, or of a folder that "unpack" makes first. Its end
+	// says which kind of archive is made: .zip, .7z, .tar, .tar.gz, .tar.xz or .tar.zst.
 	Name   string  `json:"name,omitempty"`
 	Rights *Rights `json:"rights,omitempty"` // for "rights"
+	// Only these are unpacked, with all that is in them. Inside is the folder in the archive that
+	// they are in: it isn't made.
+	Only   []string `json:"only,omitempty"`
+	Inside string   `json:"inside,omitempty"`
+	// For "twins": smaller files are left out. Empty ones always are.
+	Least int64 `json:"least_bytes,omitempty"`
 }
 
 const (
 	most     = 5000 // entries in a list
-	remember = 20   // jobs that have ended
+	remember = 60   // jobs that have ended
 	nobody   = 99
 	users    = 100
 )

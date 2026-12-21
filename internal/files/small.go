@@ -14,11 +14,16 @@ import (
 	"image/png"
 	"io"
 	"sync"
+
+	_ "golang.org/x/image/bmp"
+	_ "golang.org/x/image/tiff"
+	_ "golang.org/x/image/webp"
 )
 
 // Small pictures are only made when somebody looks at them, and only kept in memory.
 const (
 	smallSide = 320
+	largeSide = 1600
 	smallRoom = 24 << 20
 	smallDots = 60 << 20 // larger pictures would need too much memory
 )
@@ -69,14 +74,18 @@ func (t *thumbs) put(key string, b []byte) {
 	}
 }
 
-// Small gives a small picture of a picture, as JPEG.
-func (m *Manager) Small(ctx context.Context, p string) ([]byte, error) {
+// Small gives a small picture of a picture, as JPEG. Its longer side has so many dots: 320, or
+// 1600 for one to look at, of the kinds that browsers don't show themselves.
+func (m *Manager) Small(ctx context.Context, p string, side int) ([]byte, error) {
+	if side != smallSide && side != largeSide {
+		side = smallSide
+	}
 	f, err := m.Open(ctx, p)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	key := fmt.Sprintf("%s %d %d", p, f.Size, f.Time.UnixNano())
+	key := fmt.Sprintf("%s %d %d %d", p, f.Size, f.Time.UnixNano(), side)
 	if b := m.small.get(key); b != nil {
 		return b, nil
 	}
@@ -85,7 +94,16 @@ func (m *Manager) Small(ctx context.Context, p string) ([]byte, error) {
 	if ctx.Err() != nil { // the page went on meanwhile
 		return nil, context.Cause(ctx)
 	}
-	b, err := shrink(f)
+	var b []byte
+	if IsRaw(p) {
+		inner, way := rawPreview(f.File, f.Size)
+		if inner == nil {
+			return nil, errPicture
+		}
+		b, err = shrink(bytes.NewReader(inner), way, side)
+	} else {
+		b, err = shrink(f, 0, side)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +113,8 @@ func (m *Manager) Small(ctx context.Context, p string) ([]byte, error) {
 
 var errPicture = errors.New("a small picture of this can't be made")
 
-func shrink(f io.ReadSeeker) ([]byte, error) {
+// shrink makes it smaller. “way” is how the camera was held, if the picture doesn't say it.
+func shrink(f io.ReadSeeker, way, side int) ([]byte, error) {
 	head := make([]byte, 64<<10)
 	n, _ := io.ReadFull(f, head)
 	head = head[:n]
@@ -122,6 +141,8 @@ func shrink(f io.ReadSeeker) ([]byte, error) {
 		from, err = png.Decode(r)
 	case "gif":
 		from, err = gif.Decode(r)
+	case "webp", "bmp", "tiff":
+		from, err = decodeAny(r)
 	default:
 		err = errPicture
 	}
@@ -129,19 +150,22 @@ func shrink(f io.ReadSeeker) ([]byte, error) {
 		return nil, errPicture
 	}
 	var out bytes.Buffer
-	err = jpeg.Encode(&out, turned(scaled(from), turn(head)), &jpeg.Options{Quality: 78})
+	if w := turn(head); w > 1 || way == 0 {
+		way = w
+	}
+	err = jpeg.Encode(&out, turned(scaled(from, side), way), &jpeg.Options{Quality: 78})
 	return out.Bytes(), err
 }
 
 // scaled makes it fit into a square. Each dot is the middle of a few from the same place.
-func scaled(from image.Image) *image.RGBA {
+func scaled(from image.Image, side int) *image.RGBA {
 	b := from.Bounds()
 	w, h := b.Dx(), b.Dy()
-	if w > smallSide || h > smallSide {
+	if w > side || h > side {
 		if w >= h {
-			w, h = smallSide, max(1, h*smallSide/w)
+			w, h = side, max(1, h*side/w)
 		} else {
-			w, h = max(1, w*smallSide/h), smallSide
+			w, h = max(1, w*side/h), side
 		}
 	}
 	to := image.NewRGBA(image.Rect(0, 0, w, h))

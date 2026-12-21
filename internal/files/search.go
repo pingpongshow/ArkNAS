@@ -1,12 +1,18 @@
 package files
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
+	"os"
 	"path"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
+
+	"golang.org/x/sys/unix"
 )
 
 // Query says what is looked for below a folder. Everything that is given has to fit.
@@ -18,6 +24,8 @@ type Query struct {
 	Most  int64     `json:"most_bytes,omitempty"`
 	Since time.Time `json:"since,omitzero"` // changed after this
 	Until time.Time `json:"until,omitzero"`
+	// Text is in the file. Only files with text are read, up to 64 MB. Case doesn't count.
+	Text string `json:"text,omitempty"`
 }
 
 // Hit is something that was found.
@@ -26,6 +34,8 @@ type Hit struct {
 	Kind  string    `json:"kind"`
 	Bytes int64     `json:"bytes"`
 	Time  time.Time `json:"time"`
+	Line  string    `json:"line,omitempty"`    // where the text is, for a search for text
+	At    int       `json:"line_at,omitempty"` // the number of that line
 }
 
 // Hits is how far a search is.
@@ -109,7 +119,13 @@ func (m *Manager) Find(x Query) (Hits, error) {
 	if x.Kind != "" && x.Kind != "folder" && x.Kind != "file" && ends[x.Kind] == "" {
 		return Hits{}, errors.New("this kind isn't known")
 	}
-	if strings.TrimSpace(x.Name) == "" && x.Kind == "" && x.Least <= 0 && x.Most <= 0 && x.Since.IsZero() && x.Until.IsZero() {
+	if len(x.Text) > 1000 {
+		return Hits{}, errors.New("the text is too long")
+	}
+	if x.Text = strings.TrimSpace(x.Text); x.Text != "" && x.Kind == "folder" {
+		return Hits{}, errors.New("folders have no text")
+	}
+	if strings.TrimSpace(x.Name) == "" && x.Text == "" && x.Kind == "" && x.Least <= 0 && x.Most <= 0 && x.Since.IsZero() && x.Until.IsZero() {
 		return Hits{}, errors.New("say what to look for")
 	}
 	ctx, done, err := m.begin(context.Background(), in)
@@ -173,9 +189,17 @@ func (m *Manager) search(ctx context.Context, f *find, x *Query, in string) erro
 				queue = append(queue, at+"/"+n)
 			}
 			if x.fits(n, s) {
-				h := Hit{path.Join(m.Root, at, n), s.kind(), s.Size, s.Time.UTC()}
+				h := Hit{Path: path.Join(m.Root, at, n), Kind: s.kind(), Bytes: s.Size, Time: s.Time.UTC()}
 				if h.Kind == "folder" {
 					h.Bytes = 0
+				}
+				if x.Text != "" {
+					if h.Kind != "file" || !textual(n, s.Size) {
+						return nil
+					}
+					if h.At, h.Line = grep(ctx, d, n, x.Text); h.At == 0 {
+						return nil
+					}
 				}
 				hits = append(hits, h)
 			}
@@ -227,4 +251,77 @@ func (m *Manager) StopFind(id string) {
 			f.stop(errStop)
 		}
 	}
+}
+
+// These never have text that could be found.
+var noText = " .jpg .jpeg .png .gif .webp .bmp .tif .tiff .heic .heif .avif .raw .cr2 .cr3 .nef .arw .dng .mkv .mp4 .m4v .avi .mov .wmv .webm .mpg .mpeg .ts .m2ts .vob .flv .iso .img .qcow2 .vmdk .vdi .mp3 .flac .m4a .aac .ogg .opus .wav .wma .aiff .ape .m4b .zip .rar .7z .tar .gz .tgz .bz2 .xz .zst .pdf .doc .docx .xls .xlsx .ppt .pptx .odt .ods .odp .epub .exe .dll .so .bin .db .sqlite .pyc .class .jar .woff .woff2 .ttf .otf "
+
+const grepMost = 64 << 20
+
+func textual(name string, size int64) bool {
+	e := strings.ToLower(path.Ext(name))
+	return size > 0 && size <= grepMost && (e == "" || !strings.Contains(noText, " "+e+" "))
+}
+
+// grep says in which line a text is first, and gives that line. Files with zeros in their
+// beginning aren't text.
+func grep(ctx context.Context, d *os.File, name, text string) (int, string) {
+	f, err := at(int(d.Fd()), name, unix.O_RDONLY|unix.O_NONBLOCK)
+	if err != nil {
+		return 0, ""
+	}
+	defer f.Close()
+	want := []byte(strings.ToLower(text))
+	r := bufio.NewReaderSize(&File{File: f, ctx: ctx}, 64<<10)
+	if b, _ := r.Peek(8 << 10); bytes.IndexByte(b, 0) >= 0 {
+		return 0, ""
+	}
+	for n := 1; ; n++ {
+		line, err := r.ReadSlice('\n')
+		for err == bufio.ErrBufferFull { // a very long line: what doesn't fit is looked at on its own
+			if bytes.Contains(lower(line), want) {
+				return n, around(line, want)
+			}
+			line, err = r.ReadSlice('\n')
+		}
+		if bytes.Contains(lower(line), want) {
+			return n, around(line, want)
+		}
+		if err != nil {
+			return 0, ""
+		}
+	}
+}
+
+func lower(b []byte) []byte {
+	for _, c := range b {
+		if c >= 0x80 || 'A' <= c && c <= 'Z' {
+			return bytes.ToLower(b)
+		}
+	}
+	return b
+}
+
+// around gives some of a line, with the text in it.
+func around(line, want []byte) string {
+	s := strings.TrimSpace(strings.ToValidUTF8(string(line), "\uFFFD"))
+	if len(s) <= 200 {
+		return s
+	}
+	i := max(0, strings.Index(strings.ToLower(s), string(want))-60)
+	for i > 0 && !utf8.RuneStart(s[i]) {
+		i--
+	}
+	end := min(len(s), i+200)
+	for end < len(s) && !utf8.RuneStart(s[end]) {
+		end++
+	}
+	out := s[i:end]
+	if i > 0 {
+		out = "… " + out
+	}
+	if end < len(s) {
+		out += " …"
+	}
+	return out
 }

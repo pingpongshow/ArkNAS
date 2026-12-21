@@ -197,8 +197,9 @@ func moreFileRoutes() []Route {
 		r("GET", "/files/names", "The owners and groups that files can be given.", nil, files.Names{}, func(s *Server, _ http.ResponseWriter, _ *http.Request, _ access.Who) (any, error) {
 			return s.Files.Names(), nil
 		}),
-		r("GET", "/files/small", "A small picture of a picture, as JPEG. It's made when somebody asks for it, and only kept in memory.", nil, nil, func(s *Server, w http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
-			b, err := s.Files.Small(q.Context(), at(q))
+		r("GET", "/files/small", "A small picture of a picture, as JPEG, also of photos from cameras before they're developed. With side=1600 it's larger, to be looked at. It's made when somebody asks for it, and only kept in memory.", nil, nil, func(s *Server, w http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
+			side, _ := strconv.Atoi(q.URL.Query().Get("side"))
+			b, err := s.Files.Small(q.Context(), at(q), side)
 			if err != nil {
 				return nil, refuse(err)
 			}
@@ -208,6 +209,13 @@ func moreFileRoutes() []Route {
 			h.Set("Cache-Control", "private, max-age=300")
 			w.Write(b)
 			return nil, nil
+		}),
+		r("GET", "/files/inside", "What an archive holds, without unpacking it: ZIP, 7z, RAR, tar and others.", nil, files.Inside{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
+			v, err := s.Files.Look(q.Context(), at(q))
+			if err != nil {
+				return nil, refuse(err)
+			}
+			return v, nil
 		}),
 		r("GET", "/files/show", "A film, music or a PDF file, to be shown by the browser. Other files are refused.", nil, nil, (*Server).showFile),
 		r("POST", "/files/before", "What should be known before files are removed, moved or changed: how much it is, who uses it, and what is already there where they would go. It changes nothing.", FilesAsk{}, FilesBefore{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {

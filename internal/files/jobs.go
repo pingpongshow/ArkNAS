@@ -23,6 +23,17 @@ func (m *Manager) Start(o Order) (*Job, error) {
 	if len(o.From) == 0 || len(o.From) > 10000 {
 		return nil, errors.New("choose what it's about")
 	}
+	if o.What == "unpack" && len(o.From) != 1 && len(o.Only) > 0 {
+		return nil, errors.New("choose one archive")
+	}
+	for _, n := range o.Only {
+		if strings.ContainsRune(n, 0) || len(n) > 4096 {
+			return nil, errors.New("this isn't a name in the archive")
+		}
+	}
+	if o.What == "pack" && packEnd(o.Name) == "" {
+		return nil, errors.New("an archive can be made as .zip, .7z, .tar, .tar.gz, .tar.xz or .tar.zst")
+	}
 	carries := o.What == "copy" || o.What == "move" || o.What == "unpack"
 	places := carries || o.What == "pack"
 	var want *chosen
@@ -55,7 +66,10 @@ func (m *Manager) Start(o Order) (*Job, error) {
 			if _, rest := parts(in); len(rest) == 0 {
 				return nil, errors.New("this is a whole disk or pool")
 			}
-		case "count":
+			if o.What == "unpack" && !IsArchive(in) {
+				return nil, fmt.Errorf("%s isn't an archive that can be unpacked", path.Base(in))
+			}
+		case "count", "twins":
 		case "look", "repair":
 			if share := m.share(in); share == "" {
 				return nil, errors.New("choose shares or folders in them")
@@ -67,6 +81,16 @@ func (m *Manager) Start(o Order) (*Job, error) {
 		}
 		if !slices.Contains(from, in) {
 			from = append(from, in)
+		}
+	}
+	if o.What == "twins" {
+		for _, in := range from {
+			if many(in) {
+				return nil, errors.New("open the shares, a disk or a pool first. Everything would be found twice here")
+			}
+			if m.all(in) != m.all(from[0]) {
+				return nil, errors.New("one of these is in the shares, and another one on a disk. The same files would be seen twice. Use the same view for all")
+			}
 		}
 	}
 	to := ""
@@ -115,7 +139,18 @@ func (m *Manager) Start(o Order) (*Job, error) {
 		return nil, errLeft
 	}
 	m.next++
-	j := &Job{ID: strconv.Itoa(m.next), What: o.What, From: from, To: to, Clash: o.Clash, State: "waiting", Problems: []string{}, each: o.Each, name: o.Name, rights: want}
+	j := &Job{ID: strconv.Itoa(m.next), What: o.What, From: from, To: to, Clash: o.Clash, State: "waiting", Problems: []string{}, each: o.Each, name: o.Name, rights: want, only: o.Only, inside: o.Inside, least: max(1, o.Least)}
+	m.add(j)
+	return m.shown(j), nil
+}
+
+// add puts a job in the list. mu has to be held.
+func (m *Manager) add(j *Job) {
+	if j.What != "count" && j.What != "look" && j.What != "twins" {
+		for _, x := range m.jobs {
+			x.stale = true // what was moved may be changed by it
+		}
+	}
 	m.jobs = append(m.jobs, j)
 	for i := 0; len(m.jobs) > remember && i < len(m.jobs); {
 		if m.jobs[i].Ended.IsZero() {
@@ -125,7 +160,6 @@ func (m *Manager) Start(o Order) (*Job, error) {
 		}
 	}
 	go m.work()
-	return m.shown(j), nil
 }
 
 // share is the name of the share that a path is in, also on a single disk.
@@ -144,7 +178,8 @@ func (m *Manager) all(in string) bool { return in == m.Shares || strings.HasPref
 // shown is a copy for others, with whole paths. mu has to be held.
 func (m *Manager) shown(j *Job) *Job {
 	x := *j
-	x.From, x.Problems = slices.Clone(j.From), slices.Clone(j.Problems)
+	x.From, x.Problems, x.Twins = slices.Clone(j.From), slices.Clone(j.Problems), slices.Clone(j.Twins)
+	x.Undo = len(j.moved) > 0 && !j.Ended.IsZero() && !j.stale
 	for i := range x.From {
 		x.From[i] = path.Join(m.Root, x.From[i])
 	}
@@ -272,6 +307,8 @@ func (r *run) do() error {
 		return r.pack()
 	case "unpack":
 		return r.unpack()
+	case "twins":
+		return r.twins()
 	}
 	count := r.j.What != "look" // it counts itself
 	if count {
@@ -364,11 +401,78 @@ func (r *run) one(in string) error {
 	}
 	defer to.Close()
 	into := name
+	if n := r.j.names[in]; n != "" {
+		into = n
+	}
 	if path.Dir(in) == r.j.To { // a copy next to the original
 		into = another(to, name)
 	}
-	_, err = r.carry(d, to, name, into, into)
+	// What is moved whole to a name that is free can be put back.
+	whole := false
+	if r.j.What == "move" {
+		if old, err := lstat(to, into); err != nil {
+			whole = true
+		} else if s, err := lstat(d, name); err == nil && cmp.Or(r.j.each[into], r.j.Clash) == "both" && !(s.kind() == "folder" && old.kind() == "folder") {
+			into, whole = another(to, into), true
+		}
+	}
+	all, err := r.carry(d, to, name, into, into)
+	if whole && all && err == nil && r.j.Undoes == "" {
+		r.note(func(j *Job) {
+			if j.moved == nil {
+				j.moved = map[string]string{}
+			}
+			j.moved[path.Join(r.j.To, into)] = in
+		})
+	}
 	return err
+}
+
+// Back puts back what a job moved, if nothing else was moved since. It may begin several jobs:
+// one for each folder from which things were moved.
+func (m *Manager) Back(id string) ([]Job, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.left > 0 {
+		return nil, errLeft
+	}
+	var j *Job
+	for _, x := range m.jobs {
+		if x.ID == id {
+			j = x
+		}
+	}
+	if j == nil || len(j.moved) == 0 || j.Ended.IsZero() || j.stale {
+		return nil, errors.New("this can't be put back any more")
+	}
+	for _, x := range m.jobs {
+		x.stale = true
+	}
+	folders := map[string]*Job{}
+	var order []string
+	for now, was := range j.moved {
+		up := path.Dir(was)
+		b := folders[up]
+		if b == nil {
+			m.next++
+			b = &Job{ID: strconv.Itoa(m.next), What: "move", To: up, Clash: "both", State: "waiting", Problems: []string{}, Undoes: j.ID, names: map[string]string{}, least: 1}
+			folders[up] = b
+			order = append(order, up)
+		}
+		b.From = append(b.From, now)
+		b.names[now] = path.Base(was)
+	}
+	j.moved = nil
+	slices.Sort(order)
+	out := []Job{}
+	for _, up := range order {
+		b := folders[up]
+		slices.Sort(b.From)
+		m.jobs = append(m.jobs, b)
+		out = append(out, *m.shown(b))
+	}
+	go m.work()
+	return out, nil
 }
 
 // parent opens the folder that something is in.
