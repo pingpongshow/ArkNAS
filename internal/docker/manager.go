@@ -112,7 +112,7 @@ var notPool = regexp.MustCompile(`^(disk[0-9]*|disks|user|user0|parity[0-9]*|rem
 
 func (s Daemon) Valid() error {
 	if s.Enabled && s.Pool == "" {
-		return errors.New("choose a pool on which Docker keeps its files")
+		return errors.New("Docker keeps its files in the system folder, which isn't on an open pool yet. Choose its pool on the page System folder")
 	}
 	if s.Pool != "" && (!names.MatchString(s.Pool) || s.Pool == "user") {
 		return fmt.Errorf("%q can't be a pool", s.Pool)

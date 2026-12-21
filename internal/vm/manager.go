@@ -40,7 +40,7 @@ var pools = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`)
 
 func (s Service) Valid() error {
 	if s.Enabled && s.Pool == "" {
-		return errors.New("choose a pool on which the machines' own settings are kept")
+		return errors.New("the machines' firmware is kept in the system folder, which isn't on an open pool yet. Choose its pool on the page System folder")
 	}
 	if s.Pool != "" && (!pools.MatchString(s.Pool) || s.Pool == "user") {
 		return fmt.Errorf("%q isn't a pool", s.Pool)

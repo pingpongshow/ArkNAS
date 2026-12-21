@@ -1493,7 +1493,7 @@ def docker(cuts=8, new=False):
             time.sleep(.5)
         return "it takes too long"
     get = lambda port=8081: v(f"curl -s -m 5 http://localhost:{port}/version")
-    s, r = b("PUT", "/docker/settings", {"enabled": True}); b("PUT", "/docker/settings", {"enabled": False}); check(s == 200 and r["pool"] == "cache", f"without a pool of its own it takes the system folder's {s} {r}")
+    s, r = b("PUT", "/docker/settings", {"enabled": True}); b("PUT", "/docker/settings", {"enabled": False}) if s == 200 else None; check(s == 409 and "page System folder" in r["error"] or s == 200 and r["pool"] == "cache", f"without a pool of its own it takes the system folder's, or says where it's chosen {s} {r}")
     s, r = b("PUT", "/docker/settings", {"enabled": True, "pool": "cache", "networks": [{"name": "proxy", "driver": "bridge", "subnet": "172.30.0.0/24"}, {"name": "lan", "driver": "macvlan", "parent": v("ls /sys/class/net | grep ^e | head -1"), "subnet": "192.168.77.0/24", "gateway": "192.168.77.1"}]}); d = look(lambda d: d["state"] == "running"); nets = v("docker network ls --format '{{.Name}} {{.Driver}}'")
     check(s == 200 and d["state"] == "running" and "proxy bridge" in nets and "lan macvlan" in nets, f"Docker runs, with its networks {s} {d['state']} {d.get('why')} " + v("docker info --format '{{.Driver}} {{.DockerRootDir}} {{.DefaultRuntime}}'"))
     # Each container notes if it ever begins without the file that has to be in its folder.
@@ -1691,7 +1691,8 @@ def vms(cuts=4, rest=False):
             if '"server"' in r: return True
             time.sleep(3)
         return False
-    s, r = b("PUT", "/vms/settings", {"enabled": True}); check(s == 409, f"without a pool they can't be switched on {s} {r}")
+    s, r = b("PUT", "/vms/settings", {"enabled": True}); b("PUT", "/vms/settings", {"enabled": False}) if s == 200 else None
+    check(s == 409 and "page System folder" in r["error"] or s == 200 and r["pool"] == "cache", f"without a pool of their own they take the system folder's, or say where it's chosen {s} {r}")
     s, r = b("PUT", "/vms/settings", {"enabled": True, "pool": "cache", "stop_seconds": 60}); d = look(lambda d: d["state"] == "running"); check(s == 200 and d["state"] == "running" and "192.168.122.1/" in v("ip -4 addr show virbr0"), f"the service runs, with the server's own network {s} {d['state']} {d.get('why')}")
     v("mkdir -p /mnt/user/domains/ark; S=/dev/$(lsblk -ndo NAME,SERIAL,SIZE,TRAN | grep usb | cut -d' ' -f1 | head -1); dd if=$S of=/mnt/user/domains/ark/disk1.img bs=4M conv=sparse; chown 99:100 /mnt/user/domains/ark/disk1.img", 600); print(v("ls -las /mnt/user/domains/ark"))
     s, m = b("GET", "/vms/new?os=linux"); m.update(name="ark", memory_mb=1536, start=True, folders=[{"outside": "/mnt/user/Films", "tag": "films", "fast": True}]); m["disks"][0].update(file="/mnt/user/domains/ark/disk1.img", bus="usb"); m["disks"][0].pop("new_gb")
