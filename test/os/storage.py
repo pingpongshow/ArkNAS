@@ -2949,6 +2949,22 @@ def files():
     # the server stops storage while something is copied
     check(v("head -c 100000000 /dev/urandom > /mnt/user/Films/huge && sync && echo written") == "written", "a large file is written"); where = v("stat -c '%n %s' /mnt/disk*/Films/huge /mnt/fast/Films/huge 2>/dev/null; true"); s, r = b("POST", "/files/jobs", {"what": "move", "from": ["/mnt/user/Films/huge"], "to": "/mnt/fast/Quick", "clash": "skip"}); e = p.do("array stop"); js = b("GET", "/files/jobs")[1][0]; check(not e and js["state"] in ("stopped", "done"), f"storage stops at once {js['state']} {js.get('why')} {e}"); must(p.do("array start")); check((v("stat -c %s /mnt/user/Films/huge 2>/dev/null; true") == "100000000") != (v("stat -c %s /mnt/fast/Quick/huge 2>/dev/null; true") == "100000000") and "arknas-part" not in v("ls -a /mnt/fast/Quick"), "and the file is at one place, completely " + where + " " + json.dumps(js)[:400] + " " + v("stat -c '%n %s' /mnt/user/Films/huge /mnt/fast/Quick/huge 2>&1; ls -a /mnt/fast/Quick; true"))
     j = job(what="remove", **{"from": ["/mnt/user/Films/new"]}); check(j["state"] == "done" and not j["bad"] and "new" not in names_("/mnt/user/Films") and v("test -s /etc/shadow && echo yes") == "yes", f"and removed {j}")
+    # archives of other kinds, through bsdtar
+    v("mkdir -p /mnt/user/Quick/arc/in; echo one > /mnt/user/Quick/arc/in/1.txt; head -c 2000000 /dev/urandom > /mnt/user/Quick/arc/in/2.bin; sync"); was = sums("/mnt/user/Quick/arc/in")
+    for k in (".7z", ".tar.zst", ".tar.gz"):
+        j = job(what="pack", **{"from": ["/mnt/user/Quick/arc/in"]}, to="/mnt/user/Quick/arc", name="x" + k); f = "/mnt/user/Quick/arc/x" + k
+        check(j.get("state") == "done" and not j["bad"] and v(f"bsdtar -tf '{f}' | sort | tr '\\n' ' '") == "in/ in/1.txt in/2.bin" and v(f"stat -c '%u:%g' '{f}'") == "99:100", f"a {k} archive is made {j} {v(f'bsdtar -tf {f} 2>&1 | head -3')}")
+        s, r = b("GET", "/files/inside?path=" + q(f)); check(s == 200 and sorted(e["name"] for e in r["entries"]) == ["in", "in/1.txt", "in/2.bin"] and next(e["bytes"] for e in r["entries"] if e["name"] == "in/2.bin") == 2000000, f"what is in it is listed {s} {r}")
+        j = job(what="unpack", **{"from": [f]}, to="/mnt/user/Quick/arc", name="out" + k.replace(".", "-"), clash="skip"); check(j.get("state") == "done" and not j["bad"] and sums(f"/mnt/user/Quick/arc/out{k.replace('.', '-')}/in") == was, f"and unpacked again {j}")
+    j = job(what="unpack", **{"from": ["/mnt/user/Quick/arc/x.7z"]}, to="/mnt/user/Quick/arc", only=["in/2.bin"], inside="in", clash="skip"); check(j.get("state") == "done" and not j["bad"] and v("stat -c %s /mnt/user/Quick/arc/2.bin") == "2000000" and not v("ls /mnt/user/Quick/arc/1.txt 2>/dev/null; true"), f"or only what was chosen in it {j}")
+    s, r = b("GET", "/files/inside?path=" + q("/mnt/user/Films/note.txt")); check(s == 409, f"what is no archive can't be looked into {s} {r}")
+    # files that are there twice, putting a move back, and text in files
+    v("cp /mnt/user/Quick/arc/in/2.bin /mnt/user/Films/twin.bin; sync"); j = job(what="twins", **{"from": ["/mnt/user/Quick", "/mnt/user/Films"]}, least_bytes=1000000)
+    check(j.get("state") == "done" and any({"/mnt/user/Films/twin.bin", "/mnt/user/Quick/arc/in/2.bin"} <= set(t["paths"]) for t in j.get("twins", [])), f"files that are there twice are found {str(j)[:600]}")
+    j = job(what="move", **{"from": ["/mnt/user/Quick/arc/in/1.txt"]}, to="/mnt/user/Films", clash="skip"); s, r = b("POST", f"/files/jobs/{j.get('id')}/back"); k = poll(lambda: next((x for x in b("GET", "/files/jobs")[1] if r and x["id"] == r[0]["id"] and x.get("ended")), None), 60, .5) or {}
+    check(j.get("undo") and s == 200 and k.get("state") == "done" and v("cat /mnt/user/Quick/arc/in/1.txt") == "one" and "1.txt" not in names_("/mnt/user/Films"), f"a move is put back {j} {s} {r} {k}")
+    s, r = b("POST", "/files/find", {"path": "/mnt/user/Films", "text": "CHANGED"}); h = poll(lambda: (lambda x: x if not x["busy"] else None)(b("GET", f"/files/find/{r['id']}")[1]), 60, .5) or {}
+    check(s == 200 and [(x["path"], x.get("line_at")) for x in h.get("list", [])] == [("/mnt/user/Films/Nöte 1.txt", 1)], f"text is found in files {s} {h}")
     # programs
     s, r = b("GET", "/docker/store"); check(s == 200 and len(r["apps"]) > 30 and not r["share"], f"the list of programs {s} {len(r['apps'])}"); b("PUT", "/shares/appdata", {"name": "appdata", "placement": {"primary": "pool:fast"}}); check(b("GET", "/docker/store")[1]["share"], "with a place for their settings")
     b("PUT", "/docker/settings", {"enabled": True, "pool": "fast"}); poll(lambda: b("GET", "/docker")[1].get("state") == "running", 120)
@@ -2956,7 +2972,10 @@ def files():
         s, r = b("GET", "/docker/store/" + n); s2, r2 = b("POST", f"/docker/stacks/{n}/risks", r.get("stack")); check(s == s2 == 200 and not r2.get("risks"), f"{n} is understood by Compose {s} {s2} {r2 if s2 != 200 else r2.get('risks')}")
     reg = Images(p); reg.make("seerr", "one"); v(f"systemd-run -q --unit reg systemd-socket-activate -l 127.0.0.1:5000 /usr/lib/systemd/systemd-socket-proxyd 10.0.2.2:{reg.port}; sleep 1")
     s, r = b("GET", "/docker/store/seerr"); a = {**r["app"], "image": "127.0.0.1:5000/seerr:latest", "command": "httpd -f -p 5055 -h /"}; s, r = b("PUT", "/docker/apps", {"app": a}); state = lambda: next((x["state"] for x in b("GET", "/docker")[1]["apps"] if x["name"] == "seerr"), ""); check(poll(lambda: state() == "running", 120) and v("stat -c '%u:%g' /mnt/user/appdata/seerr") == "99:100" and v("docker exec seerr sh -c 'touch /app/config/x && id -u'") == "99", f"one is added, and can write its settings {s} {state()}")
-    r = v("systemctl --failed --no-legend; " + FAULTS); check(not r, "nothing failed " + r); p.v.off()
+    r = v("systemctl --failed --no-legend; " + FAULTS); check(not r, "nothing failed " + r)
+    if os.environ.get("ARKNAS_HOLD"):  # to look at the pages by hand, until /work/go-on is there
+        print(f"held: https://127.0.0.1:{p.v.port + 100}/ anna / {pw}", flush=True); poll(lambda: os.path.exists("/work/go-on"), 4 * 3600, 5); os.path.exists("/work/go-on") and os.remove("/work/go-on")
+    p.v.off()
 
 
 def zfs():

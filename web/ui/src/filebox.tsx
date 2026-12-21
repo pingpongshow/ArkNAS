@@ -1,7 +1,9 @@
 // What opens in front of the files: choosing a target, asking before something changes, owners
 // and rights, and showing pictures, films, music and text.
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { bytes, call, number, Refused, sentence, useGet, when } from "./api";
+import { langOfText } from "./codepaint";
+import { Code } from "./dockereditor";
 import { Tree } from "./fields";
 import { Icon } from "./icons";
 import type * as T from "./types";
@@ -9,7 +11,10 @@ import { Check, Dialog, Field, Note, Select, Sides, Text, useDo, Wrong } from ".
 import { word } from "./words";
 
 export const q = (p: string) => encodeURIComponent(p), join = (a: string, b: string) => a.replace(/\/$/, "") + "/" + b, base = (p: string) => p.slice(p.lastIndexOf("/") + 1), above = (p: string) => p.slice(0, p.lastIndexOf("/")) || "/";
-export const picture = /\.(png|jpe?g|gif|webp|bmp)$/i, small = /\.(png|jpe?g|gif)$/i, film = /\.(mp4|m4v|mov|webm|mkv)$/i, music = /\.(mp3|m4a|m4b|aac|flac|ogg|opus|wav)$/i, words = /\.(txt|md|log|conf|cfg|ini|json|ya?ml|toml|xml|csv|sh|py|js|ts|css|html?|env|nfo|srt|sub|service|properties)$|^[^.]+$|^\.[^.]+$/i;
+const raw = "cr2|cr3|nef|nrw|arw|srf|sr2|dng|orf|rw2|raf|pef|srw|x3f|3fr|iiq|erf|kdc|mrw";
+/** Pictures that browsers can't show themselves: the server makes them smaller first. */
+export const developed = new RegExp(`\\.(tiff?|${raw})$`, "i");
+export const picture = new RegExp(`\\.(png|jpe?g|gif|webp|bmp|tiff?|${raw})$`, "i"), small = new RegExp(`\\.(png|jpe?g|gif|webp|bmp|tiff?|${raw})$`, "i"), film = /\.(mp4|m4v|mov|webm|mkv)$/i, music = /\.(mp3|m4a|m4b|aac|flac|ogg|opus|wav)$/i, words = /\.(txt|md|log|conf|cfg|ini|json|ya?ml|toml|xml|csv|sh|py|js|ts|css|html?|env|nfo|srt|sub|service|properties)$|^[^.]+$|^\.[^.]+$/i;
 /** How a place is called: "/mnt/user" are all shares together. */
 export const called = (p: string) => p === "/mnt" ? word("Storage") : p === "/mnt/user" ? word("Shares") : p === "/mnt/disks" ? word("Other drives") : p === "/mnt/remotes" ? word("Other computers") : /^\/mnt\/disk\d+$/.test(p) ? word("Disk ") + p.slice(9) : base(p);
 export const roots = ["/mnt", "/mnt/disks", "/mnt/remotes"];
@@ -40,7 +45,7 @@ export function Twice({ list, more, late, all, setAll, each, setEach }: { list: 
 }
 
 /** Copies or moves: chooses the folder, if it isn't known yet, and shows what would happen. */
-export function Carry({ from, at, to: first, move, ask, close, done }: { from: string[]; at: string; to?: string; move?: boolean; ask?: boolean; close: () => void; done: () => void }) {
+export function Carry({ from, at, to: first, move, ask, close, done }: { from: string[]; at: string; to?: string; move?: boolean; ask?: boolean; close: () => void; done: (j?: T.FilesJob) => void }) {
   const [to, set] = useState(first ?? at), [v, see] = useState<T.FilesBefore>(), [all, setAll] = useState("skip"), [each, setEach] = useState<Record<string, string>>({}), d = useDo(), [why, say] = useState<Error>();
   const bad = roots.includes(to) || to === "/mnt/user" || !!former(to), stays = from.every(f => above(f) === to);
   useEffect(() => {
@@ -49,7 +54,7 @@ export function Carry({ from, at, to: first, move, ask, close, done }: { from: s
     const t = setTimeout(() => call<T.FilesBefore>("POST", "/files/before", { from, to }).then(x => on && see(x), e => on && say(e)), first ? 0 : 350);
     return () => { on = false; clearTimeout(t); };
   }, [to]);
-  const start = (m: boolean) => d.go(async () => { await call("POST", "/files/jobs", { what: m ? "move" : "copy", from, to, clash: all, each }); done(); close(); });
+  const start = (m: boolean) => d.go(async () => { done(await call<T.FilesJob>("POST", "/files/jobs", { what: m ? "move" : "copy", from, to, clash: all, each })); close(); });
   const full = v && v.free_bytes && v.size.bytes > v.free_bytes && !from.every(f => same(f, to) && move);
   return <Dialog wide title={ask ? `Copy or move ${things(from)}?` : `${move ? "Move" : "Copy"} ${things(from)}`} close={close} submit={() => start(!!move)}><div class="stack"><Wrong error={d.error ?? why} />
     {first ? <p>To <strong>{brief(to)}</strong>{ask && ". That's on other storage, so it can be there as well or instead."}</p> : <><Tree id="carry" at={to} set={set} of="shares" />{bad ? <p class="soft">Open the folder into which it should go.</p> : <p>It goes to <strong>{brief(to)}</strong>.</p>}</>}
@@ -73,12 +78,12 @@ export function Name({ title, yes, label = "Name", old = "", path, save, close }
   return <Dialog title={title} close={close} submit={() => d.go(async () => { await save(n.trim()); close(); })}><div class="stack"><Wrong error={d.error} /><Uses uses={uses} /><Field label={label}><Text value={n} set={set} autofocus required onFocus={e => { const i = n.lastIndexOf("."); e.currentTarget.setSelectionRange(0, i > 0 ? i : n.length); }} /></Field><footer><button type="button" onClick={close}>Cancel</button><button class="main" disabled={d.busy || !n.trim() || !!path && n === old}>{yes}</button></footer></div></Dialog>;
 }
 
-/** A small file with text. With “fresh” it isn't there yet. */
-export function Words({ path, fresh, locked, close }: { path: string; fresh?: boolean; locked?: boolean; close: () => void }) {
+/** A small file with text. With “fresh” it isn't there yet. “line” is where it begins. */
+export function Words({ path, fresh, locked, line, close }: { path: string; fresh?: boolean; locked?: boolean; line?: number; close: () => void }) {
   const g = useGet<T.FileText>(fresh ? null : "/files/text?path=" + q(path)), [mine, set] = useState<string | undefined>(fresh ? "" : undefined), [saved, mark] = useState(false), d = useDo(), [sure, ask] = useState(false);
   const save = () => d.go(async () => { g.set(await call<T.FileText>("PUT", "/files/text", { path, text: mine ?? "", time: g.data?.time })); set(undefined); mark(true); });
-  const leave = () => mine ? ask(true) : close();
-  return <Dialog wide title={base(path)} close={leave} submit={save}><div class="stack"><Wrong error={d.error ?? g.error} />{g.data || fresh ? <textarea class="mono" rows={22} style={{ maxWidth: "none" }} readOnly={locked} spellcheck={false} autofocus aria-label="Its text" value={mine ?? g.data?.text ?? ""} onInput={e => { set(e.currentTarget.value); mark(false); ask(false); }} /> : !g.error && <p class="soft">Looking …</p>}
+  const leave = () => mine !== undefined && mine !== g.data?.text ? ask(true) : close(), text = mine ?? g.data?.text ?? "", at = useMemo(() => line ? { line } : undefined, [line]);
+  return <Dialog wide title={base(path)} close={leave} submit={save}><div class="stack"><Wrong error={d.error ?? g.error} />{g.data || fresh ? <Code first label="Its text" value={text} set={v => { set(v); mark(false); ask(false); }} lang={langOfText(base(path), text)} read={locked} rows={24} at={at} swap /> : !g.error && <p class="soft">Looking …</p>}
     <footer>{saved && mine === undefined && <span class="good" role="status">Saved</span>}{sure ? <><span class="warn">Your changes aren't saved.</span><button type="button" class="danger" onClick={close}>Throw them away</button></> : <button type="button" onClick={leave}>Close</button>}{!locked && <button class="main" disabled={d.busy || mine === undefined}>Save</button>}</footer></div></Dialog>;
 }
 
@@ -87,7 +92,7 @@ export function Show({ paths, at, close, take }: { paths: string[]; at: string; 
   const [now, go] = useState(at), [bad, fail] = useState(false), i = paths.indexOf(now), step = (n: number) => { const p = paths[i + n]; if (p) { fail(false); go(p); } };
   useEffect(() => { const f = (e: KeyboardEvent) => { if (picture.test(now) && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); step(e.key === "ArrowLeft" ? -1 : 1); } }; addEventListener("keydown", f); return () => removeEventListener("keydown", f); });
   const src = "/api/v1/files/show?path=" + q(now);
-  return <Dialog wide title={base(now)} close={close} cross>{bad ? <Note kind="warn">This browser can't play this kind of file. Download it, or open it with a program on your computer.</Note> : picture.test(now) ? <img key={now} class="photo" alt={base(now)} src={"/api/v1/files/picture?path=" + q(now)} onError={() => fail(true)} /> : film.test(now) ? <video key={now} class="photo" controls autoplay src={src} onError={() => fail(true)} /> : <audio key={now} class="sound" controls autoplay src={src} onError={() => fail(true)} />}
+  return <Dialog wide title={base(now)} close={close} cross>{bad ? <Note kind="warn">This browser can't play this kind of file. Download it, or open it with a program on your computer.</Note> : picture.test(now) ? <img key={now} class="photo" alt={base(now)} src={developed.test(now) ? "/api/v1/files/small?side=1600&path=" + q(now) : "/api/v1/files/picture?path=" + q(now)} onError={() => fail(true)} /> : film.test(now) ? <video key={now} class="photo" controls autoplay src={src} onError={() => fail(true)} /> : <audio key={now} class="sound" controls autoplay src={src} onError={() => fail(true)} />}
     <footer>{paths.length > 1 && <><button type="button" disabled={i < 1} onClick={() => step(-1)}><Icon name="left" size={16} />Previous</button><button type="button" disabled={i > paths.length - 2} onClick={() => step(1)}>Next<Icon name="right" size={16} /></button><span class="small soft num">{number(i + 1)} of {number(paths.length)}</span></>}<button type="button" onClick={() => take(now)}>Download</button></footer></Dialog>;
 }
 

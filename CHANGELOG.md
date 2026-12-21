@@ -1,5 +1,20 @@
 # Changes
 
+## 1.0.7
+
+- Files: tabs. Each tab keeps its own folder, also after the page is opened again.
+- Files: a path can be typed into the path bar (Ctrl L or `/`, or double-click the path), with completion. A file's path opens its folder and chooses the file.
+- Files: cut, copy and paste (Ctrl X, C, V), also between tabs. "Copy to …" and "Move to …" stay.
+- Files: the last rename or move can be put back (Ctrl Z, or Undo in the work list), as long as nothing was done to the files since.
+- Files: choose by a pattern, such as `*.mkv *.mp4`, or add to or take from what is chosen.
+- Files: archives of other kinds. ZIP, 7z, RAR, tar and others can be looked into without unpacking, and unpacked whole or only what is chosen. ZIP, 7z and tar (plain, gz, xz, zstd) can be made. The unpacking program runs without rights; files stay inside the folder they are unpacked into. Archives with a password can't be unpacked.
+- Files: find files that are there twice, also under other names, and remove the copies you choose.
+- Files: search for text inside files, up to 64 MB each. A hit opens the file at its line.
+- Files: thumbnails for WebP, BMP, TIFF and camera RAW photos, and frames of films. RAW and TIFF photos are shown large too. There are no thumbnails of PDFs: they would make the system 34 MB or more larger.
+- Files: the text editor colours code (JSON, YAML, shell, Python, C-like languages, CSS, HTML, Markdown and more), shows line numbers, and replaces (Ctrl H).
+- Files: jobs show their speed and time left, and the last 60 are kept, older ones under "Earlier".
+- Files: a folder's About says who can reach it over SMB and NFS, with a link to the share's settings.
+
 ## 1.0.6
 
 - System folder: a move takes only what ArkNAS keeps there. Anything else in the folder stays where it is.

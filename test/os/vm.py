@@ -86,7 +86,7 @@ class VM:
         for i, d in enumerate(disks):
             a += ["-drive", f"if=none,id=d{i},file={d},format=raw", "-device", f"ide-hd,drive=d{i},bus=ahci.{i},serial=TEST{i:02d}"]
         if net:
-            a += ["-netdev", f"user,id=n,hostfwd=tcp:127.0.0.1:{self.port}-:22,hostfwd=tcp:127.0.0.1:{self.port + 100}-:443", "-device", "e1000e,netdev=n"]
+            a += ["-netdev", f"user,id=n,hostfwd=tcp:127.0.0.1:{self.port}-:22,hostfwd=tcp:{os.environ.get("ARKNAS_BIND", "127.0.0.1")}:{self.port + 100}-:443", "-device", "e1000e,netdev=n"]
         if cards > 1:  # all in one network, as with a switch
             a = a[:-2]
             a += ["-netdev", "hubport,id=h,hubid=0,netdev=n"]

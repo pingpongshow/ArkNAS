@@ -2069,6 +2069,8 @@ export interface FilesFolders {
 export interface FilesHit {
   bytes: number;
   kind: string;
+  line?: string;
+  line_at?: number;
   path: string;
   time: string;
 }
@@ -2081,6 +2083,21 @@ export interface FilesHits {
   list: FilesHit[];
   seen: number;
   why?: string;
+}
+
+export interface FilesInside {
+  entries: FilesInsideEntry[];
+  kind: string;
+  locked?: boolean;
+  more?: number;
+}
+
+export interface FilesInsideEntry {
+  bytes: number;
+  kind: string;
+  locked?: boolean;
+  name: string;
+  time?: string;
 }
 
 export interface FilesJob {
@@ -2100,6 +2117,9 @@ export interface FilesJob {
   skipped: number;
   state: string;
   to?: string;
+  twins?: FilesTwin[];
+  undo?: boolean;
+  undoes?: string;
   what: string;
   why?: string;
 }
@@ -2113,7 +2133,10 @@ export interface FilesOrder {
   clash?: string;
   each?: Record<string, string>;
   from: string[];
+  inside?: string;
+  least_bytes?: number;
   name?: string;
+  only?: string[];
   rights?: FilesRights;
   to?: string;
   what: string;
@@ -2132,6 +2155,7 @@ export interface FilesQuery {
   name?: string;
   path: string;
   since?: string;
+  text?: string;
   until?: string;
 }
 
@@ -2160,6 +2184,12 @@ export interface FilesTwice {
   there_kind: string;
   there_time: string;
   time: string;
+}
+
+export interface FilesTwin {
+  bytes: number;
+  paths: string[];
+  times: string[];
 }
 
 export interface FilesUse {
