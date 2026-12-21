@@ -10,7 +10,7 @@ import { word } from "./words";
 export const at = (name: string, rest = "") => "/docker/apps/" + encodeURIComponent(name) + rest;
 export const group = (name: string, rest = "") => "/docker/stacks/" + encodeURIComponent(name) + rest;
 export const page = (name: string) => "/docker/app/" + encodeURIComponent(name);
-export const looks: Record<string, string> = { running: "good", paused: "warn", waiting: "warn", moving: "warn", restarting: "warn", partly: "warn", missing: "bad", failed: "bad" };
+export const looks: Record<string, string> = { running: "good", paused: "warn", waiting: "warn", restarting: "warn", partly: "warn", missing: "bad", failed: "bad" };
 export const renewals: [string, string][] = [["", "as in Docker's settings"], ["yes", word("yes")], ["no", word("no")]];
 
 /** The line above all of these pages. */

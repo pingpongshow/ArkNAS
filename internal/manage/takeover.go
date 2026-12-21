@@ -599,7 +599,7 @@ func (s *Server) takeOver(_ http.ResponseWriter, q *http.Request, who access.Who
 		}
 		d.Enabled, d.Pool = true, cmp.Or(x.Pool, d.Pool)
 		if t := trial.Now(s.Config); t != nil && !was && d.Copy == "" {
-			if _, err := os.Lstat(docker.HomeOf(d.Pool)); s.oldImages(f.Image()) {
+			if _, err := os.Lstat(docker.Home(d.Pool)); s.oldImages(f.Image()) {
 				d.Copy = f.Image()
 			} else if os.IsNotExist(err) && !t.Docker {
 				t.Docker = true

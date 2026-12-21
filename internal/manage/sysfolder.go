@@ -8,7 +8,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -21,7 +20,6 @@ import (
 
 	"arrayinspect/internal/access"
 	"arrayinspect/internal/api"
-	"arrayinspect/internal/mnt"
 	"arrayinspect/internal/rest"
 	"arrayinspect/internal/sysdir"
 )
@@ -75,7 +73,7 @@ type SystemFolderView struct {
 }
 
 // filesBelow counts the files below a folder on its own filesystem, so not what is mounted there,
-// such as the layers of running containers.
+// such as a disk image that is mounted.
 func filesBelow(top string) (n int64) {
 	st, err := os.Lstat(top)
 	if err != nil {
@@ -108,28 +106,14 @@ func device(i fs.FileInfo) uint64 {
 	return 0
 }
 
-// images is the room that Docker's images take with ZFS on the pool at top, or 0.
-func images(top string) int64 {
-	src := mnt.Table()[top]
-	if src == "" || strings.HasPrefix(src, "/") {
-		return 0
-	}
-	b, err := exec.Command("zfs", "list", "-Hp", "-o", "used", src+"/arknas-docker").Output()
-	if err != nil {
-		return 0
-	}
-	n, _ := strconv.ParseInt(strings.TrimSpace(string(b)), 10, 64)
-	return n
-}
-
-// ours says whether ArkNAS keeps something of this name in the folder. Others, such as Unraid's
-// docker.img in its folder docker, belong to somebody else, and stay where they are.
+// ours says whether ArkNAS keeps something of this name in the folder. Others belong to
+// somebody else, and stay where they are.
 func ours(name string) bool { return whats[name] != "" || strings.HasSuffix(name, ".update") }
 
 // others are what a move leaves: what isn't ArkNAS's, Python's libraries, which are made anew,
-// and the files of Docker and the machines, which follow while they don't run.
+// and the machines' firmware, which follows once no machine runs.
 func others(dir string) []string {
-	out := []string{"python", "containers", "vms"}
+	out := []string{"python", "vms"}
 	es, _ := os.ReadDir(dir)
 	for _, e := range es {
 		if !ours(e.Name()) {
@@ -143,7 +127,7 @@ func others(dir string) []string {
 var whats = map[string]string{
 	"packages": "Drivers and tools", "python": "Libraries for Python", "history": "History of the dashboard",
 	"drives": "Health history of the drives", "logs": "Logs", sysdir.Readme: "What this folder is",
-	"containers": "Docker's files", "vms": "Firmware of virtual machines",
+	"vms": "Firmware of virtual machines",
 }
 
 const movingWhy = "the system folder is being moved"
@@ -259,9 +243,6 @@ func (s *Server) systemView() SystemFolderView {
 			x.What = "Update of ArkNAS"
 		}
 		x.Bytes = filesBelow(filepath.Join(dir, x.Name))
-		if x.Name == "containers" { // with ZFS, Docker's images are in datasets of their own
-			x.Bytes += images(filepath.Dir(dir))
-		}
 		v.Items = append(v.Items, x)
 	}
 	return v

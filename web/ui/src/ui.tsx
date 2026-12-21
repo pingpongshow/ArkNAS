@@ -17,7 +17,7 @@ export const Note = ({ kind = "", children }: Kids & { kind?: "" | "warn" | "bad
 export const Tag = ({ kind = "", children }: Kids & { kind?: string }) => <span class={"tag " + kind}>{children}</span>;
 const running = ["running", "open", "started"];
 /** The server's words for states, as people read them. */
-const words: Record<string, string> = { running: word("running"), open: word("open"), started: word("started"), stopped: word("stopped"), closed: word("closed"), paused: word("paused"), exited: word("ended"), missing: word("missing"), created: word("not started yet"), restarting: word("starts again"), waiting: word("waiting"), moving: word("moving"), locked: word("locked"), saved: word("saved"), connected: word("connected") };
+const words: Record<string, string> = { running: word("running"), open: word("open"), started: word("started"), stopped: word("stopped"), closed: word("closed"), paused: word("paused"), exited: word("ended"), missing: word("missing"), created: word("not started yet"), restarting: word("starts again"), waiting: word("waiting"), locked: word("locked"), saved: word("saved"), connected: word("connected") };
 export const says = (of: string) => words[of] ?? of;
 /** Whether something runs, with a sign that also works without colours. */
 export const State = ({ of, text }: { of: string; text?: string }) => <span class={"state " + (running.includes(of) ? "good" : ["stopped", "closed", "exited", "missing", "created"].includes(of) ? "off" : "warn")}><Icon name={running.includes(of) ? "start" : "stop"} size={13} thick={2.4} />{text ?? says(of)}</span>;

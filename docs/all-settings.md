@@ -17,11 +17,11 @@ You don't have to change any of this to begin. The usual values are good for mos
 | Network | Connections: cards, several cards as one, VLANs, addresses, wireless. DNS and Routes: name servers and static routes. Internet Connection: a proxy. A change is undone by itself if you can't reach the server afterwards |
 | Disk settings | Starting the array, when disks sleep, health, limits for heat and space, parity checks, pools, the mover, memory for ZFS |
 | Share settings | Which disks shares may use, and what a new share begins with |
-| Docker | Folder for app files, limits, networks, updates, Compose. Its own files are in the system folder |
+| Docker | Where its files are, limits, networks, updates, Compose |
 | Virtual machines | Their folders, what happens at shutdown, drivers for Windows |
 | Schedules | All that runs by itself, in one list, with the next 24 hours |
 | History | How much of the dashboard's history was written, and "Delete the history …" |
-| System folder | Where ArkNAS keeps what it makes and adds to itself: drivers, the history, the drives' health, the logs, Docker's files and the machines' firmware settings. Choose the pool it's on; what is in it moves along, Docker and the machines while they're stopped |
+| System folder | Where ArkNAS keeps what it makes and adds to itself: drivers, the history, the drives' health, the logs and the machines' firmware settings. Choose the pool it's on; what is in it moves along, the machines' firmware once they're stopped |
 | Boot options | Own options for the kernel, and the start menu |
 | CPU pinning | Which container or machine may use which part of the processor |
 | Power | Processor speed, the power switch, graceful shutdown (seconds for services to stop), and sleep with Enable WOL (Wake-on-LAN). The server never sleeps by itself |

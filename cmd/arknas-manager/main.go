@@ -297,7 +297,7 @@ func run() error {
 	}
 
 	tasks := &task.Runner{File: filepath.Join(private, "tasks")}
-	boxes := &docker.Manager{System: s.SystemOnPool, Probe: docker.Probe, Safe: s.IsSafe, Dir: filepath.Join(config, "docker"), Run: filepath.Join(private, "docker"), Persist: persistSoon, Engine: docker.Dial(docker.Socket), Tasks: tasks,
+	boxes := &docker.Manager{Probe: docker.Probe, Safe: s.IsSafe, Dir: filepath.Join(config, "docker"), Run: filepath.Join(private, "docker"), Persist: persistSoon, Engine: docker.Dial(docker.Socket), Tasks: tasks,
 		Host: &docker.Linux{Storage: patient(), Run: "/run/arknas/docker"}, Log: func(s string) { log.Print(s) }}
 	boxes.Pool = boxes.Host.(*docker.Linux).Pool
 	system := &sysdir.Finder{Storage: patient(), Ready: place, Docker: func() string { return boxes.Settings().Pool }}

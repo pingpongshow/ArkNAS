@@ -1493,7 +1493,7 @@ def docker(cuts=8, new=False):
             time.sleep(.5)
         return "it takes too long"
     get = lambda port=8081: v(f"curl -s -m 5 http://localhost:{port}/version")
-    s, r = b("PUT", "/docker/settings", {"enabled": True}); b("PUT", "/docker/settings", {"enabled": False}) if s == 200 else None; check(s == 409 and "page System folder" in r["error"] or s == 200 and r["pool"] == "cache", f"without a pool of its own it takes the system folder's, or says where it's chosen {s} {r}")
+    s, r = b("PUT", "/docker/settings", {"enabled": True}); check(s == 409, f"without a pool it can't be switched on {s} {r}")
     s, r = b("PUT", "/docker/settings", {"enabled": True, "pool": "cache", "networks": [{"name": "proxy", "driver": "bridge", "subnet": "172.30.0.0/24"}, {"name": "lan", "driver": "macvlan", "parent": v("ls /sys/class/net | grep ^e | head -1"), "subnet": "192.168.77.0/24", "gateway": "192.168.77.1"}]}); d = look(lambda d: d["state"] == "running"); nets = v("docker network ls --format '{{.Name}} {{.Driver}}'")
     check(s == 200 and d["state"] == "running" and "proxy bridge" in nets and "lan macvlan" in nets, f"Docker runs, with its networks {s} {d['state']} {d.get('why')} " + v("docker info --format '{{.Driver}} {{.DockerRootDir}} {{.DefaultRuntime}}'"))
     # Each container notes if it ever begins without the file that has to be in its folder.
@@ -1545,21 +1545,7 @@ def docker(cuts=8, new=False):
     check(not bad and "v" in str(seen), f"power cuts while an app is replaced {bad} {seen}")
     r = v("cat /mnt/cache/appdata/web/empty /mnt/cache/appdata/two/empty"); check(r == "new\nnew", f"no container ever began without its files: {r!r}")
     if not new:
-        # Docker's files are in the system folder, and follow it.
-        r = v("docker info --format '{{.DockerRootDir}}'; s=$(curl -s --unix-socket /run/arknas/manager/manager.sock http://arknas/api/v1/system/folder); echo $s"); check(r.startswith("/mnt/cache/system/containers\n") and '"now":"/mnt/cache/system"' in r.replace(" ", ""), f"Docker's files are in the system folder {r}")
-        s, r = b("PUT", "/docker/settings", {"pool": "tank"}); check(s == 200 and b("GET", "/docker/settings")[1]["pool"] == "cache", f"its pool isn't chosen on its own any more {s} {r}")
-        v("docker volume create keep; docker run --rm -v keep:/k 127.0.0.1:5000/web sh -c 'echo kept > /k/x'")
-        s, r = b("PUT", "/system/folder", {"folder": "/mnt/tank/system"}); seen = set()
-        for _ in range(240):
-            seen.add(look()["state"]); d = b("GET", "/system/folder")[1]
-            if not d.get("moving") and d.get("now") == "/mnt/tank/system": break
-            time.sleep(1)
-        d = look(runs("site", "two"), 300); r = v("docker info --format '{{.Driver}} {{.DockerRootDir}}'; docker run --rm -v keep:/k 127.0.0.1:5000/web cat /k/x; ls -d /mnt/cache/system/containers; journalctl -b -u arknas-manager -o cat | grep -c 'Its old files stay in /mnt/cache/system/containers'")
-        check(s == 200 and runs("site", "two")(d) and r.split() == ["zfs", "/mnt/tank/system/containers", "kept", "/mnt/cache/system/containers", "1"] and "new\nnew" == v("cat /mnt/cache/appdata/web/empty /mnt/cache/appdata/two/empty") and b("GET", "/docker/settings")[1]["pool"] == "tank", f"with the system folder, Docker moves to a ZFS pool: its volumes go along, the apps are made there anew, and the old images stay {s} {r} {d['state']} {d.get('why')} {seen}")
-        # Where 1.0.5 kept them, they're carried to the system folder.
-        s, r = b("PUT", "/docker/settings", {"enabled": False}); look(lambda d: d["state"] == "off"); v("mv /mnt/tank/system/containers /mnt/tank/.arknas-docker")
-        s, r = b("PUT", "/docker/settings", {"enabled": True}); d = look(runs("site", "two"), 300); r = v("docker info --format '{{.DockerRootDir}}'; docker run --rm -v keep:/k 127.0.0.1:5000/web cat /k/x; ls -A /mnt/tank | grep -c arknas-docker; docker images -q | wc -l")
-        check(s == 200 and runs("site", "two")(d) and r.split()[:3] == ["/mnt/tank/system/containers", "kept", "0"] and r.split()[3] != "0", f"the files of an earlier version are carried to the system folder, with images and volumes {r}")
+        s, r = b("PUT", "/docker/settings", {"pool": "tank"}); d = look(runs("site", "two"), 240); check(s == 200 and runs("site", "two")(d) and "zfs" in v("docker info --format '{{.Driver}}'") and "new\nnew" == v("cat /mnt/cache/appdata/web/empty /mnt/cache/appdata/two/empty"), f"Docker moves to a ZFS pool, and the apps are made there anew {s} {d['state']} {d.get('why')}")
         must(p.do("pool close tank")); check(True, "which can be closed"); must(p.do("pool open tank")); d = look(runs("site", "two")); check(runs("site", "two")(d), "and opened")
         s, r = b("PUT", "/docker/settings", {"enabled": False}); d = look(lambda d: d["state"] == "off"); check(d["state"] == "off" and "inactive" in v("systemctl is-active arknas-docker"), "switched off"); r = v("arknas diagnostics | grep -c 'very secret'"); check(r == "0", "no secrets in the report " + r)
     p.v.off()

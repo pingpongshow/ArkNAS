@@ -63,14 +63,11 @@ func (l *Linux) Running() (bool, string) {
 
 // Up starts Docker.
 func (l *Linux) Up(s Daemon) error {
-	home := HomeOf(s.Pool)
+	home := Home(s.Pool)
 	at := "/mnt/" + s.Pool
 	source := mnt.Table()[at]
 	if source == "" {
 		return fmt.Errorf("nothing is mounted at %s", at)
-	}
-	if err := os.MkdirAll(filepath.Dir(home), 0o755); err != nil {
-		return err
 	}
 	if err := os.Mkdir(home, 0o710); err != nil && !os.IsExist(err) {
 		return err

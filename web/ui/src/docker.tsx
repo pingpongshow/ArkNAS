@@ -132,7 +132,7 @@ function List({ me }: Page) {
     <Wrong error={v.error ?? d.error} />
     {x.state === "off" && <Note>Docker is switched off. <Link to="/settings/docker">Choose a pool and switch it on</Link></Note>}
     {x.state === "held" && <Note kind="warn">Docker waits, because the server was started in safe mode. {change && <><button type="button" class="quiet" disabled={d.busy} onClick={() => act("/docker/begin")}>Start Docker</button><div class="small">Containers that Docker itself starts again run then too. All others stay off until you start them.</div></>}</Note>}
-    {x.state === "waiting" && <Note kind="warn">Docker isn't running yet. {x.why && sentence(x.why)}</Note>}{x.state === "starting" && <Note>Docker is starting …</Note>}{x.state === "moving" && <Note>Docker's files are moved to the system folder. The containers start again once that's done.</Note>}
+    {x.state === "waiting" && <Note kind="warn">Docker isn't running yet. {x.why && sentence(x.why)}</Note>}{x.state === "starting" && <Note>Docker is starting …</Note>}
     {x.state === "failed" && <Note kind="bad">Docker doesn't run. {x.why && sentence(x.why)}</Note>}
     {x.notes.map(n => <Note key={n} kind="warn">{sentence(n)}</Note>)}
     {failed.length > 0 && <Note kind="bad">These weren't updated: {failed.join(", ")}. The reason is under each one.</Note>}
