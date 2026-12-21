@@ -1335,7 +1335,7 @@ def pages():
     r = w("cat /etc/arknas/passwords.toml; ls /run/arknas/manager/private; curl -sS --unix-socket /run/arknas/storage.sock http://x/api/v1/array; curl -s --unix-socket /run/arknas/manager/manager.sock http://x/api/v1/system; arknas array status")
     print(r); check(r.lower().count("permission denied") == 3 and "Could not connect" in r and "sign-in" in r, "the part that talks to the network can't read secrets, nor reach storage, nor do anything without someone who is signed in")
     r = v("curl -s --unix-socket /run/arknas/manager/manager.sock http://x/api/v1/system | head -c 80"); check('"name":"arknas"' in r, "root on the server itself needs no password " + r)
-    v("systemctl kill -s KILL arknas-manager arknas-web; sleep 6"); s, r = b("GET", "/system"); check(s == 200, f"a crash signs nobody out {s}")
+    v("systemctl kill -s KILL arknas-manager arknas-web"); s, r = answer_(b, "/system"); check(s == 200, f"a crash signs nobody out {s}")
     v("systemctl stop arknas-storage"); s, r = b("GET", "/array"); t, q = Browser(p)("POST", "/auth/login", {"name": "anna", "password": "long enough"}); check(s == 502 and t == 200, f"without the storage service one can still sign in {s} {t}"); v("systemctl start arknas-storage"); p.ready()
     s, r = b("POST", "/users/vera/x"); s0, r0 = b("PUT", "/users/vera", {"role": "viewer", "password": "long enough too"}); s, r = b("PUT", "/users/vera", {"role": "viewer", "password": "long enough too", "own_password": "long enough"}); check(s0 == 403 and s == 200, f"another user {r}")
     s, t = b("POST", "/auth/tokens", {"password": "long enough", "name": "Monitor", "can": ["system:read"], "days": 30}); k = Browser(p, Authorization="Bearer " + t["text"]); check(k("GET", "/system")[0] == 200 and k("GET", "/array")[0] == 403, "a key for a program can do what it's for, and no more")
@@ -1343,10 +1343,10 @@ def pages():
     s, r = b("POST", "/system/restart"); check(s == 202, f"restart from the page {s} {r}"); time.sleep(15); p.v.up(); p.ready()
     s = 0
     while s == 0: time.sleep(1); s, r = b("GET", "/system")
-    check(s == 401, f"after a restart everybody signs in again {s} {r}"); s, r = b("POST", "/auth/login", {"name": "anna", "password": "long enough"}); check(s == 200 and r["server"] == "attic" and not r["setup"], f"the administrator and the name are still there {s} {r}")
+    check(s == 200, f"a sign-in outlasts a restart (since 1.0.1) {s} {r}"); s, r = b("POST", "/auth/login", {"name": "anna", "password": "long enough"}); check(s == 200 and r["server"] == "attic" and not r["setup"], f"the administrator and the name are still there {s} {r}")
     check(k("GET", "/system")[0] == 200, "and so is the key")
-    v("sync"); p.v.kill(); p.on(); s, r = b("POST", "/auth/login", {"name": "vera", "password": "long enough too"}); check(s == 200 and b("PUT", "/system/name", {"name": "x"})[0] == 403, f"after a power cut too {s}")
-    v("printf garbage > /etc/arknas/access.toml; systemctl restart arknas-manager"); s, r = Browser(p)("POST", "/auth/login", {"name": "anna", "password": "long enough"}); check(s == 500, f"if second factors can't be checked, nobody gets in {s} {r}")
+    v("sync"); p.v.kill(); p.on(); answer_(b, "/system"); s, r = b("POST", "/auth/login", {"name": "vera", "password": "long enough too"}); check(s == 200 and b("PUT", "/system/name", {"name": "x"})[0] == 403, f"after a power cut too {s}")
+    v("printf garbage > /etc/arknas/access.toml; systemctl restart arknas-manager"); answer_(b, "/system"); s, r = Browser(p)("POST", "/auth/login", {"name": "anna", "password": "long enough"}); check(s == 500, f"if second factors can't be checked, nobody gets in {s} {r}")
     r = v("rm /etc/arknas/access.toml; systemctl restart arknas-manager; arknas user list; arknas diagnostics > /run/report; journalctl -b > /run/j; grep -c 'argon2id\\|long enough\\|PRIVATE KEY' /run/report /run/j"); print(r); check(r.endswith("report:0\n/run/j:0"), "no secrets in the report or the log")
     s, r = Browser(p)("POST", "/auth/login", {"name": "anna", "password": "long enough"}); b = Browser(p); b("POST", "/auth/login", {"name": "anna", "password": "long enough"}); s, r = b("POST", "/system/shutdown"); t = time.time()
     while p.v.p.poll() is None and time.time() - t < 120: time.sleep(1)
@@ -2796,6 +2796,13 @@ def start_(name, spares):
     p = PC("03", name, spares); p.on(); v = lambda c, t=120: p.v.ssh(c, timeout=t); b = Browser(p); pw = "long enough"
     s, r = b("POST", "/auth/setup", {"name": "anna", "password": pw}); check(s == 200, f"signed in {s} {r if s != 200 else ''}")
     return p, v, b, pw
+
+
+def answer_(b, path, seconds=60):
+    """Waits until the pages answer again, after their service started anew, and gives that answer."""
+    end = time.time() + seconds; s, r = b("GET", path)
+    while s == 0 and time.time() < end: time.sleep(1); s, r = b("GET", path)
+    return s, r
 
 
 def poll(f, seconds=60, every=1):

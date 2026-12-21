@@ -70,7 +70,6 @@ storage-config 7c3de04a7ae9 2026-12-15
 storage-guard 9c311d2df1a2 2026-12-15
 storage-inside bd95f1776473 2026-12-15
 storage-opened 563f623e1c2f 2026-12-15
-storage-fuzz:3 88f568b8c0f7 2026-12-15
 storage-plain 628871d395d0 2026-12-15
 storage-tongues f98da9a53785 2026-12-15
 storage-badstart 1474bb304d12 2026-12-15
@@ -84,7 +83,6 @@ update-bios f7e1c9a5de4d 2026-12-15
 update-services 950af792ac0b 2026-12-15
 update-uefi f7e1c9a5de4d 2026-12-15
 storage-takeover ea145eb47366 2026-12-15
-storage-pages bf1f9740c7cb 2026-12-15
 storage-dockerparts c9e91fff4047 2026-12-16
 storage-appformat ef9122652ab9 2026-12-17
 drives e182bcc72e15 2026-12-18
@@ -97,4 +95,6 @@ storage-copies 48b4cead6b94 2026-12-20
 storage-fine d1fc6e235d9f 2026-12-20
 storage-docker 92452f148d46 2026-12-20
 storage-chips 39cc3346035e 2026-12-20
-storage-files bbb59b419e16 2026-12-20
+storage-fuzz:3 5effe4603a9e 2026-12-20
+storage-files 2256b5d8ef0b 2026-12-20
+storage-pages ab0f23dc4e18 2026-12-20
