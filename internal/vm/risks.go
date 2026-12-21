@@ -3,7 +3,6 @@ package vm
 import (
 	"fmt"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 )
@@ -11,13 +10,10 @@ import (
 // emulators are the programs that run machines here.
 var emulators = []string{"", "/usr/bin/qemu-system-x86_64", "/usr/bin/kvm"}
 
-// ownSystem is the machines' folder in a system folder.
-var ownSystem = regexp.MustCompile(`^/mnt/[^/]+/system/vms(/|$)`)
-
 // banned says why a machine can't have a file or folder of the server.
 func banned(p string) error {
 	p = path.Clean(p)
-	if p == "/" || p == "/mnt" || within(p, "/etc/arknas") || within(p, "/run/arknas") || within(p, "/var/run/arknas") || strings.Contains(p, "/.arknas-") || ownSystem.MatchString(p) {
+	if p == "/" || p == "/mnt" || within(p, "/etc/arknas") || within(p, "/run/arknas") || within(p, "/var/run/arknas") || strings.Contains(p, "/.arknas-") {
 		return fmt.Errorf("%s isn't given to machines, because the server keeps its own files there", p)
 	}
 	return nil

@@ -69,7 +69,7 @@ var ErrWhole = errors.New("this filesystem can't make copies that share their da
 var snapName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 _.+-]{0,59}$`)
 
 func (m *Manager) snapHome(id string) string {
-	return filepath.Join(cmp.Or(m.Keep, HomeOf(m.Settings().Pool)), "snapshots", id)
+	return filepath.Join(cmp.Or(m.Keep, Home(m.Settings().Pool)), "snapshots", id)
 }
 
 // topOf is the folder where a disk or pool is mounted.
@@ -309,9 +309,9 @@ func (m *Manager) takeSnap(ctx context.Context, id, name, comment string, whole 
 // chipsOf are the files with the memory of a machine's firmware and security chip, and where
 // a snapshot keeps them.
 func (m *Manager) chipsOf(id, text, home string) map[string]string {
-	out := map[string]string{filepath.Join(HomeOf(m.Settings().Pool), "tpm", id, "tpm2", "tpm2-00.permall"): filepath.Join(home, "tpm")}
+	out := map[string]string{filepath.Join(Home(m.Settings().Pool), "tpm", id, "tpm2", "tpm2-00.permall"): filepath.Join(home, "tpm")}
 	if n, err := parse(text); err == nil {
-		if v := n.find("os/nvram").val(); v != "" && within(v, HomeOf(m.Settings().Pool)) && clean(v) {
+		if v := n.find("os/nvram").val(); v != "" && within(v, Home(m.Settings().Pool)) && clean(v) {
 			out[v] = filepath.Join(home, "nvram")
 		}
 	}

@@ -69,7 +69,7 @@ class VM:
         for f in (self.log, self.qmp_path):
             if os.path.exists(f):
                 os.remove(f)
-        a = ["qemu-system-x86_64", "-machine", "q35", "-cpu", os.environ.get("ARKNAS_CPU", "host" if KVM else "max"), "-accel", "kvm" if KVM else "tcg,thread=multi", "-smp", "6", "-m", str(mem),
+        a = ["qemu-system-x86_64", "-machine", "q35", "-cpu", os.environ.get("ARKNAS_CPU", "host" if KVM else "max"), "-accel", "kvm" if KVM else os.environ.get("ARKNAS_ACCEL", "tcg,thread=multi"), "-smp", "6", "-m", str(mem),
              "-display", "none", "-monitor", "none", "-serial", "file:" + self.log, "-qmp", f"unix:{self.qmp_path},server,nowait",
              "-device", "qemu-xhci,id=x", "-device", "i6300esb", "-device", "virtio-rng-pci"]
         if firmware == "uefi":

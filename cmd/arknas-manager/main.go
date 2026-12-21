@@ -352,7 +352,7 @@ func run() error {
 		tasks.Handle(k, s.TrialTask(k))
 	}
 	virt := &vm.Libvirt{Socket: "/run/libvirt/libvirt-sock"}
-	machines := &vm.Manager{System: s.SystemOnPool, Safe: s.IsSafe, Dir: filepath.Join(config, "vms"), Run: filepath.Join(private, "vms"), Persist: persist, Engine: virt, Files: vm.Disks{}, Host: &vm.Linux{Storage: patient(), Libvirt: virt}, Store: &vm.Linux{}, Depot: vm.DriverDepot, Log: func(s string) { log.Print(s) }}
+	machines := &vm.Manager{Safe: s.IsSafe, Dir: filepath.Join(config, "vms"), Run: filepath.Join(private, "vms"), Persist: persist, Engine: virt, Files: vm.Disks{}, Host: &vm.Linux{Storage: patient(), Libvirt: virt}, Store: &vm.Linux{}, Depot: vm.DriverDepot, Log: func(s string) { log.Print(s) }}
 	machines.Load()
 	nets := &network.Manager{File: filepath.Join(config, "network.toml"), Files: "/run/systemd/network", Air: "/run/arknas-wifi", Run: private, Persist: persist, Host: network.Linux{}, Time: 2 * time.Minute}
 	nets.Load()

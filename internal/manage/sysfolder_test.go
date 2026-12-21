@@ -26,7 +26,6 @@ func (f *shelf) Folder() (string, error) {
 	return f.dir, nil
 }
 func (f *shelf) Found() string         { return f.dir }
-func (f *shelf) OnPool() string        { return f.dir }
 func (f *shelf) Hold(why string)       { f.held = append(f.held, why) }
 func (f *shelf) Make(dir string) error { return os.MkdirAll(dir, 0o755) }
 
@@ -103,7 +102,7 @@ func TestTidyUpdates(t *testing.T) {
 
 func TestOthersStay(t *testing.T) {
 	dir := t.TempDir()
-	for _, n := range []string{"docker", "libvirt", "history", "logs", "containers", "arknas-1.0.5-1801230000.update"} {
+	for _, n := range []string{"docker", "libvirt", "history", "logs", "containers", "vms", "arknas-1.0.5-1801230000.update"} {
 		os.Mkdir(filepath.Join(dir, n), 0o755)
 	}
 	got := others(dir)

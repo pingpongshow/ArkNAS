@@ -2,8 +2,6 @@
 
 ## 1.0.6
 
-- System folder: the machines' firmware settings and security chips are kept in its folder `vms`, carried there from `.arknas-vms` once no machine runs. Their descriptions and snapshots name the new place. Copies of disks in snapshots stay beside the disks.
-- Virtual machines: the pool for their firmware settings is no longer chosen on their settings page. It's that of the system folder. Docker keeps its files on the pool chosen in its settings, as before.
 - System folder: a move takes only what ArkNAS keeps there. Anything else in the folder stays where it is.
 - Mover: it leaves the share `system` alone; the server moves its own files itself.
 - Docker: after a power cut, an app could stay stopped with "port is already allocated", because Docker kept the port of a container that had been running. Docker now starts once more by itself when that happens, before any container starts.

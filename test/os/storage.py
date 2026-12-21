@@ -1677,8 +1677,7 @@ def vms(cuts=4, rest=False):
             if '"server"' in r: return True
             time.sleep(3)
         return False
-    s, r = b("PUT", "/vms/settings", {"enabled": True}); b("PUT", "/vms/settings", {"enabled": False}) if s == 200 else None
-    check(s == 409 and "page System folder" in r["error"] or s == 200 and r["pool"] == "cache", f"without a pool of their own they take the system folder's, or say where it's chosen {s} {r}")
+    s, r = b("PUT", "/vms/settings", {"enabled": True}); check(s == 409, f"without a pool they can't be switched on {s} {r}")
     s, r = b("PUT", "/vms/settings", {"enabled": True, "pool": "cache", "stop_seconds": 60}); d = look(lambda d: d["state"] == "running"); check(s == 200 and d["state"] == "running" and "192.168.122.1/" in v("ip -4 addr show virbr0"), f"the service runs, with the server's own network {s} {d['state']} {d.get('why')}")
     v("mkdir -p /mnt/user/domains/ark; S=/dev/$(lsblk -ndo NAME,SERIAL,SIZE,TRAN | grep usb | cut -d' ' -f1 | head -1); dd if=$S of=/mnt/user/domains/ark/disk1.img bs=4M conv=sparse; chown 99:100 /mnt/user/domains/ark/disk1.img", 600); print(v("ls -las /mnt/user/domains/ark"))
     s, m = b("GET", "/vms/new?os=linux"); m.update(name="ark", memory_mb=1536, start=True, folders=[{"outside": "/mnt/user/Films", "tag": "films", "fast": True}]); m["disks"][0].update(file="/mnt/user/domains/ark/disk1.img", bus="usb"); m["disks"][0].pop("new_gb")
@@ -1698,14 +1697,9 @@ def vms(cuts=4, rest=False):
 
     # One as Windows wants it.
     s, w = b("GET", "/vms/new?os=windows"); w.update(name="Win 11 (test)", memory_mb=512); w["disks"][0].update(file="/mnt/user/domains/win/disk1.img", new_gb=5); s, r = b("PUT", "/vms/machines", w); check(s == 200, f"a machine with Secure Boot, a security chip and a new disk {s} {r if s != 200 else ''}"); w = r["machine"]; him = "/vms/machines/" + w["id"]
-    s, r = b("POST", him + "/start"); time.sleep(5); d = look(state(w["name"], "running")); x = v(f"ls /mnt/cache/system/vms/nvram /mnt/cache/system/vms/tpm/{w['id']}; stat -c %s /mnt/user/domains/win/disk1.img"); check(s == 200 and "secure.fd" in x and "tpm2" in x and str(5 << 30) in x, f"it starts, and its chip and settings are in the system folder {s} {r} {x}")
-    # Where 1.0.5 kept them, they're carried to the system folder, once no machine runs.
-    b("PUT", "/vms/settings", {"enabled": False}); look(lambda d: d["state"] == "off"); v("mv /mnt/cache/system/vms /mnt/cache/.arknas-vms; ln -sfn /mnt/cache/.arknas-vms/tpm /var/lib/libvirt/swtpm")
-    s, r = b("PUT", "/vms/settings", {"enabled": True}); look(lambda d: d["state"] == "running"); s, r = b("POST", him + "/start"); d = look(state(w["name"], "running"))
-    x = v(f"ls /mnt/cache/system/vms/nvram /mnt/cache/system/vms/tpm/{w['id']}; ls -d /mnt/cache/.arknas-vms 2>&1; readlink /var/lib/libvirt/swtpm; virsh dumpxml '{w['name']}' | grep -c /mnt/cache/system/vms/nvram/")
-    check(s == 200 and "secure.fd" in x and "tpm2" in x and "No such file" in x and x.split()[-2:] == ["/mnt/cache/system/vms/tpm", "1"], f"the files of an earlier version are carried to the system folder, and the machine starts with them {s} {r} {x}")
+    s, r = b("POST", him + "/start"); time.sleep(5); d = look(state(w["name"], "running")); x = v(f"ls /mnt/cache/.arknas-vms/nvram /mnt/cache/.arknas-vms/tpm/{w['id']}; stat -c %s /mnt/user/domains/win/disk1.img"); check(s == 200 and "secure.fd" in x and "tpm2" in x and str(5 << 30) in x, f"it starts, and its chip and settings are on the pool {s} {r} {x}")
     s, r = b("PUT", "/vms/machines", {**w, "name": "ark"}); check(s == 409, f"a name can't be used twice {r}"); s, r = b("PUT", "/vms/text", {"id": w["id"], "text": b("GET", him)[1]["text"].replace("<acpi/>", "<nonsense/>")}); check(s == 409, f"a wrong description is refused {str(r)[:200]}")
-    s, r = b("DELETE", him + "?disks=1"); check(s == 409, f"one that runs can't be removed {r}"); b("POST", him + "/end"); look(state(w["name"], "stopped")); s, r = b("DELETE", him + "?disks=1"); check(s == 200 and not r["files"] and not v(f"ls -d /mnt/user/domains/win /mnt/cache/system/vms/tpm/{w['id']} 2>/dev/null"), f"removed with its disk {s} {r}")
+    s, r = b("DELETE", him + "?disks=1"); check(s == 409, f"one that runs can't be removed {r}"); b("POST", him + "/end"); look(state(w["name"], "stopped")); s, r = b("DELETE", him + "?disks=1"); check(s == 200 and not r["files"] and not v(f"ls -d /mnt/user/domains/win /mnt/cache/.arknas-vms/tpm/{w['id']} 2>/dev/null"), f"removed with its disk {s} {r}")
     s, r = b("GET", "/vms/devices"); check(s == 200 and any("disks" in d.get("busy", "") for d in r) and any("network" in d.get("busy", "") for d in r), f"the server's devices {[(d['name'], d.get('busy', '')[:40]) for d in r]}")
 
     # The card that many machines from Unraid have.
@@ -2666,7 +2660,7 @@ def chips():
         print("not as expected", m, d.get("why")); return False
     until("running"); s, q = b("GET", "/vms/new?os=windows"); q.update(name="win", memory_mb=512, start=False, disks=[]); s, r = b("PUT", "/vms/machines", q); i = r["machine"]["id"]; me = "/vms/machines/" + i
     s, r = b("POST", me + "/start"); check(until("running", i), f"a machine with a security chip runs {s} {r}"); time.sleep(20); b("POST", me + "/end"); until("stopped", i)
-    home = "/mnt/cache/system/vms"; sums = lambda: [l.split()[0] for l in v(f"sha256sum {home}/nvram/{i}* {home}/tpm/{i}/tpm2/tpm2-00.permall 2>/dev/null; true").splitlines() if "/mnt" in l]; was = sums(); check(len(was) == 2, f"its two files {was}")
+    home = "/mnt/cache/.arknas-vms"; sums = lambda: [l.split()[0] for l in v(f"sha256sum {home}/nvram/{i}* {home}/tpm/{i}/tpm2/tpm2-00.permall 2>/dev/null; true").splitlines() if "/mnt" in l]; was = sums(); check(len(was) == 2, f"its two files {was}")
     backup = lambda: b.raw("POST", "/system/backup", {"password": pw}); s, head, blob = backup(); check(s == 200 and "x-without" not in head and blob.startswith(b"ArkNAS backup 1"), f"a backup with them {s} {len(blob)} {head}")
     v(f"rm -rf {home}/nvram/* {home}/tpm/*"); s, r = b("POST", "/system/restore", {"password": pw, "backup": base64.b64encode(blob).decode(), "take": True}); print(s, r); time.sleep(15); p.v.up(); p.ready(); b = Browser(p)
     for _ in range(60):

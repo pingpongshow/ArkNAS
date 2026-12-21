@@ -277,7 +277,7 @@ func (m *Manager) sharing(ds []Dom) {
 
 // ---- keeping the state of a machine on storage
 
-func stateFile(pool, id string) string { return HomeOf(pool) + "/save/" + id + ".state" }
+func stateFile(pool, id string) string { return Home(pool) + "/save/" + id + ".state" }
 
 // again marks one that the server itself has put there, so that it goes on by itself.
 const again = ".again"

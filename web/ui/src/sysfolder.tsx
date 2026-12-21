@@ -8,7 +8,7 @@ import { Card, Field, Note, Select, Sure, useDo, Wrong } from "./ui";
 import { word } from "./words";
 
 /** What ArkNAS keeps in it, by name. */
-const whats = (): Record<string, string> => ({ packages: word("Drivers and tools"), python: word("Libraries for Python"), history: word("History of the dashboard"), drives: word("Health history of the drives"), logs: word("Logs"), vms: word("Firmware of virtual machines"), "README.txt": word("What this folder is") });
+const whats = (): Record<string, string> => ({ packages: word("Drivers and tools"), python: word("Libraries for Python"), history: word("History of the dashboard"), drives: word("Health history of the drives"), logs: word("Logs"), "README.txt": word("What this folder is") });
 const what = (x: T.SystemItem) => whats()[x.name] ?? (x.name.endsWith(".update") ? word("Update of ArkNAS") : "");
 
 export function SystemFolder({ me }: Page) {
@@ -17,7 +17,7 @@ export function SystemFolder({ me }: Page) {
   const v = g.data;
   if (!v) return <Wrong error={g.error} />;
   const nowPool = v.now.split("/")[2] ?? "", p = pool ?? nowPool, to = p ? `/mnt/${p}/system` : "";
-  const same = to === v.now, total = v.items.reduce((a, x) => a + x.bytes, 0), moves = v.items.filter(x => what(x) && !["python", "vms"].includes(x.name)).reduce((a, x) => a + x.bytes, 0);
+  const same = to === v.now, total = v.items.reduce((a, x) => a + x.bytes, 0), moves = v.items.filter(x => what(x) && !["python"].includes(x.name)).reduce((a, x) => a + x.bytes, 0);
   return <>
     <Card title="System folder" icon="folder"><div class="stack">
       <p>ArkNAS keeps what it makes and adds to itself here: drivers, the dashboard's history, the drives' health and the logs. It's on a pool, not on the boot stick, so the stick isn't worn by it.</p>
@@ -32,6 +32,6 @@ export function SystemFolder({ me }: Page) {
     {v.items.length > 0 && <Card flat title="What is in it"><div class="over"><table><thead><tr><th>Name</th><th>What it is</th><th class="n">Size</th></tr></thead><tbody>{v.items.map(x => <tr key={x.name}><td class="mono">{x.name}</td><td>{what(x) || <span class="soft">{word("Not from ArkNAS")}</span>}</td><td class="num">{bytes(x.bytes)}</td></tr>)}</tbody></table></div></Card>}
     {sure && <Sure title={`Move it to ${to}?`} yes="Move it" close={() => ask(false)} go={async () => { g.set(await call<T.SystemFolderView>("PUT", "/system/folder", { folder: to })); ask(false); }}>
       <p>What ArkNAS keeps in it is moved there{v.now ? `, ${bytes(moves)}` : ""}. On the same pool that takes a moment; to another pool it's copied, and then deleted here. What isn't from ArkNAS stays.</p>
-      <p>Libraries for Python aren't moved: they're installed there anew. Drivers that are loaded stay loaded. The machines' firmware follows once no machine runs.</p></Sure>}
+      <p>Libraries for Python aren't moved: they're installed there anew. Drivers that are loaded stay loaded.</p></Sure>}
   </>;
 }

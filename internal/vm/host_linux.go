@@ -88,10 +88,7 @@ func (l *Linux) Up(s Service) error {
 	if _, err := os.Stat("/dev/kvm"); err != nil {
 		return errors.New("this server's processor can't run virtual machines, or that is switched off in its BIOS (Intel VT-x, AMD-V)")
 	}
-	home := HomeOf(s.Pool)
-	if err := os.MkdirAll(filepath.Dir(home), 0o755); err != nil {
-		return err
-	}
+	home := Home(s.Pool)
 	for _, d := range []string{home, home + "/nvram", home + "/tpm", home + "/leases"} {
 		if err := os.Mkdir(d, 0o711); err != nil && !os.IsExist(err) {
 			return err

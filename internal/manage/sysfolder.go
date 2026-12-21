@@ -29,7 +29,6 @@ import (
 type SystemPlace interface {
 	Folder() (string, error) // made if it's missing
 	Found() string           // as it was found last, without looking
-	OnPool() string          // the folder if it's on a pool, without making it
 	Hold(why string)         // makes it unusable while it's moved; "" ends that
 	Make(dir string) error   // makes a folder for it, for root only
 }
@@ -110,10 +109,10 @@ func device(i fs.FileInfo) uint64 {
 // somebody else, and stay where they are.
 func ours(name string) bool { return whats[name] != "" || strings.HasSuffix(name, ".update") }
 
-// others are what a move leaves: what isn't ArkNAS's, Python's libraries, which are made anew,
-// and the machines' firmware, which follows once no machine runs.
+// others are what a move leaves: what isn't ArkNAS's, and Python's libraries, which are made
+// anew.
 func others(dir string) []string {
-	out := []string{"python", "vms"}
+	out := []string{"python"}
 	es, _ := os.ReadDir(dir)
 	for _, e := range es {
 		if !ours(e.Name()) {
@@ -127,7 +126,6 @@ func others(dir string) []string {
 var whats = map[string]string{
 	"packages": "Drivers and tools", "python": "Libraries for Python", "history": "History of the dashboard",
 	"drives": "Health history of the drives", "logs": "Logs", sysdir.Readme: "What this folder is",
-	"vms": "Firmware of virtual machines",
 }
 
 const movingWhy = "the system folder is being moved"
@@ -184,15 +182,6 @@ func (s *Server) SystemDir() (string, error) {
 		s.System.told(d)
 	}
 	return d, err
-}
-
-// SystemOnPool is the system folder if it's on a pool, or "": Docker's files and the machines'
-// firmware follow it. Asking makes nothing.
-func (s *Server) SystemOnPool() string {
-	if s.System == nil || s.System.Place == nil {
-		return ""
-	}
-	return s.System.Place.OnPool()
 }
 
 // told writes down the system folder for the program that keeps the log at a shutdown.
@@ -263,8 +252,8 @@ func (s *Server) moveSystem(from, to string, x SystemSettings) {
 		if from == "" {
 			return nil
 		}
-		moved, err = sysdir.Move(from, to, others(from)) // Docker and the machines follow by themselves, while they don't run
-		if err != nil && len(moved) > 0 {                // what was moved goes back, so that nothing is in two places
+		moved, err = sysdir.Move(from, to, others(from))
+		if err != nil && len(moved) > 0 { // what was moved goes back, so that nothing is in two places
 			if e := sysdir.Back(to, from, moved); e != nil {
 				err = fmt.Errorf("%w, and what was moved couldn't be moved back: %v", err, e)
 			}
