@@ -22,6 +22,7 @@ export function SystemFolder({ me }: Page) {
     <Card title="System folder" icon="folder"><div class="stack">
       <p>ArkNAS keeps what it makes and adds to itself here: drivers, the dashboard's history, the drives' health and the logs. It's on a pool, not on the boot stick, so the stick isn't worn by it.</p>
       <dl class="facts"><dt>Folder</dt><dd class="mono">{v.now || "–"}</dd><dt>Chosen</dt><dd>{v.folder ? word("Yes") : word("No, found by itself")}</dd><dt>Size</dt><dd>{bytes(total)}</dd></dl>
+      {!v.folder && !v.moving && /^\/mnt\/disk[0-9]+\/system$/.test(v.now) && <Note>It's on a disk of the array, because there was no pool yet. Once there is one, it moves there by itself, so that the disk and parity can sleep.</Note>}
       {v.why && !v.moving && <Note kind="warn">{sentence(v.why)}</Note>}
       {v.moving && <Note kind="warn">It's being moved now. The history and the logs wait in memory until then.</Note>}
       {v.failed && <Note kind="bad">The last move failed: {sentence(v.failed)} It stays where it was.</Note>}

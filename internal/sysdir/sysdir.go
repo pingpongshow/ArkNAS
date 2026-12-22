@@ -8,6 +8,8 @@
 //     first pool by name, else on the first disk of the array. These are fast, and stay on.
 //
 // Nothing is chosen while a pool or disk isn't open, because it may have the folder already.
+// One on a disk of the array is moved to a pool once there is one (see OnArray and PoolFor):
+// written to now and then, it would keep that disk and parity awake.
 package sysdir
 
 import (
@@ -15,6 +17,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -82,6 +85,23 @@ func Pick(spots []Spot, docker string, has func(path string) bool) (string, erro
 		return "", errors.New("there is no pool or array yet")
 	}
 	return filepath.Join(order[0].Dir, Name), nil
+}
+
+var onArray = regexp.MustCompile(`^/mnt/disk[0-9]+/` + Name + `$`)
+
+// OnArray says whether the folder is on a disk of the array, such as /mnt/disk1/system.
+func OnArray(dir string) bool { return onArray.MatchString(dir) }
+
+// PoolFor is the pool the folder goes to from the array: the one with Docker's files if it's
+// open, else the first by name, or "" when none is open.
+func PoolFor(open []string, docker string) string {
+	if slices.Contains(open, docker) {
+		return docker
+	}
+	if len(open) == 0 {
+		return ""
+	}
+	return slices.Min(open)
 }
 
 const note = `This folder holds what ArkNAS adds to the system, such as the Nvidia

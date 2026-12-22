@@ -141,3 +141,14 @@ func TestGather(t *testing.T) {
 		t.Error("a.hist should stay where it was")
 	}
 }
+
+func TestFromArray(t *testing.T) {
+	for d, want := range map[string]bool{"/mnt/disk1/system": true, "/mnt/disk12/system": true, "/mnt/data/system": false, "/mnt/disk1/system/logs": false, "/mnt/diskette/system": false} {
+		if OnArray(d) != want {
+			t.Error(d)
+		}
+	}
+	if PoolFor([]string{"fast", "docker"}, "docker") != "docker" || PoolFor([]string{"fast", "cache"}, "docker") != "cache" || PoolFor(nil, "docker") != "" {
+		t.Error("the wrong pool")
+	}
+}

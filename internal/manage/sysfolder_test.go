@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // shelf stands for the folder on the server.
@@ -115,5 +116,47 @@ func TestOthersStay(t *testing.T) {
 		if slices.Contains(got, n) {
 			t.Error(n, "would stay", got)
 		}
+	}
+}
+
+// One on a disk of the array goes to a pool by itself, without a setting written to the stick.
+func TestSettleSystem(t *testing.T) {
+	top := t.TempDir()
+	from := filepath.Join(top, "disk1", "system")
+	for _, f := range []string{"history/cpu.load.hist", "logs/x/2026-12-21.log", "docker/docker.img", "README.txt"} {
+		os.MkdirAll(filepath.Dir(filepath.Join(from, f)), 0o755)
+		os.WriteFile(filepath.Join(from, f), []byte(f), 0o644)
+	}
+	written := 0
+	k := &SystemFolder{File: filepath.Join(top, "system.toml"), Persist: func() error { written++; return nil }, Docker: func() string { return "docker" }}
+	k.Place = &shelf{dir: from, chose: k.Chosen}
+	s := &Server{System: k}
+	if s.settle(from, nil, top) {
+		t.Fatal("there is no pool to go to")
+	}
+	if !s.settle(from, []string{"fast", "cache"}, top) {
+		t.Fatal("it didn't begin")
+	}
+	for k.Moving() {
+		time.Sleep(time.Millisecond)
+	}
+	to := filepath.Join(top, "cache", "system") // the first by name, as Docker's isn't open
+	if b, _ := os.ReadFile(filepath.Join(to, "history/cpu.load.hist")); string(b) != "history/cpu.load.hist" || k.failed != "" {
+		t.Error("the history wasn't moved", k.failed)
+	}
+	if b, _ := os.ReadFile(filepath.Join(from, "docker/docker.img")); string(b) != "docker/docker.img" {
+		t.Error("what isn't ArkNAS's should stay on the disk")
+	}
+	if _, err := os.Stat(k.File); err == nil || written != 0 || k.Chosen() != "" {
+		t.Error("nothing was chosen, so nothing is written", written)
+	}
+	// Not again where ArkNAS's files are already, and not when the administrator chose.
+	k.Place = &shelf{dir: from, chose: k.Chosen}
+	if s.settle(from, []string{"cache"}, top) || !strings.Contains(k.failed, "already") {
+		t.Error("it would mix two folders", k.failed)
+	}
+	k.failed, k.set.Folder = "", to
+	if s.settle(from, []string{"cache"}, top) {
+		t.Error("the administrator's choice counts")
 	}
 }

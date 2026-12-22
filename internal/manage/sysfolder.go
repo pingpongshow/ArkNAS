@@ -38,7 +38,8 @@ type SystemFolder struct {
 	File    string
 	Persist func() error
 	Place   SystemPlace
-	Said    string // a file in memory that names the folder for other programs, or ""
+	Said    string        // a file in memory that names the folder for other programs, or ""
+	Docker  func() string // the pool with Docker's files, or ""
 
 	mu     sync.Mutex
 	said   string
@@ -260,7 +261,10 @@ func (s *Server) moveSystem(from, to string, x SystemSettings) {
 		}
 		return err
 	}()
-	if err == nil {
+	k.mu.Lock()
+	same := k.set.Folder == x.Folder // as when it's moved by itself: nothing to write to the stick
+	k.mu.Unlock()
+	if err == nil && !same {
 		if err = k.save(x); err != nil && from != "" {
 			if e := sysdir.Back(to, from, moved); e != nil {
 				err = fmt.Errorf("%w, and what was moved couldn't be moved back: %v", err, e)
@@ -288,6 +292,55 @@ func (s *Server) moveSystem(from, to string, x SystemSettings) {
 		log.Printf("the system folder is now %s", to)
 	}
 	k.mu.Unlock()
+}
+
+// Moving says whether the folder is being moved.
+func (k *SystemFolder) Moving() bool { k.mu.Lock(); defer k.mu.Unlock(); return k.moving }
+
+// SettleSystem moves the folder from a disk of the array to a pool, once there is one, if the
+// administrator didn't choose it. It got there when the array started before any pool was
+// made; written to now and then, it would keep that disk and parity awake. What isn't
+// ArkNAS's stays on the disk. After a failed move it waits for the administrator.
+func (s *Server) SettleSystem() {
+	k := s.System
+	if k == nil || k.Place == nil {
+		return
+	}
+	k.mu.Lock()
+	idle := k.set.Folder == "" && !k.moving && k.failed == ""
+	k.mu.Unlock()
+	if from := k.Place.Found(); idle && sysdir.OnArray(from) {
+		s.settle(from, s.openPools(), "/mnt")
+	}
+}
+
+// settle moves the folder from the array to one of the open pools below top, and says whether
+// it began.
+func (s *Server) settle(from string, open []string, top string) bool {
+	k := s.System
+	docker := ""
+	if k.Docker != nil {
+		docker = k.Docker()
+	}
+	pool := sysdir.PoolFor(open, docker)
+	if pool == "" {
+		return false
+	}
+	to := filepath.Join(top, pool, sysdir.Name)
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.set.Folder != "" || k.moving || k.failed != "" {
+		return false
+	}
+	if es, err := os.ReadDir(to); err == nil && slices.ContainsFunc(es, func(e fs.DirEntry) bool { return e.Name() != sysdir.Readme && ours(e.Name()) }) {
+		k.failed = fmt.Sprintf("it stays on the array: %s has files of ArkNAS in it already", to)
+		log.Printf("the system folder %s isn't moved: %s has files of ArkNAS in it already", from, to)
+		return false
+	}
+	log.Printf("the system folder is moved from the array to the pool %s", pool)
+	k.moving = true
+	go s.moveSystem(from, to, SystemSettings{})
+	return true
 }
 
 func systemRoutes() []Route {

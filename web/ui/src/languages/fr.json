@@ -6927,5 +6927,9 @@
  "– doesn't fit": "– ne convient pas",
  "– none was newer {0}": "– aucune n’était plus récente {0}",
  "“A” and “a” are different files": "« A » et « a » sont des fichiers différents",
- "“How it came” also has no cores kept for machines.": "« Comme à l’origine » n’a pas non plus de cœurs réservés aux machines."
+ "“How it came” also has no cores kept for machines.": "« Comme à l’origine » n’a pas non plus de cœurs réservés aux machines.",
+ "ArkNAS keeps its own files on {0} for now. Once there is a pool, they move there by themselves.": "Pour l’instant, ArkNAS garde ses propres fichiers sur {0}. Dès qu’il y aura un pool, ils y seront déplacés d’eux-mêmes.",
+ "It's on a disk of the array, because there was no pool yet. Once there is one, it moves there by itself, so that the disk and parity can sleep.": "Il se trouve sur un disque de la grappe, car il n’y avait pas encore de pool. Dès qu’il y en aura un, il y sera déplacé de lui-même, pour que le disque et la parité puissent dormir.",
+ "Logs, histories and drivers, in the folder “system” on this pool, which is never shared. Choose one that is always on, such as an SSD. What is there already moves along.": "Journaux, historiques et pilotes, dans le dossier « system » de ce pool, qui n’est jamais partagé. Choisissez-en un toujours allumé, comme un SSD. Ce qui s’y trouve déjà est déplacé avec.",
+ "Where ArkNAS keeps its own files": "Où ArkNAS garde ses propres fichiers"
 }

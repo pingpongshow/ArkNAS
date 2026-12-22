@@ -301,7 +301,7 @@ func run() error {
 		Host: &docker.Linux{Storage: patient(), Run: "/run/arknas/docker"}, Log: func(s string) { log.Print(s) }}
 	boxes.Pool = boxes.Host.(*docker.Linux).Pool
 	system := &sysdir.Finder{Storage: patient(), Ready: place, Docker: func() string { return boxes.Settings().Pool }}
-	s.System = &manage.SystemFolder{File: filepath.Join(config, "system.toml"), Persist: persist, Place: system, Said: journal.SystemPlace}
+	s.System = &manage.SystemFolder{File: filepath.Join(config, "system.toml"), Persist: persist, Place: system, Said: journal.SystemPlace, Docker: system.Docker}
 	if err := s.System.Load(); err != nil {
 		log.Print(err)
 	}
@@ -737,6 +737,7 @@ func run() error {
 			s.Intel.Refresh(ctx)
 			s.AMD.Refresh(ctx)
 			s.Often(ctx)
+			s.SettleSystem()
 			if s.Update.Due() {
 				go s.Update.Look(ctx) // the page says if it fails
 			}

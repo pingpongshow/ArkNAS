@@ -6927,5 +6927,9 @@
  "– doesn't fit": "– 収まりません",
  "– none was newer {0}": "– {0} より新しいものはありませんでした",
  "“A” and “a” are different files": "「A」と「a」は別のファイルです",
- "“How it came” also has no cores kept for machines.": "「出荷時の状態」にも、マシン用に確保されたコアはありません。"
+ "“How it came” also has no cores kept for machines.": "「出荷時の状態」にも、マシン用に確保されたコアはありません。",
+ "ArkNAS keeps its own files on {0} for now. Once there is a pool, they move there by themselves.": "ArkNAS は今のところ自身のファイルを {0} に保存しています。プールができると、自動的にそこへ移動します。",
+ "It's on a disk of the array, because there was no pool yet. Once there is one, it moves there by itself, so that the disk and parity can sleep.": "まだプールがなかったため、アレイのディスク上にあります。プールができると自動的にそこへ移動し、ディスクとパリティがスリープできるようになります。",
+ "Logs, histories and drivers, in the folder “system” on this pool, which is never shared. Choose one that is always on, such as an SSD. What is there already moves along.": "ログ、履歴、ドライバーを、このプールの「system」フォルダーに保存します。このフォルダーは共有されません。SSD など常に動いているものを選んでください。既にあるものは一緒に移動します。",
+ "Where ArkNAS keeps its own files": "ArkNAS が自身のファイルを保存する場所"
 }

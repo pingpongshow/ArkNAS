@@ -116,12 +116,20 @@ function idea(way: string, ds: T.Disk[], fast: (d: T.Disk) => boolean): Idea {
 }
 
 function Storage({ array, pools, again, back, next, look }: Part) {
-  const g = useGet<T.Disk[]>("/disks"), drives = useGet<T.Drive[]>("/drives"), [way, choose] = useState(""), [out, leave] = useState<string[]>(), [run, begin] = useState<Idea>(), d = useDo();
+  const g = useGet<T.Disk[]>("/disks"), drives = useGet<T.Drive[]>("/drives"), sys = useGet<T.SystemFolderView>("/system/folder"), [way, choose] = useState(""), [out, leave] = useState<string[]>(), [run, begin] = useState<Idea>(), [home, keep] = useState<string>(), d = useDo();
   if (!g.data || !array) return g.error ? <Wrong error={g.error} /> : <Card title={names.storage} icon="disks"><p class="soft">Looking at the drives …</p></Card>;
   const known = pools?.filter(p => p.known) ?? [], there = array.slots.length > 0 || known.length > 0;
   if (run) return <Building idea={run} array={array} pools={pools ?? []} again={again} done={() => { begin(undefined); look(); g.again(); }} />;
-  if (there) return <Card title={names.storage} icon="disks"><div class="stack"><Note kind="good"><strong>Storage is set up.</strong> {[array.slots.length > 0 && `The array has ${array.slots.length} ${array.slots.length === 1 ? "drive" : "drives"}`, known.length > 0 && (known.length === 1 ? `There is the pool ${known[0]!.name}` : `There are the pools ${known.map(p => p.name).join(", ")}`)].filter(Boolean).join(". ")}.</Note>
-    <p>More drives, other pools and everything about them are on the page <Link to="/main">Main</Link>.</p><Foot back={back} next={next} go={() => d.go(() => next("seen"))} busy={d.busy} later={false} /></div></Card>;
+  if (there) {
+    // Where ArkNAS keeps its own files: on a pool, so that the array's disks can sleep.
+    const v = sys.data, now = v?.now.match(/^\/mnt\/([^/]+)\/system$/)?.[1] ?? "", pick = home ?? (v?.pools.includes(now) ? now : v?.pools[0] ?? ""), to = pick ? `/mnt/${pick}/system` : "";
+    const on = () => d.go(async () => { if (v && to && (to !== v.now || v.folder !== to) && !v.moving) await call("PUT", "/system/folder", { folder: to }); await next("seen"); });
+    return <Card title={names.storage} icon="disks"><div class="stack"><Note kind="good"><strong>Storage is set up.</strong> {[array.slots.length > 0 && `The array has ${array.slots.length} ${array.slots.length === 1 ? "drive" : "drives"}`, known.length > 0 && (known.length === 1 ? `There is the pool ${known[0]!.name}` : `There are the pools ${known.map(p => p.name).join(", ")}`)].filter(Boolean).join(". ")}.</Note>
+      {v && v.pools.length > 0 && <Field label="Where ArkNAS keeps its own files" help="Logs, histories and drivers, in the folder “system” on this pool, which is never shared. Choose one that is always on, such as an SSD. What is there already moves along."><Select value={pick} set={keep} of={v.pools.map((x): [string, string] => [x, x])} /></Field>}
+      {v && !v.pools.length && v.now && <p class="small soft">ArkNAS keeps its own files on {v.now} for now. Once there is a pool, they move there by themselves.</p>}
+      <Wrong error={d.error} />
+      <p>More drives, other pools and everything about them are on the page <Link to="/main">Main</Link>.</p><Foot back={back} next={next} go={on} busy={d.busy} later={false} /></div></Card>;
+  }
   const all = usable(g.data), never = g.data.filter(x => x.refuse?.length), fast = (x: T.Disk) => { const k = drives.data?.find(q => q.id === x.id)?.kind; return !!k && k !== "hdd"; };
   // Drives with something on them are only used if somebody ticks them.
   const off = out ?? all.filter(x => x.holds.length).map(x => x.serial), used = all.filter(x => !off.includes(x.serial)), i = way ? idea(way, used, fast) : undefined, full = used.filter(x => x.holds.length);

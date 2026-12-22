@@ -4,6 +4,8 @@
 
 - Updates: the server read the two copies of the system on the boot stick every 15 seconds, to see whether an update had failed, and each read put a line in the log. It now reads them again only after it changed them, while a new version is still on trial, and otherwise once an hour.
 - Log: while the internet is down, Tailscale writes many lines a minute about each attempt to reach its servers. These aren't kept in the log files any longer; its lines that a relay can't be reached, or works again, and its errors still are.
+- System folder: when the array was started before any pool was made, the system folder was made on the array's first disk and stayed there, so its logs and histories kept that disk and parity awake. Unless an administrator chose it, it now moves to a pool by itself once there is one; what isn't ArkNAS's stays on the disk.
+- Setup assistant: the step Storage asks on which pool ArkNAS keeps its own files.
 
 ## 1.0.7
 

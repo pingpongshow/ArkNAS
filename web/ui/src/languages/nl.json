@@ -6927,5 +6927,9 @@
  "– doesn't fit": "– past niet",
  "– none was newer {0}": "– geen was nieuwer {0}",
  "“A” and “a” are different files": "“A” en “a” zijn verschillende bestanden",
- "“How it came” also has no cores kept for machines.": "“Zoals het kwam” heeft ook geen kernen gereserveerd voor machines."
+ "“How it came” also has no cores kept for machines.": "“Zoals het kwam” heeft ook geen kernen gereserveerd voor machines.",
+ "ArkNAS keeps its own files on {0} for now. Once there is a pool, they move there by themselves.": "ArkNAS bewaart zijn eigen bestanden voorlopig op {0}. Zodra er een pool is, verhuizen ze daar vanzelf naartoe.",
+ "It's on a disk of the array, because there was no pool yet. Once there is one, it moves there by itself, so that the disk and parity can sleep.": "Hij staat op een schijf van de array, omdat er nog geen pool was. Zodra er een is, verhuist hij daar vanzelf naartoe, zodat de schijf en de pariteit kunnen slapen.",
+ "Logs, histories and drivers, in the folder “system” on this pool, which is never shared. Choose one that is always on, such as an SSD. What is there already moves along.": "Logs, geschiedenissen en stuurprogramma’s, in de map ‘system’ op deze pool, die nooit gedeeld wordt. Kies er een die altijd aan staat, zoals een SSD. Wat er al is, verhuist mee.",
+ "Where ArkNAS keeps its own files": "Waar ArkNAS zijn eigen bestanden bewaart"
 }
