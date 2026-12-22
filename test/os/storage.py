@@ -1149,7 +1149,7 @@ def mover(n=150, seed=1):
         if not ok:
             print("there twice, or left over:", dup); a, b = set(want.split("\n")), set(got.split("\n")); print("missing:", sorted(a - b)[:10], "\nnew:", sorted(b - a)[:10]); print(p.log()); raise RuntimeError("files are wrong")
 
-    print(v("arknas mover start", 900)); right("to the array"); check("0" == v("find /mnt/bt /mnt/zf /mnt/xf -type f | wc -l"), "the pools are empty")
+    print(v("arknas mover start", 900)); right("to the array"); check("0" == v("find /mnt/bt /mnt/zf /mnt/xf -type f -not -path '/mnt/*/system/*' | wc -l"), "the pools are empty, but for ArkNAS's own files")
     for s in shares: must(p.do(f"share set {s} --mover to-primary"))
     must(p.do("settings set --mover-compare yes")); print(v("arknas mover start", 900)); right("back to the pools, compared"); check("0" == v("cd /mnt; find disk*/Films disk*/Photos disk*/Music -type f 2>/dev/null | wc -l"), "the array has none of them"); must(p.do("settings set --mover-compare no"))
 
@@ -1359,7 +1359,7 @@ def clock(p, b, v):
     s, z = b("GET", "/system/zones"); check(s == 200 and len(z) > 300 and "Europe/Berlin" in z, f"time zones to choose from {s} {len(z)}")
     get = lambda u: v(f"curl -ks -o /dev/null -w '%{{http_code}} %{{redirect_url}}' {u}")
     s, r = b("PUT", "/system/settings", {"https_port": 8443, "http_port": 8080}); time.sleep(4); r = [get("https://localhost:8443/api/v1/auth"), get("https://localhost/"), get("http://localhost:8080/x"), get("http://localhost/")]; check(s == 200 and r[0][:3] == "200" and r[1][:3] == "000" and "https://localhost:8443/x" in r[2] and r[3][:3] == "000", f"the pages move to other ports {s} {r}")
-    v("sync"); p.v.kill(); p.on(); time.sleep(3); r = v("date +%Z") + " " + get("https://localhost:8443/api/v1/auth"); check(r.startswith("JST 200"), "after a power cut they're still there " + r)
+    v("sync"); p.v.kill(); p.on(); poll(lambda: get("https://localhost:8443/api/v1/auth").startswith("200")); r = v("date +%Z") + " " + get("https://localhost:8443/api/v1/auth"); check(r.startswith("JST 200"), "after a power cut they're still there " + r)
     r = v("printf 'https_port = \"x' > /etc/arknas/manage.toml; systemctl restart arknas-manager arknas-web; sleep 4; systemctl is-active arknas-manager arknas-web") + " " + get("https://localhost/api/v1/auth"); check(r.startswith("active\nactive 200"), "with a broken file the usual ports are used " + r)
     r = v("rm /etc/arknas/manage.toml; arknas server settings set --time-zone Europe/Berlin --http-port off; sleep 4"); check("off" in r and get("http://localhost/")[:3] == "000", "from the command line " + r)
 
@@ -1375,7 +1375,7 @@ def config(cuts=8):
             if s: break
             time.sleep(1)
         return b, s, r
-    check(setup(b, "anna")[0] == 200, "an administrator"); sh(f"tar -C {p.dir} -cf {W}/config.tar config"); p.v.put(W + "/config.tar", "/run/config.tar"); v("tar -C /run -xf /run/config.tar")
+    answer_(b, "/auth"); check(setup(b, "anna")[0] == 200, "an administrator"); sh(f"tar -C {p.dir} -cf {W}/config.tar config"); p.v.put(W + "/config.tar", "/run/config.tar"); v("tar -C /run -xf /run/config.tar")
     must(p.do("array import --from /run/config")); must(p.do("array start")); b("PUT", "/shares/Films", {"name": "Films", "comment": "then", "placement": {"primary": "array"}}); v("echo precious > /mnt/user/Films/f; sync")
 
     if "new" not in args: clock(p, b, v)
@@ -1420,7 +1420,7 @@ def config(cuts=8):
     else: check({"old", "new"} <= {r for _, r in done} or len(done) < 4, f"a restore is done or not, wherever the power fails, and the array stays: {done}")
 
     sh(f"ssh -i {KEY} -p {p.v.port} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR root@127.0.0.1 'arknas server backup /run/b3 >/dev/null; cat /run/b3' > {W}/b3"); kept = state(); p.v.off()
-    p.stick = new_stick("/out/arknas/arknas-stick.img", f"{W}/config2.img"); a = p.on(); b = Browser(p); check(a["state"] == "empty" and setup(b, "eve")[0] == 200, "a new stick knows nothing")
+    p.stick = new_stick("/out/arknas/arknas-stick.img", f"{W}/config2.img"); a = p.on(); b = Browser(p); answer_(b, "/auth"); check(a["state"] == "empty" and setup(b, "eve")[0] == 200, "a new stick knows nothing")
     s, r = b("POST", "/system/restore", {"password": pw, "backup": base64.b64encode(open(W + "/b3", "rb").read()).decode()}); check(s == 200 and any("aren't started" in x for x in r["steps"]) and any("everything on the server: anna" in x for x in r["holds"]), f"it says what happens {s} {r}")
     s, r = b("POST", "/system/restore", {"password": pw, "backup": base64.b64encode(open(W + "/b3", "rb").read()).decode(), "take": True}); time.sleep(15); p.v.up(); a = p.ready(); time.sleep(20); a = p.look()
     check(a["state"] == "stopped" and any("backup" in n["text"] for n in a["notices"]) and state() == kept, f"the layout is there, but nothing starts by itself {a['state']} {a['notices']}")

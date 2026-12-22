@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"arrayinspect/internal/disk"
 	"arrayinspect/internal/guard"
@@ -22,11 +23,12 @@ func formatUnit(name string) string { return "arknas-format-" + name }
 
 // What formatting needs from the system, replaced in tests.
 var (
-	sysRoot   = "/sys"
-	formatRun = func(name string, a ...string) ([]byte, error) { return exec.Command(name, a...).CombinedOutput() }
-	unlock    = guard.Unlock
-	relock    = guard.LockNew
-	mayUse    = guard.May
+	formatWait = time.Second
+	sysRoot    = "/sys"
+	formatRun  = func(name string, a ...string) ([]byte, error) { return exec.Command(name, a...).CombinedOutput() }
+	unlock     = guard.Unlock
+	relock     = guard.LockNew
+	mayUse     = guard.May
 )
 
 // formatting says whether a drive is being formatted, and how far it is, from 0 to 100, or -1.
@@ -46,6 +48,18 @@ func formatting(name string) (bool, float64) {
 var reread = func(name string) {
 	formatRun("sh", "-c", "echo 1 > /sys/block/"+name+"/device/rescan")
 	relock(name)
+}
+
+// refused is the reason that sg_format gave last for ending without a format, if it did.
+func refused(log string) (why string) {
+	for l := range strings.Lines(log) {
+		if strings.HasPrefix(l, "Started ") {
+			why = "" // an earlier try
+		} else if _, s, ok := strings.Cut(l, "sg_format failed: "); ok {
+			why = strings.TrimSpace(s)
+		}
+	}
+	return why
 }
 
 func readFormat(name string) (disk.Format, error) {
@@ -127,6 +141,18 @@ func (y *System) Reformat(serial, confirm string) error {
 	if err != nil {
 		relock(d.Name)
 		return fmt.Errorf("the format can't begin: %s", strings.TrimSpace(string(out)))
+	}
+	// A drive that can't do this says so at once.
+	for range 5 {
+		time.Sleep(formatWait)
+		if on, _ := formatting(d.Name); on {
+			continue
+		}
+		said, _ := formatRun("journalctl", "-b", "-u", formatUnit(d.Name), "-n", "60", "-o", "cat", "--no-pager")
+		if why := refused(string(said)); why != "" {
+			return fmt.Errorf("the drive refused to be formatted: %s", why)
+		}
+		break
 	}
 	log.Printf("%s %s (%s) is being formatted anew to sectors of %d bytes, from %d", d.Model, d.Serial, d.Name, f.Target(), f.Block)
 	return nil

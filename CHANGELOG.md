@@ -2,8 +2,8 @@
 
 ## 1.0.9
 
-- Drives: SAS drives with sectors of 520 or 528 bytes, or protection information of type 2, as from the disk shelves of storage systems, were not shown, because Linux can't read them. They are now listed under Main, "Drives that can't be read", and can be formatted anew to 512-byte sectors. That erases them and takes hours; the progress is shown.
-- Firmware comes from Debian's backports, as ZFS and the tools for virtual machines do. Realtek's 10 Gbit/s network chip RTL8127 now works, and Intel's E810 network cards get their full set of features instead of a safe mode. Newer AMD and Intel graphics get their newer firmware.
+- Drives: SAS drives with sectors of 520 or 528 bytes, as from the disk shelves of storage systems, were not shown, because Linux can't read them. They are now listed under Main, "Drives that can't be read", and can be formatted anew to 512-byte sectors. That erases them and takes hours; the progress is shown, and the reason if a drive refuses. This has been tested with a simulated drive, not yet with a real one of this kind.
+- Firmware comes from Debian's backports, as ZFS and the tools for virtual machines do. It adds the files that Realtek's 10 Gbit/s network chip RTL8127 and Intel's E810 network cards ask for, and newer ones for AMD and Intel graphics.
 
 ## 1.0.8
 

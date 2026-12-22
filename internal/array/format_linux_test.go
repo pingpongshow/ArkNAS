@@ -20,6 +20,8 @@ func TestReformat(t *testing.T) {
 	oldSys, oldRun, oldUnlock, oldRelock, oldMay := sysRoot, formatRun, unlock, relock, mayUse
 	defer func() { sysRoot, formatRun, unlock, relock, mayUse = oldSys, oldRun, oldUnlock, oldRelock, oldMay }()
 	sysRoot = sys
+	formatWait = 0
+	said := ""
 	unlock = func(string) error { locked = false; return nil }
 	relock = func(string) error { locked = true; return nil }
 	mayUse = func(string) error { return nil }
@@ -35,6 +37,8 @@ func TestReformat(t *testing.T) {
 				return []byte("Progress indication: 41.5% done\n"), nil
 			}
 			return []byte("No sense\n"), nil
+		case "journalctl":
+			return []byte(said), nil
 		case "sg_readcap":
 			return []byte("   Protection: prot_en=0, p_type=0\n   Number of logical blocks=7814037168\n   Logical block length=520 bytes\n"), nil
 		case "systemd-run":
@@ -57,6 +61,13 @@ func TestReformat(t *testing.T) {
 	cmd := strings.Join(started, " ")
 	if locked || !strings.Contains(cmd, "--unit arknas-format-sdb") || !strings.Contains(cmd, "sg_format --format --quick --size=512 --fmtpinfo=0 /dev/sdb") || !strings.Contains(cmd, "/sys/block/sdb/device/rescan") || !strings.Contains(cmd, "blockdev --setro /dev/sdb") {
 		t.Errorf("%v %s", locked, cmd)
+	}
+	said = "Started x\nsg_format failed: Illegal request, Invalid field in parameter list\n"
+	if err := y.Reformat("K4K1ABCD", "K4K1ABCD"); err == nil || !strings.Contains(err.Error(), "Illegal request, Invalid field") {
+		t.Errorf("a refusal isn't told: %v", err)
+	}
+	if refused(said+"Started x\n") != "" {
+		t.Error("an earlier refusal counts")
 	}
 	active = true
 	if l := y.Unready(); len(l) != 1 || l[0].Formatting == nil || *l[0].Formatting != 41.5 || l[0].Reformat != 0 {

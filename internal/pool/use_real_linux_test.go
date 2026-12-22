@@ -130,7 +130,7 @@ func TestRealUse(t *testing.T) {
 		}
 	}
 	must(t, m.Stop())
-	for _, x := range []string{"zpool list -H", "ls /dev/mapper | grep pool", "ls /mnt", "grep /mnt/ /proc/mounts"} {
+	for _, x := range []string{"zpool list -H", "ls /dev/mapper | grep pool", "ls /mnt | grep -vx disks", "grep /mnt/ /proc/mounts | grep -v ' /mnt/disks '"} {
 		if out, _ := exec.Command("sh", "-c", x).CombinedOutput(); len(strings.TrimSpace(string(out))) > 0 {
 			t.Errorf("%s: %s", x, out)
 		}

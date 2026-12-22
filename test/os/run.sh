@@ -15,6 +15,7 @@ covers() { case $1 in
   update-bios|update-uefi) echo "$BOOT cmd/arknas-system internal/manage/config.go test/os/update.py";;
   arrays)         echo "os/versions.env os/kernel test/os/arrays.py";;
   zfs)            echo "os/versions.env os/kernel os/image/root/etc/udev/rules.d/60-arknas-zfs.rules test/os/zfs.py";;
+  format)         echo "internal/disk/format.go internal/array/format_linux.go test/os/format.py";;
   controls)       echo "$LOCK test/os/controls.py";;
   identity)       echo "os/image/root/usr/lib/arknas/apply test/os/identity.py";;
   simulated)      echo "os/versions.env os/kernel internal/driver test/os/simulated.py";;
@@ -109,7 +110,7 @@ covers() { case $1 in
 print_() { c=$(covers "$1"); find $c -type f ! -name '*_test.go' ! -name .DS_Store | LC_ALL=C sort | while read -r f; do shasum -a 256 "$f"; done | shasum -a 256 | cut -c1-12; }
 if [ "${1:-}" = --mark ]; then shift; for n; do f=$(print_ "$n"); grep -v "^$n " $P > $P.new || true; echo "$n $f $(date +%F)" >> $P.new; mv $P.new $P; done; exit; fi
 ready=
-for n in ${*:-drives power-replay power-plug update-bios update-uefi arrays zfs controls identity simulated daemon checks replace failures storage health pools update-services storage-pages storage-config storage-shares storage-network storage-mover storage-docker storage-vms storage-nets storage-notices storage-browse storage-guard storage-scripts storage-ups storage-vpn storage-guests storage-wall storage-tail storage-afar storage-maker storage-doors storage-homes storage-chips storage-terminal storage-spin storage-names storage-catalogue storage-bundle storage-hole storage-trial storage-trialzfs storage-renew storage-faces storage-datasets storage-review storage-header storage-boxsave storage-warm storage-around storage-plug storage-fine storage-files storage-zfs storage-boot storage-inner storage-cores storage-badstart storage-reach storage-realm storage-inside storage-back storage-takeover storage-recrypt storage-zdisks storage-leave storage-next storage-tailbox storage-vpntail storage-stranger storage-fuzz:3 storage-boxin storage-online storage-endure storage-tongues storage-opened storage-plain send}; do
+for n in ${*:-drives power-replay power-plug update-bios update-uefi arrays zfs format controls identity simulated daemon checks replace failures storage health pools update-services storage-pages storage-config storage-shares storage-network storage-mover storage-docker storage-vms storage-nets storage-notices storage-browse storage-guard storage-scripts storage-ups storage-vpn storage-guests storage-wall storage-tail storage-afar storage-maker storage-doors storage-homes storage-chips storage-terminal storage-spin storage-names storage-catalogue storage-bundle storage-hole storage-trial storage-trialzfs storage-renew storage-faces storage-datasets storage-review storage-header storage-boxsave storage-warm storage-around storage-plug storage-fine storage-files storage-zfs storage-boot storage-inner storage-cores storage-badstart storage-reach storage-realm storage-inside storage-back storage-takeover storage-recrypt storage-zdisks storage-leave storage-next storage-tailbox storage-vpntail storage-stranger storage-fuzz:3 storage-boxin storage-online storage-endure storage-tongues storage-opened storage-plain send}; do
   f=$(print_ "$n"); if grep -q "^$n $f " $P; then echo "SKIP  $n: passed before, nothing it covers has changed"; continue; fi
   if [ -z "$ready" ]; then docker build -q -t arknas-test test/os >/dev/null; CGO_ENABLED=0 GOOS=linux go build -o out/os/cutcheck ./test/os/cutcheck; CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -c -o out/os/script.test ./internal/driver/script; CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -c -o out/os/array.test ./internal/array; CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -c -o out/os/pool.test ./internal/pool; ready=1; fi
   K=; [ ! -e /dev/kvm ] || K="--device /dev/kvm"
@@ -119,5 +120,5 @@ for n in ${*:-drives power-replay power-plug update-bios update-uefi arrays zfs 
   [ "$n" != send ] || a="first odd kills power locked marks keep brake full damage hands"
   # These also need the 12 arrays that test/run.sh builds.
   A=; case $s in daemon|checks|replace|failures|storage|health) A="--mount type=volume,src=arrayinspect-work,dst=/arrays,volume-subpath=arrays,readonly";; esac
-  docker run --rm $K $A -v "$PWD/out/os":/out:ro -v "$PWD/test/os":/t:ro -v arknas-vm:/work arknas-test python3 -B "/t/$s.py" $a && "$0" --mark "$n"
+  docker run --rm $K $A -v "$PWD/out/os":/out:ro -v "$PWD/test/os":/t:ro -v "$PWD/internal":/src/internal:ro -v arknas-vm:/work arknas-test python3 -B "/t/$s.py" $a && "$0" --mark "$n"
 done
