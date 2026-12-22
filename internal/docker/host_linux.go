@@ -187,7 +187,7 @@ func (l *Linux) Look(ctx context.Context, name, from string) error {
 		return err
 	}
 	defer os.RemoveAll(dir)
-	for _, f := range []string{"compose.yaml", second, ".env"} {
+	for _, f := range []string{"compose.yaml", third, second, ".env"} {
 		s, err := os.ReadFile(filepath.Join(from, f))
 		if os.IsNotExist(err) && f != "compose.yaml" {
 			continue

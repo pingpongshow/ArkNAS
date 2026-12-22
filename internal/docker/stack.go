@@ -42,6 +42,8 @@ type Stack struct {
 	// Home is the folder of a project that was taken over with its file where it was. Paths
 	// such as ./data lead there, and what was made from a Dockerfile is used as it is.
 	Home string `toml:"home,omitempty" json:"home,omitempty"`
+	// GPU is the graphics card that its containers were set up for.
+	GPU *GPU `toml:"gpu,omitempty" json:"gpu,omitempty"`
 	// Risks is only filled for who asks.
 	Risks []string `toml:"-" json:"risks,omitempty"`
 	// Go says whether it's started after it was saved. If nothing is said, a new one is, and one
@@ -80,8 +82,10 @@ const second = "compose.override.yaml"
 // files are what Compose reads of a group.
 func files(dir string) []string {
 	a := []string{"--file", filepath.Join(dir, "compose.yaml")}
-	if _, err := os.Lstat(filepath.Join(dir, second)); err == nil {
-		a = append(a, "--file", filepath.Join(dir, second))
+	for _, f := range []string{third, second} {
+		if _, err := os.Lstat(filepath.Join(dir, f)); err == nil {
+			a = append(a, "--file", filepath.Join(dir, f))
+		}
 	}
 	return a
 }
@@ -269,6 +273,9 @@ type model struct {
 
 // understand lets Docker's program read the files. It's checked by somebody without rights first.
 func (m *Manager) understand(ctx context.Context, name, dir string) (x model, s string, err error) {
+	if err := layer(dir); err != nil {
+		return x, "", err
+	}
 	if err := m.Host.Look(ctx, name, dir); err != nil {
 		return x, "", err
 	}
@@ -346,9 +353,12 @@ func (m *Manager) place(name, dir string, run []byte) error {
 }
 
 func (m *Manager) judge(ctx context.Context, name, dir string) (out used, err error) {
+	if err := layer(dir); err != nil {
+		return out, err
+	}
 	h := sha256.New()
 	fmt.Fprintf(h, "%t:%s:", fromList(dir), homeOf(dir))
-	for _, f := range []string{"compose.yaml", second, ".env"} {
+	for _, f := range []string{"compose.yaml", third, second, ".env"} {
 		b, _ := os.ReadFile(filepath.Join(dir, f))
 		fmt.Fprintf(h, "%d:", len(b))
 		h.Write(b)
@@ -526,6 +536,12 @@ func (m *Manager) SetStack(ctx context.Context, x Stack, by string) (t task.Task
 	if err := ownHome(x.Home); err != nil {
 		return t, err
 	}
+	if old, had := m.Stack(x.Name); had && x.GPU == nil { // it wasn't said, so it stays
+		x.GPU = old.GPU
+	}
+	if err := x.GPU.Valid(); err != nil {
+		return t, err
+	}
 	for k, w := range x.Web {
 		if w = strings.TrimSpace(w); w == "" {
 			delete(x.Web, k)
@@ -549,7 +565,7 @@ func (m *Manager) SetStack(ctx context.Context, x Stack, by string) (t task.Task
 	old, had := m.stacks[x.Name]
 	runs := slices.Contains(m.live.Want, group+x.Name)
 	m.mu.Unlock()
-	same := had && old.Compose == x.Compose && old.Override == x.Override && old.Env == x.Env
+	same := had && old.Compose == x.Compose && old.Override == x.Override && old.Env == x.Env && old.GPU.Same(x.GPU)
 	if x.Web == nil && had { // it wasn't said, so it stays
 		x.Web = old.Web
 	}

@@ -7,6 +7,7 @@ import { ago, call, capital, sentence, useGet, when } from "./api";
 import { Code, Differ, type Fault } from "./dockereditor";
 import { Busy, group, keep, Lines, LiveLog, outside, Picture, Removing, renewals, short, Subs, visit } from "./dockerparts";
 import { Folder } from "./fields";
+import { GpuPick, useCards } from "./gpupick";
 import { Icon } from "./icons";
 import type * as T from "./types";
 import { Card, Check, Dialog, Field, go, Link, Menu, Note, SaveBar, says, Select, State, Tag, Text, useDo, Wrong } from "./ui";
@@ -63,11 +64,11 @@ export function Compose(p: Page) {
 
 /** Looks at what is typed, a moment after the last key. */
 function useLook(x: T.DockerStack, base: string | undefined, on: boolean) {
-  const [v, set] = useState<T.DockerStackLook>(), [busy, work] = useState(false), [error, fail] = useState<Error>(), run = useRef(0), text = JSON.stringify([x.name, x.compose, x.override, x.env, x.home, base]);
+  const [v, set] = useState<T.DockerStackLook>(), [busy, work] = useState(false), [error, fail] = useState<Error>(), run = useRef(0), text = JSON.stringify([x.name, x.compose, x.override, x.env, x.home, x.gpu, base]);
   const look = async () => {
     const n = ++run.current;
     work(true);
-    try { const y = await call<T.DockerStackLook>("POST", "/docker/compose/look", { name: x.name, compose: x.compose, override: x.override, env: x.env, start: x.start, home: x.home, base }); if (n === run.current) { set(y); fail(undefined); } return y; }
+    try { const y = await call<T.DockerStackLook>("POST", "/docker/compose/look", { name: x.name, compose: x.compose, override: x.override, env: x.env, gpu: x.gpu, start: x.start, home: x.home, base }); if (n === run.current) { set(y); fail(undefined); } return y; }
     catch (e) { if (n === run.current) fail(e as Error); } finally { if (n === run.current) work(false); }
   };
   useEffect(() => { if (!on || isBlank(x.compose)) { run.current++; set(undefined); work(false); return; } const t = setTimeout(look, v ? 700 : 50); return () => clearTimeout(t); }, [text, on]);
@@ -125,7 +126,7 @@ export function New({ from, like, gone, given, me }: Page & { from?: string; lik
     const s = ready.data?.stack ?? old.data ?? was.data?.find(g => g.stack && g.name === gone)?.stack;
     if (s && !x) { set({ ...s, name: like ? s.name + "-2" : s.name, risks: undefined }); call_(true); } else if (!from && !like && !gone && !x) set({ name: "", compose: blank, start: true });
   }, [ready.data, old.data, was.data]);
-  const y = x ?? { name: "", compose: blank, start: true }, { v, busy, error, look } = useLook(y, base, !!x), put = (z: Partial<T.DockerStack>) => { set({ ...y, ...z }); agree(false); };
+  const y = x ?? { name: "", compose: blank, start: true }, { v, busy, error, look } = useLook(y, base, !!x), cards = useCards(y.from), put = (z: Partial<T.DockerStack>) => { set({ ...y, ...z }); agree(false); };
   useEffect(() => { if (!named && v && !y.name) { const n = v.name || (v.containers[0] ? nameIt(v.containers[0].name) : ""); if (n) set({ ...y, name: n }); } }, [v]);
   if (!x) return <><Subs now="" /><Wrong error={ready.error ?? old.error ?? was.error} />{was.data && !was.data.some(g => g.stack && g.name === gone) && <Note kind="warn">The description of {gone} isn't kept any more.</Note>}</>;
   const there = about.data?.stacks.some(s => s.name === y.name), risks = v?.risks ?? [], lacking = v?.values.some(a => a.must && !a.given);
@@ -157,7 +158,7 @@ export function New({ from, like, gone, given, me }: Page & { from?: string; lik
       <div class={"editing" + (over ? " drop" : "")} onDragOver={e => { if (e.dataTransfer?.types.includes("Files")) { e.preventDefault(); drag(true); } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) drag(false); }} onDrop={e => { drag(false); if (e.dataTransfer?.files.length) { e.preventDefault(); files(e.dataTransfer.files); } }}>
         <div><Card title="File" icon="lines" right={<div class="row tight"><input ref={choose} type="file" multiple hidden accept=".yaml,.yml,.env" onChange={e => { if (e.currentTarget.files?.length) files(e.currentTarget.files); e.currentTarget.value = ""; }} /><button type="button" onClick={() => choose.current?.click()}>Choose files</button><Menu label="From …" items={[["A folder of the server", () => ask("folder"), "folder"], ["An address", () => ask("address"), "globe"]]} /></div>}><Files_ x={y} put={put} v={v} /></Card></div>
         <div><Card title="Name and values" icon="note"><div class="stack narrow"><Field label="Name" help={there ? <span class="bad">There is a group with this name already.</span> : "Small letters, digits, - and _."}><Text value={y.name} set={name => { call_(true); put({ name }); }} pattern="[a-z0-9][a-z0-9_\-]*" required /></Field>
-          <Values x={y} v={v} put={put} asks={ready.data?.asks} /></div></Card>
+          <GpuPick of={cards} now={y.gpu} set={gpu => put({ gpu })} /><Values x={y} v={v} put={put} asks={ready.data?.asks} /></div></Card>
           <Makes x={y} v={v} busy={busy} error={error} put={put} name={y.name} />
           <Card title="Start and updates" icon="start"><div class="stack narrow"><Habits x={y} put={put} /></div></Card></div></div>
       <Wrong error={d.error} /><div class="save"><button class="main" disabled={d.busy || !y.name || there || !!v?.problems.length || lacking || isBlank(y.compose)}>{agreed && risks.length ? "Start it anyway" : from || gone ? "Install" : "Save and start"}</button><button type="button" disabled={d.busy || !y.name || there || !!v?.problems.length || isBlank(y.compose)} onClick={() => save(false)}>Only save</button><button type="button" disabled={busy || isBlank(y.compose)} onClick={look}>Check</button><button type="button" class="quiet" onClick={() => go(from ? "/apps" : gone ? "/apps/removed" : "/docker")}>Cancel</button></div></fieldset></form>
@@ -179,14 +180,14 @@ function One({ name, tab, me }: Page & { name: string; tab?: string }) {
   const old = useGet<T.DockerStack>(group(name)), all = useGet<T.DockerView>("/docker", 3), newer = tab === "newer";
   const [mine, set] = useState<Partial<T.DockerStack>>({}), [now, turn] = useState(parts.some(p => p[0] === tab) ? tab! : "file"), [differs, tell] = useState<string[]>(), [saved, mark] = useState(false), [gone, drop] = useState(false), [agreed, agree] = useState(false), d = useDo();
   const [goes, follow] = useState(tab === "said"), said = useGet<T.DockerSaid>(group(name, "/said"), goes ? 1 : 0), s = all.data?.stacks.find(k => k.name === name), busy_ = !!s?.task && s.task.state !== "failed";
-  useEffect(() => { if (newer && old.data) call<T.Merged>("POST", "/docker/newer", { name, stack: true }).then(m => { if (m.stack) { set({ compose: m.stack.compose, env: m.stack.env, recipe: m.stack.recipe, from: m.stack.from }); tell(m.differs); } }, () => {}); }, [!!old.data]);
+  useEffect(() => { if (newer && old.data) call<T.Merged>("POST", "/docker/newer", { name, stack: true }).then(m => { if (m.stack) { set({ compose: m.stack.compose, env: m.stack.env, gpu: m.stack.gpu, recipe: m.stack.recipe, from: m.stack.from }); tell(m.differs); } }, () => {}); }, [!!old.data]);
   useEffect(() => { if (busy_) follow(true); }, [busy_]);
   useEffect(() => { if (goes && said.data && !said.data.goes && !busy_ && said.data.lines.length) { const t = setTimeout(() => follow(false), 3000); return () => clearTimeout(t); } }, [goes, said.data, busy_]);
-  const x: T.DockerStack = { name, compose: blank, start: true, ...old.data, ...mine }, { v, busy, error, look } = useLook(x, undefined, !!old.data);
+  const x: T.DockerStack = { name, compose: blank, start: true, ...old.data, ...mine }, { v, busy, error, look } = useLook(x, undefined, !!old.data), cards = useCards(x.from);
   if (!old.data) return <><Subs now="" /><Wrong error={old.error} /></>;
   const was = old.data, can = me.can.includes("docker:change"), boxes = all.data?.apps.filter(a => a.stack === name) ?? [], up = all.data?.state === "running", runs = boxes.filter(a => a.state === "running").length;
   const put = (y: Partial<T.DockerStack>) => { set({ ...mine, ...y }); mark(false); agree(false); }, show = (k: string) => { turn(k); history.replaceState(history.state, "", "/docker/group/" + encodeURIComponent(name) + (k === "file" ? "" : "/" + k)); };
-  const names: Record<string, string> = { compose: "Compose file", override: "changes to it", env: word("values"), comment: "comment", start: word("start"), order: word("order"), updates: word("updates"), recipe: "new description", web: "web pages" };
+  const names: Record<string, string> = { compose: "Compose file", override: "changes to it", env: word("values"), gpu: "graphics card", comment: "comment", start: word("start"), order: word("order"), updates: word("updates"), recipe: "new description", web: "web pages" };
   const changes = (Object.keys(mine) as (keyof T.DockerStack)[]).filter(k => (mine[k] ?? "") !== (was[k] ?? "") && names[k]).map(k => names[k]!), text = ["compose", "override", "env"].some(k => changes.includes(names[k]!));
   const act = (what: string) => d.go(async () => { await call("POST", group(name, "/" + what)); follow(true); said.again(); show("said"); all.again(); });
   const save = (go_: boolean) => d.go(async () => {
@@ -207,7 +208,7 @@ function One({ name, tab, me }: Page & { name: string; tab?: string }) {
     {differs && <Note><p>The list has a newer description. It's in the file below, and nothing is saved yet:</p><ul>{differs.map(l => <li key={l}>{l}</li>)}</ul><details><summary>What changes in the file</summary><Differ was={was.compose} now={x.compose} /></details></Note>}
     <form class="compose" onSubmit={e => { e.preventDefault(); }}><fieldset disabled={!can} class="plain">
       {now === "file" && <div class="editing"><div><Card title="File" icon="lines" right={<button type="button" disabled={busy} onClick={look}>Check</button>}><Files_ x={x} put={put} v={v} read={!can} /></Card></div><div><Makes x={x} v={v} busy={busy} error={error} put={put} name={name} /></div></div>}
-      {now === "values" && <div class="pair"><Card title="Values" icon="key"><div class="stack narrow"><Values x={x} v={v} put={put} /></div></Card><Card title="Start and updates" icon="start"><div class="stack narrow"><Field label="Comment"><Text value={x.comment ?? ""} set={comment => put({ comment })} /></Field><Habits x={x} put={put} /></div></Card></div>}
+      {now === "values" && <div class="pair"><Card title="Values" icon="key"><div class="stack narrow"><GpuPick of={cards} now={x.gpu} set={gpu => put({ gpu })} /><Values x={x} v={v} put={put} /></div></Card><Card title="Start and updates" icon="start"><div class="stack narrow"><Field label="Comment"><Text value={x.comment ?? ""} set={comment => put({ comment })} /></Field><Habits x={x} put={put} /></div></Card></div>}
       {now === "values" && boxes.some(a => a.service) && <Card title="Web pages" icon="globe"><div class="stack narrow"><p class="small soft">Where a container's page is, for its icon and menu. This wins over a label in the file. Empty: the label, or the only port if it answers as a page.</p>
         {boxes.filter(a => a.service).map(a => <Field key={a.name} label={short(a)}><Text value={x.web?.[a.service!] ?? ""} set={w => put({ web: { ...x.web, [a.service!]: w } })} placeholder={a.page ? a.page + (a.guess ? " (found)" : "") : "http://[IP]:[PORT:8080]/"} /></Field>)}</div></Card>}
     </fieldset></form>

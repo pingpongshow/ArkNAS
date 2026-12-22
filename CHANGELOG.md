@@ -1,5 +1,12 @@
 # Changes
 
+## 1.1.0
+
+- Graphics cards for programs: a program of the list that can use one asks for it when it's installed: NVIDIA, AMD, Intel or none. The card that works in this server is chosen already. ArkNAS then takes the right image, and gives the container the card's devices, group and driver by itself.
+- The same choice is on the program's page afterwards: for a container under "Hardware", for a group under "Values". Another card can be chosen there, and nothing of the former one is left behind. Updates of the list keep it.
+- A container only gets the cards of the chosen maker. If an AMD or Intel card isn't there any more, the program goes on with the processor.
+- What each program needs for a card is in the list of programs (`gpu.toml`), so new ones can be added without an update of ArkNAS. Programs that were installed before stay as they are until a card is chosen.
+
 ## 1.0.9
 
 - Drives: SAS drives with sectors of 520 or 528 bytes, as from the disk shelves of storage systems, were not shown, because Linux can't read them. They are now listed under Main, "Drives that can't be read", and can be formatted anew to 512-byte sectors. That erases them and takes hours; the progress is shown, and the reason if a drive refuses. This has been tested with a simulated drive, not yet with a real one of this kind.

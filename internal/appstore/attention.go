@@ -94,6 +94,10 @@ func Newer(a docker.App, now docker.App) (docker.App, []string) {
 		say("Its command is “%s” now.", now.Command)
 		a.Command = now.Command
 	}
+	if !a.GPU.Same(now.GPU) && a.GPU != nil {
+		say("What it needs for the graphics card changed.")
+		a.GPU = now.GPU
+	}
 	if len(out) == 0 {
 		say("Only explanations, or something that you have already, changed.")
 	}
@@ -125,6 +129,10 @@ func NewerStack(x docker.Stack, now docker.Stack) (docker.Stack, []string) {
 			x.Env += "\n"
 		}
 		x.Env += l
+	}
+	if !x.GPU.Same(now.GPU) && x.GPU != nil {
+		out = append(out, "What it needs for the graphics card changed.")
+		x.GPU = now.GPU
 	}
 	if len(out) == 0 {
 		out = append(out, "Only explanations, or something that you have already, changed.")

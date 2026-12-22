@@ -75,6 +75,19 @@ Choose a container on the page Docker, then "Edit" in its menu.
 | More settings | Host name, who it runs as, extra parameters, labels |
 | What will be run | The same as a "docker run" line, as a file for Compose, or as a template |
 
+### Graphics cards
+
+Many programs of the list can use a graphics card. They ask for it when they're installed, with the
+card that works in this server chosen already, and it can be changed later: for a container under
+"Hardware", for a group under "Values". ArkNAS takes the image that belongs to the card and gives
+the container its devices, group and driver. NVIDIA cards need the NVIDIA plugin first.
+
+- A program only gets the cards of the chosen maker, and all of them.
+- "None" works with the processor alone.
+- A program that was installed before ArkNAS 1.1.0 says "As it's set up now" until a card is chosen.
+- For a program that isn't from the list, the switches under "Hardware" give it a card. A Compose file
+  of your own says it itself.
+
 **"Privileged: full access to the server's hardware"** lets a program do everything that the server can. Few need that. The page warns you, as it does if a program gets Docker's socket or a folder of the system.
 
 ### Pages of a Compose group's containers

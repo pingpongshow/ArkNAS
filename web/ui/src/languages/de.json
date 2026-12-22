@@ -6939,5 +6939,17 @@
  "Format {0} {1} anew?": "{0} {1} neu formatieren?",
  "Formatting": "Formatieren",
  "That takes hours, for a large drive more than a day. Until then it can't be used. If the server restarts in between, format it again.": "Das dauert Stunden, bei einem großen Laufwerk mehr als einen Tag. Bis dahin kann es nicht verwendet werden. Wenn der Server zwischendurch neu startet, formatieren Sie es noch einmal.",
- "The drive formats itself to sectors of {0} bytes. Everything on it is lost for good.": "Das Laufwerk formatiert sich selbst auf Sektoren von {0} Bytes. Alles darauf geht endgültig verloren."
+ "The drive formats itself to sectors of {0} bytes. Everything on it is lost for good.": "Das Laufwerk formatiert sich selbst auf Sektoren von {0} Bytes. Alles darauf geht endgültig verloren.",
+ "As it's set up now": "Wie es jetzt eingerichtet ist",
+ "Install the NVIDIA plugin first": "Zuerst das NVIDIA-Plugin installieren",
+ "It can use one from {0}.": "Es kann eine von {0} nutzen.",
+ "It needs a card from {0}, and this server has none.": "Es braucht eine Karte von {0}, und dieser Server hat keine.",
+ "It needs one from {0}.": "Es braucht eine von {0}.",
+ "None, only the processor": "Keine, nur der Prozessor",
+ "The card is there, but its driver doesn't run. {0}": "Die Karte ist da, aber ihr Treiber läuft nicht. {0}",
+ "The card is there, but the server can't use it now. A virtual machine may have it.": "Die Karte ist da, aber der Server kann sie gerade nicht nutzen. Vielleicht hat sie eine virtuelle Maschine.",
+ "This server has no card from {0}.": "Dieser Server hat keine Karte von {0}.",
+ "{0} (not in this server)": "{0} (nicht in diesem Server)",
+ "{0} (not ready)": "{0} (nicht bereit)",
+ "{0}. The list that it's from isn't here now, so this can't be changed.": "{0}. Die Liste, aus der es stammt, ist gerade nicht da, deshalb lässt sich das nicht ändern."
 }

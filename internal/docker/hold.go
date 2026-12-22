@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/BurntSushi/toml"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -370,7 +371,13 @@ func (m *Manager) Files(unit string) map[string]string {
 		if !ok {
 			return nil
 		}
-		return map[string]string{"compose.yaml": x.Compose, second: x.Override, ".env": x.Env}
+		out := map[string]string{"compose.yaml": x.Compose, second: x.Override, ".env": x.Env}
+		if x.GPU != nil {
+			if b, err := toml.Marshal(x.GPU); err == nil {
+				out[gpuKept] = string(b)
+			}
+		}
+		return out
 	}
 	a, ok := m.apps[unit]
 	if !ok {
@@ -383,6 +390,9 @@ func (m *Manager) Files(unit string) map[string]string {
 	return map[string]string{"app.toml": b}
 }
 
+// gpuKept is the name under which a backup has the graphics card that a group was set up for.
+const gpuKept = "gpu.toml"
+
 // Again makes a unit from what Files said, if it isn't there any more.
 func (m *Manager) Again(ctx context.Context, unit string, files map[string]string, by string) error {
 	if len(files) == 0 {
@@ -392,7 +402,14 @@ func (m *Manager) Again(ctx context.Context, unit string, files map[string]strin
 		if _, there := m.Stack(n); there {
 			return nil
 		}
-		_, err := m.SetStack(ctx, Stack{Name: n, Compose: files["compose.yaml"], Override: files[second], Env: files[".env"], Start: true}, by)
+		x := Stack{Name: n, Compose: files["compose.yaml"], Override: files[second], Env: files[".env"], Start: true}
+		if t := files[gpuKept]; t != "" {
+			x.GPU = &GPU{}
+			if _, err := toml.Decode(t, x.GPU); err != nil {
+				return err
+			}
+		}
+		_, err := m.SetStack(ctx, x, by)
 		return err
 	}
 	if _, there := m.App(unit); there {

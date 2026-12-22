@@ -9,6 +9,7 @@ import { type Chosen, IconPick, saveIcon } from "./dockericon";
 import { kindOf } from "./dockerimages";
 import { Cores, Options, Templates } from "./dockermore";
 import { Folder } from "./fields";
+import { GpuPick, makers, useCards } from "./gpupick";
 import { Icon } from "./icons";
 import type * as T from "./types";
 import { Card, Check, Dialog, Field, go, Link, Note, SaveBar, Select, Text, useDo, Wrong } from "./ui";
@@ -116,6 +117,7 @@ export function Edit({ name, from, like, gone, newer, given, me }: Page & { name
   useEffect(() => { const a = past.data?.find(g => g.app && g.name === gone)?.app; if (a && !x) { put({ ...a, variables: a.variables?.map(v => v.secret && !v.value ? { ...v, required: true } : v) }); judge(a); } }, [past.data]);
   useEffect(() => { const r = ready.data; if (r?.app && !x) { put(r.app); judge(r.app); } }, [ready.data]);
   useEffect(() => { if (leave) { const t = setTimeout(() => go(leave)); return () => clearTimeout(t); } }, [leave]);
+  const choice = useCards(x?.from);
   if ((name || from || like || gone) && !x) return <><Subs now="" /><Wrong error={old.error ?? ready.error ?? (gone ? past.error : undefined)} />{gone && past.data && !past.data.some(g => g.app && g.name === gone) && <Note kind="warn">The description of {gone} isn't kept any more.</Note>}</>;
   const a = x ?? empty, ch = (y: Partial<T.DockerApp>) => { put({ ...a, ...y }); agree(false); }, can = me.can.includes("docker:change"), title = name ?? (ready.data ? `Install ${ready.data.title}` : like ? `A copy of ${like}` : gone ? `Install ${gone} again` : "Add a container");
   const all = lines(a), of = (...k: Kind[]) => all.filter(e => k.includes(e.kind)), mine = nets.data?.filter(n => n.kind === "own" || n.kind === "compose" || n.kind === "other") ?? [], net = mine.find(n => n.name === a.network), shared = a.network.startsWith("container:") ? a.network.slice(10) : "", lone = a.network === "host" || a.network === "none" || a.network.startsWith("container:"), home = !!net && net.driver !== "bridge", own = !!net || !lone && a.network !== "bridge";
@@ -191,10 +193,11 @@ export function Edit({ name, from, like, gone, newer, given, me }: Page & { name
       <Part title="Variables" icon="key" open sum={list([a.variables?.length ? `${a.variables.length} variables` : ""], "none")}>
         {!of("variable").length && <p class="field"><span /><span class="soft">It has none. The program's instructions say which it knows, such as a password or a time zone.</span></p>}{some(of("variable"), "variables")}{add("variable", "Add a variable")}
       </Part>
-      <Part title="Hardware" icon="chip" open={a.privileged || (a.devices?.length ?? 0) > 0 || gpu} sum={list([gpu && "Nvidia graphics card", dri && "graphics chip", (a.devices?.length ?? 0) - +dri > 0 && `${a.devices!.length - +dri} devices`, a.memory_mb ? `at most ${a.memory_mb} MB` : "", a.cpus && `processors ${a.cpus}`, a.privileged && "full access"], "nothing special")}>
-        {(other || dri) && <Check on={dri} set={on => ch({ devices: on ? [...(a.devices ?? []), { outside: "/dev/dri" }] : a.devices?.filter(v => !v.outside.startsWith("/dev/dri")) })} help={cards.filter(c => !/nvidia/i.test(c.name)).map(c => c.name).join(", ") || "It isn't in this server now."}>It may use the graphics chip, for example to convert films</Check>}
-        {(green || gpu) && <Check on={gpu} set={setGpu} help={cards.filter(c => /nvidia/i.test(c.name)).map(c => c.name).join(", ") || "It isn't in this server now."}>It may use the Nvidia card</Check>}
-        {sys.data && !cards.length && !dri && !gpu && <p class="field"><span>Graphics card</span><span class="soft">There is none in this server.</span></p>}
+      <Part title="Hardware" icon="chip" open={a.privileged || (a.devices?.length ?? 0) > 0 || gpu || !!choice?.options.length} sum={list([a.gpu ? makers[a.gpu.card] : gpu && "Nvidia graphics card", !a.gpu && dri && "graphics chip", (a.devices?.length ?? 0) - +dri > 0 && `${a.devices!.length - +dri} devices`, a.memory_mb ? `at most ${a.memory_mb} MB` : "", a.cpus && `processors ${a.cpus}`, a.privileged && "full access"], "nothing special")}>
+        <GpuPick of={choice} now={a.gpu} set={(gpu, image) => ch({ gpu, image: image ?? a.image })} />
+        {!a.gpu && (other || dri) && <Check on={dri} set={on => ch({ devices: on ? [...(a.devices ?? []), { outside: "/dev/dri" }] : a.devices?.filter(v => !v.outside.startsWith("/dev/dri")) })} help={cards.filter(c => !/nvidia/i.test(c.name)).map(c => c.name).join(", ") || "It isn't in this server now."}>It may use the graphics chip, for example to convert films</Check>}
+        {!a.gpu && (green || gpu) && <Check on={gpu} set={setGpu} help={cards.filter(c => /nvidia/i.test(c.name)).map(c => c.name).join(", ") || "It isn't in this server now."}>It may use the Nvidia card</Check>}
+        {sys.data && !cards.length && !dri && !gpu && !a.gpu && !choice?.options.length && <p class="field"><span>Graphics card</span><span class="soft">There is none in this server.</span></p>}
         {of("device").filter(e => !e.outside.startsWith("/dev/dri")).map(draw)}{add("device", "Add a device, such as a USB stick for radio")}
         <Field label="Memory limit, in MB" help="0 for no limit. If it wants more, it's ended and started again."><input type="number" class="short" min={0} value={a.memory_mb ?? 0} onInput={e => ch({ memory_mb: +e.currentTarget.value || undefined })} /></Field>
         <Cores value={a.cpus} set={cpus => ch({ cpus })} />
@@ -238,7 +241,7 @@ function TailPart({ of: a, ch, me }: { of: T.DockerApp; ch: (y: Partial<T.Docker
 }
 
 /** What belongs to which words, for what isn't saved yet. */
-const labels: [string, (keyof T.DockerApp)[]][] = [[word("name"), ["name"]], [word("image"), ["image"]], [word("what it does"), ["comment", "web", "icon", "shell", "pages", "category", "needs"]], [word("network"), ["network", "address", "more_networks", "mac"]], [word("Tailscale"), ["tailscale", "tailscale_web", "tailscale_open", "tailscale_exit", "tailscale_exit_home", "tailscale_accept"]], [word("ports"), ["ports"]], [word("paths"), ["folders"]], [word("variables"), ["variables"]], [word("hardware"), ["devices", "memory_mb", "cpus", "processes", "privileged"]], [word("start and updates"), ["start", "order", "wait_seconds", "restart", "stop_seconds", "updates"]], [word("more"), ["options", "command", "labels", "recipe"]]];
+const labels: [string, (keyof T.DockerApp)[]][] = [[word("name"), ["name"]], [word("image"), ["image"]], [word("what it does"), ["comment", "web", "icon", "shell", "pages", "category", "needs"]], [word("network"), ["network", "address", "more_networks", "mac"]], [word("Tailscale"), ["tailscale", "tailscale_web", "tailscale_open", "tailscale_exit", "tailscale_exit_home", "tailscale_accept"]], [word("ports"), ["ports"]], [word("paths"), ["folders"]], [word("variables"), ["variables"]], [word("hardware"), ["gpu", "devices", "memory_mb", "cpus", "processes", "privileged"]], [word("start and updates"), ["start", "order", "wait_seconds", "restart", "stop_seconds", "updates"]], [word("more"), ["options", "command", "labels", "recipe"]]];
 
 /** What is seldom needed. */
 function Rest({ n, what, children, plain, open }: { n: number; what: string; children: ComponentChildren; plain?: boolean; open?: boolean }) {

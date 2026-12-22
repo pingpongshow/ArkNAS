@@ -223,6 +223,23 @@ export interface AppstoreAsk {
   title: string;
 }
 
+export interface AppstoreGPUChoice {
+  image?: string;
+  needs: boolean;
+  options: AppstoreGPUOption[];
+}
+
+export interface AppstoreGPUOption {
+  card: string;
+  compute?: boolean;
+  containers?: Record<string, DockerGPUPart>;
+  have: boolean;
+  image?: string;
+  note?: string;
+  ready: boolean;
+  values?: Record<string, string>;
+}
+
 export interface AppstoreHomeAt {
   address?: string;
   network?: string;
@@ -262,6 +279,7 @@ export interface AppstoreReady {
   docs?: string;
   finish?: string;
   good?: boolean;
+  gpus?: AppstoreGPUChoice;
   group: boolean;
   have: boolean;
   help?: string;
@@ -1485,6 +1503,7 @@ export interface DockerApp {
   devices?: DockerDevice[];
   folders?: DockerFolder[];
   from?: string;
+  gpu?: DockerGPU;
   group?: string;
   icon?: string;
   image: string;
@@ -1576,6 +1595,20 @@ export interface DockerFound {
   version?: string;
 }
 
+export interface DockerGPU {
+  card: string;
+  compute?: boolean;
+  containers?: Record<string, DockerGPUPart>;
+  image?: string;
+  values?: Record<string, string>;
+}
+
+export interface DockerGPUPart {
+  compute?: boolean;
+  image?: string;
+  values?: Record<string, string>;
+}
+
 export interface DockerGone {
   app?: DockerApp;
   name: string;
@@ -1646,6 +1679,7 @@ export interface DockerLooking {
   env?: string;
   from?: string;
   go?: boolean;
+  gpu?: DockerGPU;
   home?: string;
   name: string;
   order?: number;
@@ -1791,6 +1825,7 @@ export interface DockerStack {
   env?: string;
   from?: string;
   go?: boolean;
+  gpu?: DockerGPU;
   home?: string;
   name: string;
   order?: number;
@@ -4405,6 +4440,7 @@ export interface StoreAbout {
   docs?: string;
   finish?: string;
   good?: boolean;
+  gpus?: AppstoreGPUChoice;
   group: boolean;
   have: boolean;
   help?: string;

@@ -232,6 +232,12 @@ func composeRoutes() []Route {
 		r("GET", "/docker/attention", "Containers and groups that somebody should look at: with a fault, with an update, no longer looked after by their makers, or with a newer description in the list.", read, nil, []Wrong{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
 			return s.wrong(q.Context())
 		}),
+		r("GET", "/docker/gpus", "The graphics cards that a program of the lists can use, what it needs for each, and which of them this server has. ?from= is the entry that it was made from, such as “arknas/immich”. Without options, the list says nothing about it.", read, nil, appstore.GPUChoice{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
+			if c := appstore.GPUs(q.URL.Query().Get("from"), docker.Cards()); c != nil {
+				return c, nil
+			}
+			return appstore.GPUChoice{Options: []appstore.GPUOption{}}, nil
+		}),
 		r("POST", "/docker/newer", "What a container or group would be with the list's present description. What its owner chose stays. Nothing is changed yet.", change, Which{}, Merged{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
 			var x Which
 			if err := rest.Read(q, &x); err != nil {
@@ -398,7 +404,7 @@ func (s *Server) wrong(ctx context.Context) ([]Wrong, error) {
 	out := []Wrong{}
 	add := func(w Wrong) { out = append(out, w) }
 	recipe := func(name, from, recipe string, stack bool) {
-		if i, ok := appstore.Find(from); ok && recipe != "" && i.Recipe != recipe {
+		if i, ok := appstore.Find(from); ok && recipe != "" && (i.Recipe != recipe || appstore.GPUChanged(from, s.gpu(Which{name, stack}))) {
 			add(Wrong{Name: name, Stack: stack, Kind: "recipe"})
 		}
 	}
@@ -455,13 +461,23 @@ func (s *Server) from(x Which) string {
 	return a.From
 }
 
+// gpu is the graphics card that something was set up for, or nil.
+func (s *Server) gpu(x Which) *docker.GPU {
+	if x.Stack {
+		g, _ := s.Docker.Stack(x.Name)
+		return g.GPU
+	}
+	a, _ := s.Docker.App(x.Name)
+	return a.GPU
+}
+
 func (s *Server) newer(q *http.Request, x Which) (any, error) {
 	i, ok := appstore.Find(s.from(x))
 	if !ok {
 		return nil, rest.Fail(http.StatusNotFound, "unknown", "%s isn't from the list", x.Name)
 	}
 	around := s.around(q)
-	around.Self = x.Name
+	around.Self, around.GPU = x.Name, s.gpu(x)
 	if a, ok := s.Docker.App(x.Name); ok && !x.Stack {
 		around.Was = &a
 	}

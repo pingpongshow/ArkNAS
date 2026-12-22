@@ -9,6 +9,7 @@ import { envOf, New, putEnv } from "./dockercompose";
 import { Edit, portName } from "./dockerform";
 import { at, Copy, group, Lines, page, Risks, swap, visit } from "./dockerparts";
 import { Folder } from "./fields";
+import { GpuPick } from "./gpupick";
 import { Icon } from "./icons";
 import type * as T from "./types";
 import { Card, Check, Field, go, Link, Meter, Note, Text, useDo, Wrong } from "./ui";
@@ -24,7 +25,7 @@ export function Install({ id, ...p }: Page & { id: string }) {
   const used = useGet<T.PortUse[]>("/docker/ports"), [made, see] = useState<T.DockerStackLook>(), [app, put] = useState<T.DockerApp>(), [stack, pile] = useState<T.DockerStack>(), [all, wide] = useState(false), [agreed, agree] = useState(false), [runs, run] = useState<string>(), d = useDo(), r = g.data;
   // A group is looked at as it would be here, with its own name and free ports.
   const looked = stack ?? r?.stack;
-  useEffect(() => { if (looked) call<T.DockerStackLook>("POST", "/docker/compose/look", { name: looked.name, compose: looked.compose, override: looked.override, env: looked.env, start: true }).then(see, () => {}); }, [r, looked?.env]);
+  useEffect(() => { if (looked) call<T.DockerStackLook>("POST", "/docker/compose/look", { name: looked.name, compose: looked.compose, override: looked.override, env: looked.env, gpu: looked.gpu, start: true }).then(see, () => {}); }, [r, looked?.env, looked?.gpu]);
   if (!r) return <Wrong error={g.error} />;
   const a = app ?? r.app, s = stack ?? r.stack, name = a?.name ?? s?.name ?? r.title, risks = made?.risks ?? about.data?.risks ?? [], boxes = made?.containers ?? [];
   if (runs) return <Going name={runs} title={r.title} stack={!!s} me={p.me} />;
@@ -33,7 +34,7 @@ export function Install({ id, ...p }: Page & { id: string }) {
   const data = view.data?.appdata ?? "/mnt/user/appdata", own = (f: string) => f === data || f.startsWith(data + "/");
   const ch = (y: Partial<T.DockerApp>) => put({ ...a!, ...y }), env = envOf(s?.env), words = (n: string, v: string) => pile({ ...s!, env: putEnv(s!.env, n, v) });
   const folders = (a?.folders ?? []).map((f, i) => ({ f, i })).filter(({ f }) => !f.advanced && !own(f.outside) && f.outside.startsWith("/mnt/") || f.required && !f.outside), values = (a?.variables ?? []).map((v, i) => ({ v, i })).filter(({ v }) => !v.advanced), asks = s ? r.asks : [];
-  const off = k.data && k.data.state !== "running", none = !folders.length && !values.length && !asks.length && !r.home, change = p.me.can.includes("docker:change");
+  const off = k.data && k.data.state !== "running", none = !folders.length && !values.length && !asks.length && !r.home && !r.gpus, change = p.me.can.includes("docker:change");
   // What it takes without asking, so that nobody has to wonder later.
   const ports = a ? (a.ports ?? []).filter(q => q.outside).map(q => q.outside + (q.protocol === "udp" ? " UDP" : "")) : boxes.flatMap(b => b.ports.map(q => String(q.outside))), places = a ? (a.folders ?? []).filter(f => own(f.outside)).map(f => f.outside) : [...new Set(boxes.flatMap(b => b.folders.map(f => f.outside)).filter(own))];
   const secrets = (made?.values ?? []).filter(x => x.secret && env.get(x.name) && !asks.some(q => q.name === x.name)).map(x => x.name);
@@ -60,6 +61,7 @@ export function Install({ id, ...p }: Page & { id: string }) {
       {folders.map(({ f, i }) => <Folder key={i} label={f.title || f.inside} help={f.help} value={f.outside} set={v => ch({ folders: swap(a!.folders, i, { ...f, outside: v }) })} of="docker" required />)}
       {values.map(({ v, i }) => { const set = (x: string) => ch({ variables: swap(a!.variables, i, { ...v, value: x }) }); return v.secret ? <Password key={i} label={v.title || v.name} help={v.help} value={v.value} set={set} must={v.required} /> : <Field key={i} label={v.title || v.name} help={v.help ?? (v.required ? undefined : "It can stay empty.")}><Text value={v.value} set={set} required={v.required} /></Field>; })}
       {asks.map(q => q.kind === "folder" ? <Folder key={q.name} label={q.title} help={q.help} value={env.get(q.name) ?? ""} set={v => words(q.name, v)} of="docker" required /> : q.kind === "secret" ? <Password key={q.name} label={q.title} help={q.help} value={env.get(q.name) ?? ""} set={v => words(q.name, v)} must={!q.optional} /> : <Field key={q.name} label={q.title} help={q.help ?? (q.optional ? "It can stay empty." : undefined)}><Text value={env.get(q.name) ?? ""} set={v => words(q.name, v)} required={!q.optional} /></Field>)}
+      {r.gpus && <GpuPick of={r.gpus} now={(a ?? s)?.gpu} set={(gpu, image) => a ? ch({ gpu, image: image ?? a.image }) : pile({ ...s!, gpu })} />}
       {r.home && !r.home.network && <Note kind="warn">It needs an address of its own at home. Add a home network first: <Link to="/settings/docker">Docker's settings</Link>.</Note>}
       {r.home?.network && a && <Field label="Its address at home" help={`In ${r.home.subnet}. The server checks that no other device has it.`}><Text value={a.address ?? ""} set={v => ch({ address: v.trim() })} required /></Field>}
       {r.home?.network && !r.home.reach && <p class="small soft">The server itself can't reach it, nor it the server. <Link to="/settings/docker">Docker's settings</Link> can change that.</p>}

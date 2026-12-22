@@ -8,8 +8,10 @@ import { Head, settled, Sign, useAttention } from "./appparts";
 import { Place } from "./appplace";
 import { at, Busy, bunches, type Bunch, Faces, face, group, howMany, page, Picture, Removing, visit } from "./dockerparts";
 import { Folder } from "./fields";
+import { makers } from "./gpupick";
 import { Icon } from "./icons";
 import type * as T from "./types";
+import { listed } from "./words";
 import { Card, Dialog, Field, go, Link, Menu, Note, SaveBar, says, Select, State, Sure, Tag, Text, useDo, Wrong } from "./ui";
 
 const ours = "arknas/", kindAt = (k: string) => "/apps/kind/" + encodeURIComponent(k);
@@ -94,6 +96,7 @@ function About({ id, v, change, again, lists }: { id: string; v?: T.DockerView; 
     <Card title="What it will use" icon="folder" right={<span class="small soft">As it would be on this server</span>}><div class="uses">
       <h3>Ports</h3>{ports.length ? <ul>{ports.map(p => <li key={p.who + p.n + p.udp}><strong>{p.n || "Any free one"}</strong>{p.udp && " UDP"}{(p.says || p.who) && <span class="soft"> {p.says || p.who}</span>}</li>)}</ul> : <p class="soft">{x.app?.network === "host" ? "Those of the program, at the server's own address." : "None. It can't be reached from outside."}</p>}
       <h3>Folders</h3>{folders.length ? <ul>{folders.map(f => <li key={f.says + f.out}><span class="mono">{f.out || "You choose it"}</span><span class="soft"> {f.says}{f.ro && ", only to read"}</span></li>)}</ul> : <p class="soft">None.</p>}
+      {!!x.gpus && <><h3>Graphics card</h3><p>{x.gpus.needs ? `It needs one from ${listed(x.gpus.options.map(o => makers[o.card]), true)}.` : `It can use one from ${listed(x.gpus.options.map(o => makers[o.card]), true)}.`}</p></>}
       {boxes.length > 1 && <><h3>Containers</h3><ul>{boxes.map(b => <li key={b.name}>{b.name} <span class="mono soft">{b.image}</span></li>)}</ul></>}</div></Card>
     <Card title="Who makes it" icon="info"><dl class="facts">{x.licence && <div><dt>Licence</dt><dd>{x.licence}</dd></div>}{x.image && <div><dt>Image</dt><dd class="mono">{x.image}</dd></div>}<div><dt>Source of this entry</dt><dd><Link to="/apps/sources">{x.list === "arknas" ? "ArkNAS's own list" : listTitle ?? x.list}</Link></dd></div></dl>
       {links.length > 0 && <div class="row links">{links.map(([n, u, icon]) => <a key={n} class="button" href={u} target="_blank" rel="noreferrer"><Icon name={icon} size={17} /> {n}</a>)}</div>}</Card></>;

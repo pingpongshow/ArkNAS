@@ -90,7 +90,7 @@ func storeRoutes() []Route {
 
 // around finds out which names and ports are free.
 func (s *Server) around(q *http.Request) appstore.Around {
-	a := appstore.Around{Zone: "Etc/UTC", Ports: listening("/proc/net"), Names: s.Docker.Names(), Data: s.Docker.Settings().Data}
+	a := appstore.Around{Zone: "Etc/UTC", Ports: listening("/proc/net"), Names: s.Docker.Names(), Data: s.Docker.Settings().Data, Cards: docker.Cards()}
 	if n, ok := s.Docker.HomeNet(); ok {
 		a.Home, a.HomeSubnet, a.HomeAddress, a.HomeReach = n.Name, n.Subnet, s.Docker.FreeAddress(n), s.Docker.Settings().Reach
 	}

@@ -64,6 +64,8 @@ type App struct {
 	Needs     string `toml:"needs,omitempty" json:"needs,omitempty"`         // what its author says that it needs
 	From      string `toml:"from,omitempty" json:"from,omitempty"`           // the list and the entry that it was made from, such as "arknas/jellyfin"
 	Recipe    string `toml:"recipe,omitempty" json:"recipe,omitempty"`       // and the version of that entry
+	// GPU is the graphics card that it was set up for. Without one, only what is said above counts.
+	GPU *GPU `toml:"gpu,omitempty" json:"gpu,omitempty"`
 }
 
 // Link is another network of the same container.
@@ -278,6 +280,9 @@ func (a App) Valid() error {
 			return fmt.Errorf("%q isn't a device", d.Outside)
 		}
 	}
+	if err := a.GPU.Valid(); err != nil {
+		return err
+	}
 	_, err := a.spec()
 	return err
 }
@@ -444,11 +449,13 @@ type HostConfig struct {
 
 // spec translates the description for Docker.
 func (a App) spec() (Spec, error) {
+	version := a.Version()
+	a = a.plain()
 	s := Spec{Image: a.Image, Labels: map[string]string{}}
 	for k, v := range a.Labels {
 		s.Labels[k] = v
 	}
-	s.Labels[ours], s.Labels[content] = a.Name, a.Version()
+	s.Labels[ours], s.Labels[content] = a.Name, version
 	h := &s.HostConfig
 	h.NetworkMode, h.Privileged, h.CpusetCpus, h.Memory = a.Network, a.Full, a.CPUs, int64(a.Memory)<<20
 	// We start it again ourselves after a crash. Docker would also do it on its own when

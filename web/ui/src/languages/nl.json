@@ -6939,5 +6939,17 @@
  "Format {0} {1} anew?": "{0} {1} opnieuw formatteren?",
  "Formatting": "Formatteren",
  "That takes hours, for a large drive more than a day. Until then it can't be used. If the server restarts in between, format it again.": "Dat duurt uren, bij een grote schijf meer dan een dag. Tot dan kan hij niet gebruikt worden. Start de server tussendoor opnieuw, formatteer hem dan nog eens.",
- "The drive formats itself to sectors of {0} bytes. Everything on it is lost for good.": "De schijf formatteert zichzelf naar sectoren van {0} bytes. Alles erop gaat voorgoed verloren."
+ "The drive formats itself to sectors of {0} bytes. Everything on it is lost for good.": "De schijf formatteert zichzelf naar sectoren van {0} bytes. Alles erop gaat voorgoed verloren.",
+ "As it's set up now": "Zoals het nu is ingesteld",
+ "Install the NVIDIA plugin first": "Installeer eerst de NVIDIA-plug-in",
+ "It can use one from {0}.": "Het kan er een van {0} gebruiken.",
+ "It needs a card from {0}, and this server has none.": "Het heeft een kaart van {0} nodig, en deze server heeft er geen.",
+ "It needs one from {0}.": "Het heeft er een van {0} nodig.",
+ "None, only the processor": "Geen, alleen de processor",
+ "The card is there, but its driver doesn't run. {0}": "De kaart is er, maar het stuurprogramma werkt niet. {0}",
+ "The card is there, but the server can't use it now. A virtual machine may have it.": "De kaart is er, maar de server kan die nu niet gebruiken. Misschien heeft een virtuele machine hem.",
+ "This server has no card from {0}.": "Deze server heeft geen kaart van {0}.",
+ "{0} (not in this server)": "{0} (niet in deze server)",
+ "{0} (not ready)": "{0} (niet gereed)",
+ "{0}. The list that it's from isn't here now, so this can't be changed.": "{0}. De lijst waar het vandaan komt is er nu niet, dus dit kan niet worden gewijzigd."
 }

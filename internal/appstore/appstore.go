@@ -68,6 +68,9 @@ type entry struct {
 
 	// goodAt and kindAt are its place in the list's featured.toml, from 1, or 0.
 	goodAt, kindAt int
+	// gpus are the graphics cards that it can use, from the list's gpu.toml.
+	gpus      []GPUOption
+	needsCard bool
 }
 
 type group struct {
@@ -105,6 +108,9 @@ type Ready struct {
 	Taken []docker.LookPort `json:"taken"`
 	Asks  []Ask             `json:"asks"` // of a group
 	Home  *HomeAt           `json:"home,omitempty"`
+	// GPUs are the graphics cards that it can be set up for. The one that fits this server is
+	// chosen already.
+	GPUs *GPUChoice `json:"gpus,omitempty"`
 }
 
 // View is a part of the list.
@@ -134,6 +140,9 @@ type Around struct {
 	// one is looked for. Its own folder and the secrets that it has stay the same.
 	Self string
 	Was  *docker.App
+	// Cards are the server's graphics cards, and GPU is what one that is installed was set up for.
+	Cards []docker.Graphics
+	GPU   *docker.GPU
 	// Dry is for one that is only looked at: keys aren't made, only named.
 	Dry bool
 	// Home is the network in which containers get an address of their own at home, if there
@@ -314,7 +323,8 @@ func Prepare(id string, a Around) (*Ready, error) {
 	for n := 2; a.Self == "" && slices.Contains(a.Names, name); n++ {
 		name = e.Name + "-" + strconv.Itoa(n)
 	}
-	r := &Ready{Item: e.Item, Taken: []docker.LookPort{}, Asks: append([]Ask{}, e.Group.Asks...)}
+	r := &Ready{Item: e.Item, Taken: []docker.LookPort{}, Asks: append([]Ask{}, e.Group.Asks...), GPUs: e.choice(a.Cards)}
+	gpu := r.GPUs.pick(a)
 	// A secret with a name that stands alone in a value is kept from the one installed.
 	forms, _ := e.forms()
 	made := &secrets{named: map[string]string{}, forms: forms, dry: a.Dry}
@@ -358,7 +368,7 @@ func Prepare(id string, a Around) (*Ready, error) {
 		return p
 	}
 	if e.Many {
-		s := docker.Stack{Name: name, Compose: e.Group.Compose, Comment: e.About, Start: true, From: e.From(), Recipe: e.Recipe}
+		s := docker.Stack{Name: name, Compose: e.Group.Compose, Comment: e.About, Start: true, From: e.From(), Recipe: e.Recipe, GPU: gpu}
 		for l := range strings.Lines(e.Group.Env) {
 			if p, ok := strings.CutPrefix(strings.TrimSpace(l), "PORT="); ok {
 				n, _ := strconv.Atoi(p)
@@ -379,7 +389,10 @@ func Prepare(id string, a Around) (*Ready, error) {
 		x.Options = strings.TrimSpace("--user " + e.App.User + " " + x.Options)
 	}
 	x.Name, x.Comment, x.Start = name, e.About, true
-	x.From, x.Recipe = e.From(), e.Recipe
+	x.From, x.Recipe, x.GPU = e.From(), e.Recipe, gpu
+	if gpu != nil && gpu.Image != "" {
+		x.Image = gpu.Image
+	}
 	x.Folders, x.Vars, x.Devices = slices.Clone(x.Folders), slices.Clone(x.Vars), slices.Clone(x.Devices)
 	if e.App.Home {
 		r.Home = &HomeAt{Network: a.Home, Address: a.HomeAddress, Subnet: a.HomeSubnet, Reach: a.HomeReach}

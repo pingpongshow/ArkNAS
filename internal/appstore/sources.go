@@ -224,6 +224,7 @@ func read(source, have string, in io.Reader) (content, error) {
 	}
 	r := tar.NewReader(io.LimitReader(z, openedSize))
 	pluginIcons := map[string][]byte{}
+	var gpus gpuFile
 	for n := 0; ; n++ {
 		h, err := r.Next()
 		if err == io.EOF {
@@ -247,6 +248,8 @@ func read(source, have string, in io.Reader) (content, error) {
 		switch {
 		case name == "featured.toml":
 			kind, id = "featured", "featured"
+		case name == "gpu.toml":
+			kind, id = "gpu", "gpu"
 		case len(parts) == 2 && parts[0] == "apps" && strings.HasSuffix(parts[1], ".toml"):
 			kind, id = "app", strings.TrimSuffix(parts[1], ".toml")
 		case len(parts) == 2 && parts[0] == "plugins" && strings.HasSuffix(parts[1], ".toml"):
@@ -277,6 +280,12 @@ func read(source, have string, in io.Reader) (content, error) {
 			if _, err := toml.Decode(string(data), &c.featured); err != nil {
 				c.featured = featured{}
 				c.skipped = append(c.skipped, name+": "+err.Error())
+			}
+		case "gpu":
+			var wrong []string
+			gpus, wrong = readGPUs(data)
+			for _, w := range wrong {
+				c.skipped = append(c.skipped, name+": "+w)
 			}
 		case "app":
 			e, err := readApp(id, have, data)
@@ -327,6 +336,9 @@ func read(source, have string, in io.Reader) (content, error) {
 	for i, e := range c.apps {
 		c.apps[i].goodAt = slices.Index(c.featured.Good, e.Name) + 1
 		c.apps[i].kindAt = slices.Index(c.featured.Kinds[e.Kind], e.Name) + 1
+		if err := c.apps[i].take(gpus); err != nil {
+			c.skipped = append(c.skipped, "gpu.toml: "+e.Name+": "+err.Error())
+		}
 	}
 	slices.SortStableFunc(c.apps, byTitle)
 	return c, nil

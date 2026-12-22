@@ -6939,5 +6939,17 @@
  "Format {0} {1} anew?": "{0} {1} を再フォーマットしますか?",
  "Formatting": "フォーマット",
  "That takes hours, for a large drive more than a day. Until then it can't be used. If the server restarts in between, format it again.": "数時間かかり、大容量のドライブでは 1 日以上かかります。それまでドライブは使えません。途中でサーバーが再起動した場合は、もう一度フォーマットしてください。",
- "The drive formats itself to sectors of {0} bytes. Everything on it is lost for good.": "ドライブ自身が {0} バイトのセクターにフォーマットします。中身はすべて完全に失われます。"
+ "The drive formats itself to sectors of {0} bytes. Everything on it is lost for good.": "ドライブ自身が {0} バイトのセクターにフォーマットします。中身はすべて完全に失われます。",
+ "As it's set up now": "現在の設定のまま",
+ "Install the NVIDIA plugin first": "先に NVIDIA プラグインをインストール",
+ "It can use one from {0}.": "{0} のカードを使えます。",
+ "It needs a card from {0}, and this server has none.": "{0} のカードが必要ですが、このサーバーにはありません。",
+ "It needs one from {0}.": "{0} のカードが必要です。",
+ "None, only the processor": "なし（プロセッサーのみ）",
+ "The card is there, but its driver doesn't run. {0}": "カードはありますが、ドライバーが動作していません。{0}",
+ "The card is there, but the server can't use it now. A virtual machine may have it.": "カードはありますが、今はサーバーで使えません。仮想マシンが使用している可能性があります。",
+ "This server has no card from {0}.": "このサーバーには {0} のカードがありません。",
+ "{0} (not in this server)": "{0}（このサーバーにはありません）",
+ "{0} (not ready)": "{0}（準備ができていません）",
+ "{0}. The list that it's from isn't here now, so this can't be changed.": "{0}。元のリストが今はないため、変更できません。"
 }

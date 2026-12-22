@@ -6939,5 +6939,17 @@
  "Format {0} {1} anew?": "要重新格式化 {0} {1} 吗？",
  "Formatting": "格式化",
  "That takes hours, for a large drive more than a day. Until then it can't be used. If the server restarts in between, format it again.": "这需要数小时，大容量硬盘需要一天以上。在此之前无法使用该硬盘。如果服务器在此期间重启，请重新格式化。",
- "The drive formats itself to sectors of {0} bytes. Everything on it is lost for good.": "硬盘将自行格式化为每扇区 {0} 字节。其中的所有内容将永久丢失。"
+ "The drive formats itself to sectors of {0} bytes. Everything on it is lost for good.": "硬盘将自行格式化为每扇区 {0} 字节。其中的所有内容将永久丢失。",
+ "As it's set up now": "保持当前设置",
+ "Install the NVIDIA plugin first": "请先安装 NVIDIA 插件",
+ "It can use one from {0}.": "可以使用 {0} 的显卡。",
+ "It needs a card from {0}, and this server has none.": "它需要 {0} 的显卡，但此服务器没有。",
+ "It needs one from {0}.": "需要 {0} 的显卡。",
+ "None, only the processor": "无，仅使用处理器",
+ "The card is there, but its driver doesn't run. {0}": "显卡存在，但其驱动程序未运行。{0}",
+ "The card is there, but the server can't use it now. A virtual machine may have it.": "显卡存在，但服务器目前无法使用它。它可能正被虚拟机占用。",
+ "This server has no card from {0}.": "此服务器没有 {0} 的显卡。",
+ "{0} (not in this server)": "{0}（此服务器中没有）",
+ "{0} (not ready)": "{0}（未就绪）",
+ "{0}. The list that it's from isn't here now, so this can't be changed.": "{0}。它所属的列表目前不可用，因此无法更改。"
 }
