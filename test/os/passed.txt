@@ -75,7 +75,6 @@ update-services 950af792ac0b 2026-12-15
 update-uefi f7e1c9a5de4d 2026-12-15
 storage-takeover ea145eb47366 2026-12-15
 storage-dockerparts c9e91fff4047 2026-12-16
-storage-appformat ef9122652ab9 2026-12-17
 storage-zdisks 39458787a5ba 2026-12-20
 send 9068d882968f 2026-12-20
 storage-vpntail ddf3a00239ee 2026-12-20
@@ -99,3 +98,5 @@ storage-network 1706a4607ba4 2026-12-22
 format 72ded589f166 2026-12-22
 storage-shares 953d72026792 2026-12-22
 storage-config 6505e6b8ed3f 2026-12-22
+storage-gpus bfa5bc3856e4 2026-12-22
+storage-appformat 8e176d40e5df 2026-12-22
