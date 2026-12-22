@@ -63,6 +63,7 @@ func TestHistory(t *testing.T) {
 		t.Error("a restart was planned for nothing")
 	}
 	c.Next = true
+	m.Changed() // as if the stick had been changed elsewhere
 	if m.Plan(ctx, now.Add(-time.Hour)) == nil || m.Plan(ctx, now.Add(30*24*time.Hour)) == nil {
 		t.Error("a strange time was taken")
 	}
@@ -91,5 +92,45 @@ func TestHistory(t *testing.T) {
 	m.Note(ctx)
 	if v, _ := m.View(ctx); len(v.Past) != 4 || v.Past[0].What != "back" {
 		t.Errorf("%+v", v)
+	}
+}
+
+// The stick is mounted to be read, so it's read once, and again only after a change or an hour.
+func TestCopiesHeld(t *testing.T) {
+	ctx := context.Background()
+	now := time.Date(2026, 12, 21, 20, 0, 0, 0, time.UTC)
+	c := Copies{Running: Copy{Version: "1.2", Build: 20}, Trial: true}
+	reads := 0
+	m := &Manager{Now: func() time.Time { return now }, From: func() string { return "" }, Run: func(_ context.Context, in io.Reader, a ...string) ([]byte, error) {
+		if a[1] == "status" {
+			reads++
+			return json.Marshal(c)
+		}
+		return nil, nil
+	}}
+	look := func(want int, what string) {
+		t.Helper()
+		if _, err := m.View(ctx); err != nil || reads != want {
+			t.Errorf("%s: %d reads, not %d (%v)", what, reads, want, err)
+		}
+	}
+	look(1, "first")
+	look(2, "on trial") // arknas-system confirms it, so it's read each time
+	c.Confirmed = true
+	look(3, "confirmed now")
+	for range 10 {
+		now = now.Add(15 * time.Second)
+		look(3, "every 15 seconds")
+	}
+	if err := m.Stay(ctx); err != nil {
+		t.Fatal(err)
+	}
+	look(4, "after a change")
+	now = now.Add(held)
+	look(5, "after an hour")
+	c.Next = true
+	m.Changed()
+	if v, _ := m.View(ctx); reads != 6 || !v.Next {
+		t.Errorf("%d reads, %+v", reads, v.Copies)
 	}
 }

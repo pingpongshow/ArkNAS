@@ -67,6 +67,9 @@ func TestUpdate(t *testing.T) {
 			b, _ := io.ReadAll(in)
 			got = len(b)
 		}
+		if a[1] == "install" && fail == nil { // it's on the stick now
+			c.Other, c.Next = &Copy{Version: "1.2", Build: 20}, true
+		}
 		return nil, fail
 	}}
 	ctx := context.Background()
@@ -100,8 +103,7 @@ func TestUpdate(t *testing.T) {
 	if v := wait(); v.Why != "" || got != 40 || fmt.Sprint(did) != "[update install -]" {
 		t.Error(v.Why, got, did)
 	}
-	c.Other, c.Next = &Copy{Version: "1.2", Build: 20}, true
-	if v := wait(); v.Found != nil {
+	if v := wait(); v.Found != nil || !v.Next {
 		t.Error("it offers what is installed already")
 	}
 	fail = errors.New("it isn't signed")

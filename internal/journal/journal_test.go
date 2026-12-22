@@ -187,3 +187,23 @@ func TestSendAndTake(t *testing.T) {
 		t.Errorf("%q", b)
 	}
 }
+
+func TestChatter(t *testing.T) {
+	for text, want := range map[string]bool{
+		"2026/12/21 03:12:44 netcheck: UDP is blocked, trying HTTPS":                                      true,
+		"2026/12/21 03:12:44 derp-10: [v1] backoff: 5112 msec":                                            true,
+		"2026/12/21 03:12:44 control: [v1] controlhttp: waited 0.5 seconds":                               true,
+		"2026/12/21 03:12:44 magicsock: [0x1] derp.Recv(derp-10): connect to region 10: context deadline": true,
+		"connection attempts aborted by context: context deadline exceeded":                               true,
+		"2026/12/21 03:12:44 health(warnable=no-derp-connection): error: Tailscale could not connect":     false,
+		"2026/12/21 03:12:44 health(warnable=no-derp-connection): ok":                                     false,
+		"Received error: PollNetMap: connection attempts aborted":                                         false,
+	} {
+		if got := (Entry{From: "tailscaled", Level: 6, Text: text}).Chatter(); got != want {
+			t.Errorf("%q: %v", text, got)
+		}
+	}
+	if (Entry{From: "tailscaled", Level: 3, Text: "netcheck: broken"}).Chatter() || (Entry{From: "other", Level: 6, Text: "netcheck: x"}).Chatter() {
+		t.Error("a warning, or another program's line, is left out")
+	}
+}

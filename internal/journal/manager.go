@@ -263,7 +263,7 @@ func (m *Manager) own(ctx context.Context, s Settings, out chan string) {
 				return
 			}
 			mark = e.cursor
-			if s.Keep {
+			if s.Keep && !e.Chatter() {
 				m.add(m.name(), e, e.cursor)
 			}
 			if out != nil && e.Level <= s.Worst {

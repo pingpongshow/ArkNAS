@@ -1,5 +1,10 @@
 # Changes
 
+## 1.0.8
+
+- Updates: the server read the two copies of the system on the boot stick every 15 seconds, to see whether an update had failed, and each read put a line in the log. It now reads them again only after it changed them, while a new version is still on trial, and otherwise once an hour.
+- Log: while the internet is down, Tailscale writes many lines a minute about each attempt to reach its servers. These aren't kept in the log files any longer; its lines that a relay can't be reached, or works again, and its errors still are.
+
 ## 1.0.7
 
 - Files: tabs. Each tab keeps its own folder, also after the page is opened again.

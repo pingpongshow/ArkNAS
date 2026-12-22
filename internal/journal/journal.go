@@ -160,6 +160,16 @@ func parse(b []byte) (e Entry, ok bool) {
 	return e, e.Text != ""
 }
 
+// chatter is what Tailscale says, many times a minute while the internet is down, about each
+// attempt to reach its servers. It isn't kept in the files; what it ends in, such as that a
+// relay can't be reached or works again, is. The journal still has all of it.
+var chatter = regexp.MustCompile(`^(?:\d{4}/\d\d/\d\d \d\d:\d\d:\d\d )?(?:netcheck|derp|magicsock:|wg:|control: controlhttp|\[RATELIMIT\]|Accept:|(?:all )?connection attempts|.*\[v\d\] )`)
+
+// Chatter is a line that isn't worth keeping.
+func (e Entry) Chatter() bool {
+	return e.From == "tailscaled" && e.Level >= 6 && chatter.MatchString(e.Text)
+}
+
 var colours = regexp.MustCompile("\x1b\\[[0-9;?]*[A-Za-z]")
 
 // longest is how much of a line is kept.

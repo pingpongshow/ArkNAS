@@ -94,8 +94,15 @@ type Manager struct {
 	all    int64
 	noted  bool // which version runs is in the history
 	asked  time.Time
-	last   Copies // as they were before the present work
+	last   Copies    // as they were last read, also before the present work
+	lastAt time.Time // when they were read; the zero time is never, or not since a change
+	turn   int       // counts the changes, so that a read from before one isn't taken
 }
+
+// held is how long the copies as read are taken without reading the stick again. Only this
+// program changes them, and it forgets them then; a version on trial is read each time, since
+// arknas-system confirms it. Reading means mounting the stick, which writes to the log.
+const held = time.Hour
 
 var ErrBusy = errors.New("an update is being worked on already")
 
@@ -107,11 +114,34 @@ func (m *Manager) now() time.Time {
 }
 
 func (m *Manager) copies(ctx context.Context) (c Copies, err error) {
+	m.mu.Lock()
+	if !m.lastAt.IsZero() && !(m.last.Trial && !m.last.Confirmed) && m.now().Sub(m.lastAt) < held {
+		c = m.last
+		m.mu.Unlock()
+		return c, nil
+	}
+	turn := m.turn
+	m.mu.Unlock()
 	b, err := m.Run(ctx, nil, "update", "status")
 	if err == nil {
 		err = json.Unmarshal(b, &c)
 	}
+	if err == nil {
+		m.mu.Lock()
+		if turn == m.turn {
+			m.last, m.lastAt = c, m.now()
+		}
+		m.mu.Unlock()
+	}
 	return c, err
+}
+
+// Changed forgets the copies as read, after the stick was changed in another way.
+func (m *Manager) Changed() {
+	m.mu.Lock()
+	m.turn++
+	m.lastAt = time.Time{}
+	m.mu.Unlock()
 }
 
 func (m *Manager) View(ctx context.Context) (View, error) {
@@ -132,11 +162,7 @@ func (m *Manager) View(ctx context.Context) (View, error) {
 		m.more(&v)
 		return v, nil
 	}
-	if v.Copies, err = m.copies(ctx); err == nil {
-		m.mu.Lock()
-		m.last = v.Copies
-		m.mu.Unlock()
-	}
+	v.Copies, err = m.copies(ctx)
 	if v.Found != nil && (v.Found.Build <= v.Running.Build || v.Other != nil && v.Next && v.Other.Build == v.Found.Build) {
 		v.Found = nil
 	}
@@ -158,6 +184,8 @@ func (m *Manager) end(err error) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.busy, m.done, m.all, m.why = "", 0, 0, ""
+	m.turn++ // the stick may have changed
+	m.lastAt = time.Time{}
 	if err != nil {
 		m.why = err.Error()
 	}
