@@ -2794,6 +2794,7 @@ docker run -d --name box --hostname inside box /bin/busybox sleep 99999; docker 
 def start_(name, spares):
     """A started array with someone signed in, for the parts below."""
     p = PC("03", name, spares); p.on(); v = lambda c, t=120: p.v.ssh(c, timeout=t); b = Browser(p); pw = "long enough"
+    answer_(b, "/auth") # the pages start a few seconds after the rest, under emulation
     s, r = b("POST", "/auth/setup", {"name": "anna", "password": pw}); check(s == 200, f"signed in {s} {r if s != 200 else ''}")
     return p, v, b, pw
 
