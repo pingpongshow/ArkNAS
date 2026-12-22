@@ -12,7 +12,6 @@ storage-doors 32289e3528d8 2026-12-13
 storage-homes 4d921e5c8b7b 2026-12-13
 storage-afar c2629df58ede 2026-12-13
 storage-recrypt 576629027d39 2026-12-13
-storage-renew 0a1be476b62e 2026-12-13
 storage-cores d9b28e744f65 2026-12-13
 storage-inner 21869abfabaa 2026-12-13
 storage-names e59075cc6313 2026-12-13
@@ -98,3 +97,4 @@ storage-chips 39cc3346035e 2026-12-20
 storage-fuzz:3 5effe4603a9e 2026-12-20
 storage-files 2256b5d8ef0b 2026-12-20
 storage-pages ab0f23dc4e18 2026-12-20
+storage-renew 20a124ded43f 2026-12-21
