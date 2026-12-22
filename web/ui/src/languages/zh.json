@@ -6931,5 +6931,13 @@
  "ArkNAS keeps its own files on {0} for now. Once there is a pool, they move there by themselves.": "ArkNAS 目前将自己的文件保存在 {0}。一旦有了存储池，它们会自动移到那里。",
  "It's on a disk of the array, because there was no pool yet. Once there is one, it moves there by itself, so that the disk and parity can sleep.": "它位于阵列的一块磁盘上，因为当时还没有存储池。一旦有了存储池，它会自动移到那里，以便该磁盘和校验盘可以休眠。",
  "Logs, histories and drivers, in the folder “system” on this pool, which is never shared. Choose one that is always on, such as an SSD. What is there already moves along.": "日志、历史记录和驱动程序，保存在此存储池上从不共享的“system”文件夹中。请选择一个始终运行的存储池，例如 SSD。已有的内容会一并移过去。",
- "Where ArkNAS keeps its own files": "ArkNAS 保存自己文件的位置"
+ "Where ArkNAS keeps its own files": "ArkNAS 保存自己文件的位置",
+ "Being formatted anew …": "正在重新格式化 …",
+ "Drives that can't be read": "无法读取的硬盘",
+ "Format anew …": "重新格式化 …",
+ "Format it": "格式化",
+ "Format {0} {1} anew?": "要重新格式化 {0} {1} 吗？",
+ "Formatting": "格式化",
+ "That takes hours, for a large drive more than a day. Until then it can't be used. If the server restarts in between, format it again.": "这需要数小时，大容量硬盘需要一天以上。在此之前无法使用该硬盘。如果服务器在此期间重启，请重新格式化。",
+ "The drive formats itself to sectors of {0} bytes. Everything on it is lost for good.": "硬盘将自行格式化为每扇区 {0} 字节。其中的所有内容将永久丢失。"
 }

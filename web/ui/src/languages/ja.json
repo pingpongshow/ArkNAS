@@ -6931,5 +6931,13 @@
  "ArkNAS keeps its own files on {0} for now. Once there is a pool, they move there by themselves.": "ArkNAS は今のところ自身のファイルを {0} に保存しています。プールができると、自動的にそこへ移動します。",
  "It's on a disk of the array, because there was no pool yet. Once there is one, it moves there by itself, so that the disk and parity can sleep.": "まだプールがなかったため、アレイのディスク上にあります。プールができると自動的にそこへ移動し、ディスクとパリティがスリープできるようになります。",
  "Logs, histories and drivers, in the folder “system” on this pool, which is never shared. Choose one that is always on, such as an SSD. What is there already moves along.": "ログ、履歴、ドライバーを、このプールの「system」フォルダーに保存します。このフォルダーは共有されません。SSD など常に動いているものを選んでください。既にあるものは一緒に移動します。",
- "Where ArkNAS keeps its own files": "ArkNAS が自身のファイルを保存する場所"
+ "Where ArkNAS keeps its own files": "ArkNAS が自身のファイルを保存する場所",
+ "Being formatted anew …": "再フォーマット中 …",
+ "Drives that can't be read": "読み取れないドライブ",
+ "Format anew …": "再フォーマット …",
+ "Format it": "フォーマットする",
+ "Format {0} {1} anew?": "{0} {1} を再フォーマットしますか?",
+ "Formatting": "フォーマット",
+ "That takes hours, for a large drive more than a day. Until then it can't be used. If the server restarts in between, format it again.": "数時間かかり、大容量のドライブでは 1 日以上かかります。それまでドライブは使えません。途中でサーバーが再起動した場合は、もう一度フォーマットしてください。",
+ "The drive formats itself to sectors of {0} bytes. Everything on it is lost for good.": "ドライブ自身が {0} バイトのセクターにフォーマットします。中身はすべて完全に失われます。"
 }

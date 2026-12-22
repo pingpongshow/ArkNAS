@@ -1445,10 +1445,12 @@ export interface DevicesView {
 export interface Disk {
   bytes: number;
   device: string;
+  formatting?: number;
   holds: string[];
   id: string;
   model: string;
   other?: string;
+  reformat?: number;
   refuse?: string[];
   serial: string;
 }

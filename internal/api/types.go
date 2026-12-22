@@ -171,6 +171,10 @@ type Disk struct {
 	Holds  []string `json:"holds"`            // what would be lost if it was used
 	Refuse []string `json:"refuse,omitempty"` // why it can't be used
 	Other  string   `json:"other,omitempty"`  // another system starts from it, such as "Unraid 7.4.1 boot stick". It can be erased on purpose
+	// Linux can't read it as it's formatted, such as with sectors of 520 bytes. It can be
+	// formatted anew to sectors of this size.
+	Reformat   int64    `json:"reformat,omitempty"`
+	Formatting *float64 `json:"formatting,omitempty"` // it's being formatted, this far from 0 to 100, or -1
 }
 
 // Alert is raised once, and stays until what it's about is over.

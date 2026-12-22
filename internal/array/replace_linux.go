@@ -153,7 +153,7 @@ func (y *System) Spare() (out []*Candidate, err error) {
 		}
 		out = append(out, c)
 	}
-	return out, nil
+	return append(out, y.Unready()...), nil
 }
 
 // contents describes everything that would be lost.

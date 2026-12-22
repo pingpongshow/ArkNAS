@@ -6931,5 +6931,13 @@
  "ArkNAS keeps its own files on {0} for now. Once there is a pool, they move there by themselves.": "ArkNAS bewaart zijn eigen bestanden voorlopig op {0}. Zodra er een pool is, verhuizen ze daar vanzelf naartoe.",
  "It's on a disk of the array, because there was no pool yet. Once there is one, it moves there by itself, so that the disk and parity can sleep.": "Hij staat op een schijf van de array, omdat er nog geen pool was. Zodra er een is, verhuist hij daar vanzelf naartoe, zodat de schijf en de pariteit kunnen slapen.",
  "Logs, histories and drivers, in the folder “system” on this pool, which is never shared. Choose one that is always on, such as an SSD. What is there already moves along.": "Logs, geschiedenissen en stuurprogramma’s, in de map ‘system’ op deze pool, die nooit gedeeld wordt. Kies er een die altijd aan staat, zoals een SSD. Wat er al is, verhuist mee.",
- "Where ArkNAS keeps its own files": "Waar ArkNAS zijn eigen bestanden bewaart"
+ "Where ArkNAS keeps its own files": "Waar ArkNAS zijn eigen bestanden bewaart",
+ "Being formatted anew …": "Wordt opnieuw geformatteerd …",
+ "Drives that can't be read": "Schijven die niet gelezen kunnen worden",
+ "Format anew …": "Opnieuw formatteren …",
+ "Format it": "Formatteren",
+ "Format {0} {1} anew?": "{0} {1} opnieuw formatteren?",
+ "Formatting": "Formatteren",
+ "That takes hours, for a large drive more than a day. Until then it can't be used. If the server restarts in between, format it again.": "Dat duurt uren, bij een grote schijf meer dan een dag. Tot dan kan hij niet gebruikt worden. Start de server tussendoor opnieuw, formatteer hem dan nog eens.",
+ "The drive formats itself to sectors of {0} bytes. Everything on it is lost for good.": "De schijf formatteert zichzelf naar sectoren van {0} bytes. Alles erop gaat voorgoed verloren."
 }

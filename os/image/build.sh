@@ -22,6 +22,6 @@ go run ./cmd/arknas-release trust > out/os/trust.json
 # The builder stays as it is as long as its recipe does, so that this also works without the internet.
 R=$(shasum -a 256 os/image/Dockerfile | cut -c1-16)
 [ "$(docker image inspect -f '{{index .Config.Labels "recipe"}}' arknas-image 2>/dev/null)" = "$R" ] || docker build --platform linux/amd64 -q --label "recipe=$R" -t arknas-image os/image >/dev/null
-docker run --rm --privileged --platform linux/amd64 --env-file os/versions.env -e VERSION="${VERSION:-1.0.8}" -e BUILD="${BUILD:-}" \
+docker run --rm --privileged --platform linux/amd64 --env-file os/versions.env -e VERSION="${VERSION:-1.0.9}" -e BUILD="${BUILD:-}" \
   -e ZFS="${ZFS:-1}" -e BREAK="${BREAK:-}" -e NAME="$NAME" -e EXTRA_ARGS="${EXTRA_ARGS:-}" -v "${WORK:-arknas-image}":/work -v "$PWD/out/os":/out -v "$PWD/os":/os:ro \
   -v "$PWD/private/keys":/keys:ro -v "$PWD/LICENSE":/LICENSE:ro -v "$PWD/internal/stick/copy_linux.go":/start-drivers:ro arknas-image bash /os/image/inside.sh

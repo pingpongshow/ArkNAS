@@ -6,7 +6,7 @@ import { Checks, Operation } from "./operation";
 import { ZFSPart } from "./zfs";
 import type * as T from "./types";
 import { Card, Check, Choice, type Choosable, Dialog, Field, Link, Meter, Note, Select, Tag, Text, useDo, Wrong } from "./ui";
-import { Guests } from "./guests";
+import { Guests, Unready } from "./guests";
 import { Plan } from "./plan";
 import { Alerts } from "./dashboard";
 import { word } from "./words";
@@ -49,6 +49,7 @@ export function Main({ me, path, array, pools, again }: Page) {
     {array.jobs.filter(j => !j.ended || j.problem).map(j => <Note key={j.what + j.disk} kind={j.problem ? "bad" : ""}><div class="row"><strong>{capital(j.what)}</strong><span class="mono small">{j.disk}</span><Meter part={j.percent} label={j.what} /><span class="num">{j.percent}%</span></div>{j.problem && sentence(j.problem)}</Note>)}
     {pools && <PoolTable pools={pools} d={health} plan={plan} look={at} show={show} change={change} turn={turn} flow={flow} total={total} right={button} make={() => open("pool")} />}
     <ZFSPart me={me} pools={pools} />
+    <Unready change={change} />
     <Guests change={change} me={me} plan={plan} pool={() => open("pool")} />
     <BootDrives change={me.can.includes("system:change")} />
     <Checks />

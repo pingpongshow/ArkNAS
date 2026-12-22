@@ -36,6 +36,10 @@ type Server struct {
 	Disks func() ([]Disk, error)
 	// EraseOther erases the boot stick of another system, after the serial number was repeated.
 	EraseOther func(serial, confirm string) error
+	// Reformat formats a drive anew that Linux can't read, after the serial number was repeated.
+	Reformat func(serial, confirm string) error
+	// Unready lists the drives that Linux can't read, without reading others.
+	Unready func() []Disk
 	// Health watches the drives. It may be nil.
 	Health *health.Monitor
 	// Pools looks after the drives outside the array. It may be nil.
@@ -119,6 +123,8 @@ func init() { // not a literal, because the last one refers back to it
 		route("GET", "/array/diagnostics", "A report for someone who helps. It has no file names, serial numbers or keys.", nil, nil, "text/plain; charset=utf-8", (*Server).diagnostics),
 		route("GET", "/array/header/{slot}", "A backup of an encrypted disk's header. With it and the key, the disk can be opened, so keep it safe.", nil, nil, "application/octet-stream", (*Server).header),
 		route("GET", "/disks", "Drives that aren't in the array, and what is on them. It reads them, so sleeping ones wake up.", nil, []Disk{}, "", (*Server).disks),
+		route("GET", "/disks/unready", "Drives that Linux can't read as they're formatted, such as with sectors of 520 bytes, and those being formatted anew. No other drive is read or woken.", nil, []Disk{}, "", (*Server).unready),
+		route("POST", "/disks/{serial}/reformat", "Formats a drive anew that Linux can't read, such as one with sectors of 520 bytes, to 512 or 4096 bytes. It takes hours, and everything on it is lost; \"erase\" has to repeat its serial number.", Erase{}, []Disk{}, "", (*Server).reformat),
 		route("POST", "/disks/{serial}/erase", "Erases the boot stick of another system, such as an old Unraid stick, so that it can be used here. Only such a drive, when nothing uses it, and \"erase\" has to repeat its serial number.", Erase{}, []Disk{}, "", (*Server).eraseOther),
 		route("GET", "/drives", "Every connected drive and its health, as last read. It never wakes a sleeping drive.", nil, []Drive{}, "", (*Server).drives),
 		route("POST", "/drives/spin", "Puts drives to sleep or wakes them. The answer says which ones stay awake, and why.", Spin{}, Spun{}, "", (*Server).spin),
@@ -621,6 +627,32 @@ func (s *Server) eraseOther(w http.ResponseWriter, q *http.Request) (any, error)
 		return nil, invalid("%s", err.Error())
 	}
 	return s.disks(w, q)
+}
+
+func (s *Server) unready(http.ResponseWriter, *http.Request) (any, error) {
+	if s.Unready == nil {
+		return []Disk{}, nil
+	}
+	return s.Unready(), nil
+}
+
+func (s *Server) reformat(w http.ResponseWriter, q *http.Request) (any, error) {
+	if s.Reformat == nil {
+		return nil, invalid("drives can't be formatted here")
+	}
+	var x Erase
+	if err := read(q, &x); err != nil {
+		return nil, err
+	}
+	if s.Refuse != nil {
+		if err := s.Refuse("erase"); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.Reformat(q.PathValue("serial"), x.Erase); err != nil {
+		return nil, invalid("%s", err.Error())
+	}
+	return s.unready(w, q)
 }
 
 func (s *Server) settings(http.ResponseWriter, *http.Request) (any, error) { return s.Settings(), nil }

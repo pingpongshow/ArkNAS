@@ -241,18 +241,14 @@ func serve(config, run, at, socket, file string, save []string, every time.Durat
 		return errors.Join(y.Save(), shares.Sync())
 	}, Disks: func() ([]api.Disk, error) {
 		cs, err := y.Spare()
-		out := []api.Disk{}
-		for _, c := range cs {
-			out = append(out, api.Disk{Serial: c.Serial, Model: c.Model, ID: c.ID, Device: c.Name, Bytes: c.Bytes, Holds: append([]string{}, c.Holds...), Refuse: c.Refuse, Other: c.Other})
-		}
-		return out, err
-	}, EraseOther: func(serial, confirm string) error {
+		return described(cs), err
+	}, Unready: func() []api.Disk { return described(y.Unready()) }, EraseOther: func(serial, confirm string) error {
 		if err := y.EraseOther(serial, confirm); err != nil {
 			return err
 		}
 		log.Printf("The boot stick of another system, %s, was erased on request", serial)
 		return nil
-	}}
+	}, Reformat: y.Reformat}
 
 	// Is this the first start since the computer was switched on?
 	mark := filepath.Join(run, "storage-ran")
@@ -643,4 +639,13 @@ func shut(e *array.Engine) error {
 		time.Sleep(3 * time.Second)
 	}
 	return err
+}
+
+// described are drives as the pages see them.
+func described(cs []*array.Candidate) []api.Disk {
+	out := []api.Disk{}
+	for _, c := range cs {
+		out = append(out, api.Disk{Serial: c.Serial, Model: c.Model, ID: c.ID, Device: c.Name, Bytes: c.Bytes, Holds: append([]string{}, c.Holds...), Refuse: c.Refuse, Other: c.Other, Reformat: c.Reformat, Formatting: c.Formatting})
+	}
+	return out
 }

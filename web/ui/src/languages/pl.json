@@ -6931,5 +6931,13 @@
  "ArkNAS keeps its own files on {0} for now. Once there is a pool, they move there by themselves.": "ArkNAS na razie przechowuje swoje pliki na {0}. Gdy pojawi się pula, zostaną tam przeniesione samoczynnie.",
  "It's on a disk of the array, because there was no pool yet. Once there is one, it moves there by itself, so that the disk and parity can sleep.": "Jest na dysku macierzy, bo nie było jeszcze żadnej puli. Gdy jakaś się pojawi, zostanie tam przeniesiony samoczynnie, aby dysk i parzystość mogły spać.",
  "Logs, histories and drivers, in the folder “system” on this pool, which is never shared. Choose one that is always on, such as an SSD. What is there already moves along.": "Logi, historie i sterowniki, w folderze „system” na tej puli, który nigdy nie jest udostępniany. Wybierz taką, która jest zawsze włączona, na przykład SSD. To, co już tam jest, zostanie przeniesione razem z nim.",
- "Where ArkNAS keeps its own files": "Gdzie ArkNAS przechowuje własne pliki"
+ "Where ArkNAS keeps its own files": "Gdzie ArkNAS przechowuje własne pliki",
+ "Being formatted anew …": "Trwa ponowne formatowanie …",
+ "Drives that can't be read": "Dyski, których nie da się odczytać",
+ "Format anew …": "Sformatuj ponownie …",
+ "Format it": "Sformatuj",
+ "Format {0} {1} anew?": "Sformatować ponownie {0} {1}?",
+ "Formatting": "Formatowanie",
+ "That takes hours, for a large drive more than a day. Until then it can't be used. If the server restarts in between, format it again.": "To trwa godziny, przy dużym dysku ponad dobę. Do tego czasu nie można go używać. Jeśli serwer w międzyczasie uruchomi się ponownie, sformatuj go jeszcze raz.",
+ "The drive formats itself to sectors of {0} bytes. Everything on it is lost for good.": "Dysk sam formatuje się na sektory po {0} bajtów. Wszystko, co na nim jest, zostanie bezpowrotnie utracone."
 }

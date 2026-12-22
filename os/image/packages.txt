@@ -7,7 +7,7 @@ zfsutils-linux zfs-zed
 # Hardware
 nut-server nut-client
 pciutils usbutils ethtool lm-sensors firmware-linux-free firmware-misc-nonfree firmware-realtek firmware-bnx2 firmware-bnx2x
-firmware-intel-graphics firmware-amd-graphics intel-microcode amd64-microcode
+firmware-intel-graphics firmware-intel-misc firmware-amd-graphics intel-microcode amd64-microcode
 wpasupplicant iw wireless-regdb firmware-iwlwifi firmware-atheros firmware-mediatek firmware-brcm80211 firmware-libertas
 # Sharing, containers, virtual machines
 samba winbind libnss-winbind cifs-utils nfs-kernel-server avahi-daemon avahi-utils wsdd2 nftables wireguard-tools docker.io docker-cli docker-compose qemu-system-x86 qemu-utils ovmf swtpm swtpm-tools virtiofsd

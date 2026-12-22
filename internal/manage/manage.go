@@ -224,7 +224,7 @@ func pass(group string, reads, changes string) {
 }
 
 func init() {
-	pass("storage", "/drives/{id}/readings /array /array/events /array/operations /array/operations/{id} /array/checks /array/journal /array/settings /disks /drives /pools /unlock /unlock/sticks /guests",
+	pass("storage", "/drives/{id}/readings /array /array/events /array/operations /array/operations/{id} /array/checks /array/journal /array/settings /disks /disks/unready /drives /pools /unlock /unlock/sticks /guests",
 		// The headers and the report aren't for everybody who may look.
 		"GET:/array/header/{slot} GET:/pools/header/{drive} GET:/array/diagnostics POST:/array/plans POST:/array/plans/{token} POST:/drives/{id}/accept POST:/drives/spin "+
 			"POST:/unlock POST:/unlock/ways DELETE:/unlock/ways/{name} PUT:/array/settings "+
@@ -232,8 +232,9 @@ func init() {
 	pass("storage", "/shift", "POST:/shift/plan DELETE:/shift/plan POST:/shift/start")
 	pass("shares", "/shares /shares/{name}/empty /mover /mover/runs", "PUT:/shares PUT:/shares/access/{user} POST:/shares/sizes POST:/shares/sizes/stop PUT:/shares/{name} POST:/shares/{name}/rename DELETE:/shares/{name} POST:/mover/start POST:/mover/stop")
 	pass("users", "/users /domain /domain/names", "")
-	// Erasing another system's boot stick can't be undone.
+	// Erasing another system's boot stick, or formatting a drive anew, can't be undone.
 	passed["POST /disks/{serial}/erase"] = Right{Group: "storage", Change: true, Person: true, Admin: true}
+	passed["POST /disks/{serial}/reformat"] = Right{Group: "storage", Change: true, Person: true, Admin: true}
 	for _, p := range []string{"PUT /users", "PUT /users/{name}", "DELETE /users/{name}", "POST /domain/join", "POST /domain/leave"} {
 		passed[p] = Right{Group: "users", Change: true, Person: true, Admin: true}
 	}

@@ -40,6 +40,10 @@ type Candidate struct {
 	Layouts             []parttable.Layout
 	Current             *parttable.Layout        // the only partition it has now
 	Same                func(slotID string) bool // is it the disk with this ID?
+	// Linux can't read it as it's formatted, such as with sectors of 520 bytes. It can be
+	// formatted anew to sectors of this size; 0 is not.
+	Reformat   int64
+	Formatting *float64 // it's being formatted, this far from 0 to 100, or -1 if it doesn't say
 }
 
 // FileCheck is the result of a filesystem check.

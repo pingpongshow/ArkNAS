@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import { bytes, call, sentence, useGet } from "./api";
 import type * as T from "./types";
 import type { Do } from "./drives";
-import { Card, Check, type Choosable, Choice, Dialog, Field, Menu, Note, Select, Sure, Tag, Text, useDo, Wrong } from "./ui";
+import { Card, Check, type Choosable, Choice, Dialog, Field, Menu, Meter, Note, Select, Sure, Tag, Text, useDo, Wrong } from "./ui";
 
 type Part = T.GuestPart;
 
@@ -40,6 +40,23 @@ export function Guests({ change, me, plan, pool }: { change: boolean; me: T.Me; 
       <Field label="Its serial number, to confirm"><Text value={typed} set={type} placeholder={gone.serial} /></Field></Sure>}
     {risk && <Sure title="Allow changes on this drive" yes="Allow changes" danger go={() => open(risk, true, true)} close={() => ask(undefined)}><p>{sentence(risk.risk ?? "")}</p><p>If the disk never was in such a server, or never goes back into one, there is no danger.</p></Sure>}
   </>;
+}
+
+/** Drives that Linux can't read as they're formatted, such as with sectors of 520 bytes from a disk shelf. They can be formatted anew. Shown only if there are some. */
+export function Unready({ change }: { change: boolean }) {
+  const g = useGet<T.Disk[]>("/disks/unready", 15), [one, pick] = useState<T.Disk>(), [typed, type] = useState("");
+  const v = g.data;
+  if (!v?.length) return null;
+  return <><Card flat title="Drives that can't be read"><div class="over"><table><thead><tr><th>Drive</th><th>Why</th><th class="n">Size</th><th /></tr></thead><tbody>
+    {v.map(x => <tr key={x.device}><td>{x.model || x.device} <span class="mono small soft">{x.serial}</span> <span class="soft small">{x.device}</span></td>
+      <td class="small">{x.formatting !== undefined ? <div class="row"><span>Being formatted anew …</span>{x.formatting >= 0 && <><Meter part={x.formatting} label="Formatting" /><span class="num">{Math.floor(x.formatting)}%</span></>}</div> : (x.refuse ?? []).map(sentence).join(" ")}</td>
+      <td class="n">{x.bytes ? bytes(x.bytes) : "–"}</td>
+      <td class="act">{change && !!x.reformat && x.formatting === undefined && <button onClick={() => { type(""); pick(x); }}>Format anew …</button>}</td></tr>)}
+  </tbody></table></div></Card>
+    {one && <Sure title={`Format ${one.model || "the drive"} ${one.serial} anew?`} yes="Format it" danger off={typed.trim() !== one.serial} close={() => pick(undefined)} go={async () => { g.set(await call<T.Disk[]>("POST", `/disks/${encodeURIComponent(one.serial)}/reformat`, { erase: typed.trim() })); pick(undefined); }}>
+      <p>The drive formats itself to sectors of {one.reformat} bytes. Everything on it is lost for good.</p>
+      <p>That takes hours, for a large drive more than a day. Until then it can't be used. If the server restarts in between, format it again.</p>
+      <Field label="Its serial number, to confirm"><Text value={typed} set={type} placeholder={one.serial} /></Field></Sure>}</>;
 }
 
 function Settings({ p, me, close, done }: { p: Part; me: T.Me; close: () => void; done: (v: T.GuestView) => void }) {

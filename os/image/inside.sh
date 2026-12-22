@@ -12,8 +12,9 @@ deb $M/debian/$DEBIAN_SNAPSHOT trixie-updates main contrib non-free-firmware
 deb $M/debian-security/$DEBIAN_SNAPSHOT trixie-security main contrib non-free-firmware
 deb $M/debian/$DEBIAN_SNAPSHOT trixie-backports main contrib non-free-firmware
 S
-  # VM and ZFS tools must be at least as new as Unraid's, so they come from backports.
-  printf 'Package: src:qemu src:libvirt src:zfs-linux src:edk2 src:seabios src:swtpm src:libtpms src:ipxe\nPin: release n=trixie-backports\nPin-Priority: 900\n' > /tmp/pins
+  # VM and ZFS tools must be at least as new as Unraid's, so they come from backports. So does
+  # firmware, for newer hardware such as Realtek's RTL8127 and the profile of Intel's E810.
+  printf 'Package: src:qemu src:libvirt src:zfs-linux src:edk2 src:seabios src:swtpm src:libtpms src:ipxe src:firmware-nonfree\nPin: release n=trixie-backports\nPin-Priority: 900\n' > /tmp/pins
   # Debian's ZFS tools ask for a ZFS driver package. Ours is built with the kernel, so a
   # small empty package says it's there. Otherwise a compiler would be installed.
   P=/tmp/repo; mkdir -p $P/d/DEBIAN; printf 'Package: arknas-kernel\nVersion: %s\nArchitecture: all\nMaintainer: ArkNAS\nProvides: zfs-modules, linux-image\nDescription: ArkNAS kernel, installed with the image\n' $KERNEL_VERSION > $P/d/DEBIAN/control
