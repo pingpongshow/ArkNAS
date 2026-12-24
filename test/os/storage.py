@@ -1322,7 +1322,7 @@ def pages():
     """The web service: the first steps, signing in, and what the part without rights can't do."""
     p = PC("03", "pages"); p.on(); v = lambda c, t=120: p.v.ssh(c, timeout=t); b = Browser(p)
     r = v("systemctl is-active arknas-manager arknas-web; systemctl --failed --no-legend"); check(r == "active\nactive", "both services run " + r)
-    s, me = b("GET", "/auth"); check(s == 200 and me["setup"], f"a new server says so {s} {me}")
+    answer_(b, "/auth"); s, me = b("GET", "/auth"); check(s == 200 and me["setup"], f"a new server says so {s} {me}")
     issue = v("cat /etc/issue.d/arknas.issue"); poll(lambda: "This server is new" in p.v.console(), 60); check("This server is new" in p.v.console() and "in a browser" in issue, "the server's own screen says where to set it up: " + repr(p.v.console()[-500:]))
     fp = v("openssl x509 -in /etc/arknas/tls/server.crt -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2"); check(not fp or fp in issue, "with the certificate's fingerprint")
     s, r = b("POST", "/auth/setup", {"name": "eve", "password": "short"}); check(s == 409, f"a short password is refused {s} {r}")

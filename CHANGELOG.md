@@ -1,6 +1,6 @@
 # Changes
 
-## 1.1.1 (not released yet)
+## 1.1.1
 
 - Management service: `arknas-manager` on the command line with a word it doesn't know, such as `help`, started the service a second time. That took the connection away from the first one, and when it ended, the pages didn't work until the service was started again. It now says what it is and ends. A second one is refused in any case, before it changes anything.
 

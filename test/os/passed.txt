@@ -93,10 +93,11 @@ identity 94b4708b8e64 2026-12-21
 simulated f2ab04cc0ccc 2026-12-22
 replace 849bc6976408 2026-12-22
 failures 96e4d0dacb96 2026-12-22
-storage-pages fedb030a977d 2026-12-22
 storage-network 1706a4607ba4 2026-12-22
 format 72ded589f166 2026-12-22
 storage-shares 953d72026792 2026-12-22
 storage-config 6505e6b8ed3f 2026-12-22
 storage-gpus bfa5bc3856e4 2026-12-22
 storage-appformat 8e176d40e5df 2026-12-22
+storage-alone 54eead39044e 2026-12-24
+storage-pages 7bab70315e4f 2026-12-24
