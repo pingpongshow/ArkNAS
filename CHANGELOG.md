@@ -1,5 +1,9 @@
 # Changes
 
+## 1.1.1 (not released yet)
+
+- Management service: `arknas-manager` on the command line with a word it doesn't know, such as `help`, started the service a second time. That took the connection away from the first one, and when it ended, the pages didn't work until the service was started again. It now says what it is and ends. A second one is refused in any case, before it changes anything.
+
 ## 1.1.0
 
 - Graphics cards for programs: a program of the list that can use one asks for it when it's installed: NVIDIA, AMD, Intel or none. The card that works in this server is chosen already. ArkNAS then takes the right image, and gives the container the card's devices, group and driver by itself.

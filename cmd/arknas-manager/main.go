@@ -131,9 +131,39 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 { // a word it doesn't know, or one without what belongs to it, never starts the service
+		log.Print(words)
+		os.Exit(2)
+	}
 	if err := run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+const words = `arknas-manager is the service behind the server's pages. The system starts it by itself.
+For the command line, use "arknas".
+
+To start it again: systemctl restart arknas-manager
+
+  firewall-off       Switch the firewall off until the next change, if you're locked out
+
+Used by the system: docker-layer on|off, end-machines, fans, fans-free, network-files, ssh, wifi CARD`
+
+// alone makes sure that this is the only one. A second one would take the socket away from the
+// first, and remove it when it ends. The lock lasts until the file is closed or the program ends.
+func alone(file string) (*os.File, error) {
+	l, err := os.OpenFile(file, os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(l.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		l.Close()
+		if errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, errors.New("the management service is running already. To start it again: systemctl restart arknas-manager")
+		}
+		return nil, err
+	}
+	return l, nil
 }
 
 // ownWork says whether a network card cuts and joins packets itself. Not every card can do
@@ -242,6 +272,12 @@ func run() error {
 	if err := os.MkdirAll(mem, 0o755); err != nil {
 		return err
 	}
+	// Before anything else, so that a second one changes nothing.
+	lock, err := alone(filepath.Join(mem, "lock"))
+	if err != nil {
+		return err
+	}
+	defer lock.Close() // also keeps Go from closing it earlier
 	private := filepath.Join(mem, "private")
 	if err := os.MkdirAll(private, 0o700); err != nil {
 		return err
@@ -613,7 +649,7 @@ func run() error {
 		}
 	}
 
-	os.Remove(manage.Socket)
+	os.Remove(manage.Socket) // left over from a crash; the lock says that nobody uses it
 	l, err := net.Listen("unix", manage.Socket)
 	if err != nil {
 		return err
