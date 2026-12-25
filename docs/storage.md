@@ -105,6 +105,18 @@ Every share on a ZFS pool is a dataset. Tools, ZFS:
 
 Snapshots aren't a backup: they are lost with the pool.
 
+## Unlock encrypted storage at start
+
+The passphrase always opens it. Settings, Encryption keys sets up other ways:
+
+- **USB stick:** a small file is written to it. Plug it in, and the storage opens by itself. Keep it away from the server.
+- **Tang server:** another device in your network that runs Tang. The storage opens by itself while the server can reach it. Enter its address, press "Test the connection", and compare the key with what `tang-show-keys` shows there. It can't be this server itself.
+- **PIN:** only together with one of the two. Somebody has to enter it after every start.
+
+All the parts of one way are needed together. For a spare, set up a second way: with one for Tang and one for a USB stick, either is enough.
+
+A thief who takes the server can open the storage while Tang can still be reached, so don't make Tang reachable from outside your network.
+
 ## Spin-down, temperatures and health
 
 - Settings, Disk settings: when idle disks spin down, warning temperatures, parity-check schedule.

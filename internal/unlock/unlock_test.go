@@ -118,6 +118,30 @@ func says(t *testing.T, err error, text string) {
 	}
 }
 
+// The page shows the fingerprint first, and sets the way up with what came back.
+func TestHelper(t *testing.T) {
+	w, k := start()
+	for _, a := range []string{"", "192.168.1.20", "ftp://box", "http://", "http://me:pw@box", "http://box/?a=b"} {
+		_, _, err := k.Helper(a)
+		says(t, err, "looks like http://HOST")
+	}
+	at, print, err := k.Helper(" http://box:8080/ ")
+	if err != nil || at != "http://box:8080" || print != "PRINT" {
+		t.Fatal(at, print, err)
+	}
+	if len(w.file.Ways) > 0 || len(w.tokens) > 0 {
+		t.Error("asking changed something")
+	}
+	_, err = k.Add(want("net", func(w *Want) { w.URL, w.Print = at, "OTHER" }))
+	says(t, err, "its fingerprint is PRINT")
+	if _, err = k.Add(want("net", func(w *Want) { w.URL, w.Print = at, print })); err != nil {
+		t.Fatal(err)
+	}
+	w.down = true
+	_, _, err = k.Helper(at)
+	says(t, err, "can't be used")
+}
+
 func TestAdd(t *testing.T) {
 	for what, x := range map[string]struct {
 		f    func(*Want)

@@ -140,13 +140,19 @@ function Keys({ me }: Page) {
 
 function NewWay({ close, done }: { close: () => void; done: (u: T.Unlocking) => void }) {
   const sticks = useGet<T.UnlockStick[]>("/unlock/sticks"), d = useDo();
-  const [name, setName] = useState(""), [key, setKey] = useState(""), [again, setAgain] = useState(""), [stick, setStick] = useState(""), [url, setUrl] = useState(""), [print, setPrint] = useState(""), [pin, setPin] = useState("");
-  return <Dialog title="Another way to open encrypted storage" close={close} submit={() => d.go(async () => done(await call<T.Unlocking>("POST", "/unlock/ways", { name, key, again, stick: stick || undefined, url: url || undefined, fingerprint: print || undefined, pin: pin || undefined })))}><div class="stack"><Wrong error={d.error} />
+  const [name, setName] = useState(""), [key, setKey] = useState(""), [again, setAgain] = useState(""), [stick, setStick] = useState(""), [url, setUrl] = useState(""), [seen, look] = useState<T.HelperSeen>(), [print, setPrint] = useState(""), [pin, setPin] = useState(""), ask = useDo();
+  const at = url.trim(), test = () => ask.go(async () => { setPrint(""); look(await call<T.HelperSeen>("POST", "/unlock/helper", { url: at })); });
+  return <Dialog title="Another way to open encrypted storage" close={close} submit={() => d.go(async () => done(await call<T.Unlocking>("POST", "/unlock/ways", { name, key, again, stick: stick || undefined, url: at || undefined, fingerprint: print || undefined, pin: pin || undefined })))}><div class="stack"><Wrong error={d.error} />
     <p>Choose one or more parts. All that you choose are needed then.</p>
     <Field label="Name"><Text value={name} set={setName} autofocus required /></Field>
     <Field label="USB stick" help="A small file is written to it. Nothing else on it changes."><Select value={stick} set={setStick} of={[["", word("none")], ...(sticks.data ?? []).filter(s => !s.refuse).map(s => [s.serial, `${s.model} ${s.label ?? ""}`] as [string, string])]} /></Field>
-    <div class="two"><Field label="Another server" help="An address that gives a file, such as https://router/key"><Text value={url} set={setUrl} /></Field>{url.startsWith("https") && <Field label="Fingerprint of its certificate" help="Only if it isn't signed by a known authority."><Text value={print} set={setPrint} /></Field>}<Field label="PIN"><Text type="password" value={pin} set={setPin} autocomplete="off" /></Field></div>
-    <div class="two"><Field label="Passphrase of the storage"><Text type="password" value={key} set={setKey} autocomplete="off" required /></Field><Field label="Once more"><Text type="password" value={again} set={setAgain} autocomplete="off" required /></Field></div>
-    <footer><button type="button" onClick={close}>Cancel</button><button class="main" disabled={d.busy || !name || !key || key !== again || !stick && !url && !pin}>Set it up</button></footer></div></Dialog>;
+    <Field label="Tang server" help="Another device in your network that runs Tang, such as http://192.168.1.20"><Text value={url} set={u => { setUrl(u); look(undefined); setPrint(""); }} inputMode="url" autocomplete="off" /></Field>
+    {at && <div key="tang" class="stack"><Wrong error={ask.error} />
+      {!seen && <div class="row"><button type="button" disabled={ask.busy} onClick={test}>{ask.busy ? "Connects …" : "Test the connection"}</button></div>}
+      {seen && !print && <Note><strong>Is this the right server?</strong><p>It says that its key is:</p><p class="mono wraps">{seen.fingerprint}</p><p class="small soft">You see the same on that server with the command <span class="mono">tang-show-keys</span>. Once you confirm it, no other server can take its place.</p><button type="button" class="main" onClick={() => setPrint(seen.fingerprint)}>Yes, that's it</button></Note>}
+      {print && <div class="row"><Tag kind="good">its key is confirmed</Tag></div>}</div>}
+    <div key="pin"><Field label="PIN"><Text type="password" value={pin} set={setPin} autocomplete="off" /></Field></div>
+    <div key="passphrase" class="two"><Field label="Passphrase of the storage"><Text type="password" value={key} set={setKey} autocomplete="off" required /></Field><Field label="Once more"><Text type="password" value={again} set={setAgain} autocomplete="off" required /></Field></div>
+    <footer><button type="button" onClick={close}>Cancel</button><button class="main" disabled={d.busy || !name || !key || key !== again || !stick && !at || !!at && !print}>Set it up</button></footer></div></Dialog>;
 }
 

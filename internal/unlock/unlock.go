@@ -161,6 +161,20 @@ func typeable(k []byte) bool {
 	return len(k) >= 8 && len(k) <= 512 && utf8.Valid(k) && !bytes.ContainsFunc(k, func(r rune) bool { return !unicode.IsPrint(r) })
 }
 
+// Helper asks a helper for its fingerprint, which people have to confirm. at is its address
+// as it's used from then on.
+func (k *Keeper) Helper(address string) (at, print string, err error) {
+	u, err := url.Parse(strings.TrimSpace(address))
+	if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", "", no("the helper's address looks like http://HOST or http://HOST:PORT")
+	}
+	at = strings.TrimSuffix(u.String(), "/")
+	if print, err = k.h.Print(at); err != nil {
+		return "", "", no("the helper at %s can't be used: %v", at, err)
+	}
+	return at, print, nil
+}
+
 // Add makes a new way. notes are for the person who asked.
 func (k *Keeper) Add(w Want) (notes []string, err error) {
 	ws, _, err := k.Ways()
@@ -198,14 +212,9 @@ func (k *Keeper) Add(w Want) (notes []string, err error) {
 	x := Way{Name: w.Name, Made: k.Now().UTC().Truncate(time.Second)}
 	var parts [][]byte
 	if w.URL != "" {
-		u, err := url.Parse(w.URL)
-		if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-			return nil, no("the helper's address looks like http://HOST or http://HOST:PORT")
-		}
-		at := strings.TrimSuffix(u.String(), "/")
-		got, err := k.h.Print(at)
+		at, got, err := k.Helper(w.URL)
 		if err != nil {
-			return nil, no("the helper at %s can't be used: %v", at, err)
+			return nil, err
 		}
 		if w.Print != got {
 			return nil, no("the helper at %s says that its fingerprint is %s. Compare that with what the helper itself shows, and then give it here", at, got)
@@ -220,7 +229,7 @@ func (k *Keeper) Add(w Want) (notes []string, err error) {
 		}
 		x.Helper = &Helper{at, got, token}
 		parts = append(parts, []byte("helper"), secret)
-		if u.Scheme == "http" && w.Stick == "" && w.PIN == "" {
+		if strings.HasPrefix(at, "http://") && w.Stick == "" && w.PIN == "" {
 			notes = append(notes, "Nobody who listens on the network learns the key. But whoever takes the server away and can still reach the helper can open the storage, so switch the helper off after a theft")
 		}
 	}

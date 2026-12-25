@@ -1,5 +1,9 @@
 # Changes
 
+## Next
+
+- Encryption keys: a Tang server can be set up on the page. The window asked for "an address that gives a file" and had no place for the fingerprint of a server with http://, so it only worked on the command line. It now asks the Tang server for its fingerprint, and you confirm it. A PIN alone, which was refused anyway, can't be sent any more.
+
 ## 1.1.1
 
 - Management service: `arknas-manager` on the command line with a word it doesn't know, such as `help`, started the service a second time. That took the connection away from the first one, and when it ended, the pages didn't work until the service was started again. It now says what it is and ends. A second one is refused in any case, before it changes anything.

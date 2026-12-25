@@ -407,6 +407,10 @@ export interface Ask {
   trust?: boolean;
 }
 
+export interface AskHelper {
+  url: string;
+}
+
 export interface Assistant {
   offer: boolean;
   steps: AssistantStep[];
@@ -2567,6 +2571,11 @@ export interface HealthView {
   points: HealthPoint[];
   verdict: string;
   why?: string;
+}
+
+export interface HelperSeen {
+  fingerprint: string;
+  url: string;
 }
 
 export interface HistoryLine {

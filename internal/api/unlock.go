@@ -77,6 +77,32 @@ func (s *Server) addWay(_ http.ResponseWriter, q *http.Request) (any, error) {
 	return s.unlocking(notes)
 }
 
+// AskHelper names another device that runs Tang.
+type AskHelper struct {
+	URL string `json:"url"`
+}
+
+// HelperSeen is what it answered.
+type HelperSeen struct {
+	URL         string `json:"url"`
+	Fingerprint string `json:"fingerprint"` // the same that "tang-show-keys" shows there
+}
+
+func (s *Server) askHelper(_ http.ResponseWriter, q *http.Request) (any, error) {
+	var a AskHelper
+	if err := read(q, &a); err != nil {
+		return nil, err
+	}
+	if s.Unlock == nil {
+		return nil, errNoWays
+	}
+	at, print, err := s.Unlock.Helper(a.URL)
+	if err != nil {
+		return nil, err
+	}
+	return HelperSeen{at, print}, nil
+}
+
 func (s *Server) removeWay(_ http.ResponseWriter, q *http.Request) (any, error) {
 	if s.Unlock == nil {
 		return nil, errNoWays

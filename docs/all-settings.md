@@ -28,7 +28,7 @@ You don't have to change any of this to begin. The usual values are good for mos
 | UPS | A battery connected by USB, or through another computer that runs NUT or apcupsd, and when the server switches off |
 | Temperatures and fans | Sensors, and a curve for each fan |
 | Fine tuning | How much is kept in memory before it's written, and memory for connections |
-| Encryption keys | How encrypted disks are opened: a passphrase, a file, or another server |
+| Encryption keys | How encrypted disks are opened besides the passphrase: a USB stick, a Tang server, or either with a PIN |
 | Python | Sets of libraries for your own scripts |
 
 ## Network services
