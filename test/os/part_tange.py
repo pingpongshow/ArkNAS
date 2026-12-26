@@ -104,7 +104,8 @@ def tange(PC, Browser):
     check(until(lambda: len(boot()) == 36 and boot() != one, 700, 5), "then the server restarts"); p.v.up(600); p.ready(); two = boot()
     w = keys(); check(len(w["waiting"]) == 2 and not right(), f"and its storage is locked {w}")
     j = v("journalctl -b -u arknas-storage | grep waiting"); check("nothing was heard from TangE" in j, "people are told why " + j[-400:])
-    j = v("arknas array journal | tail -20; arknas pool list; arknas status"); check("unclean" not in j.lower() and "parity check" not in j.lower(), "it was a clean stop " + j[-500:])
+    j = v("arknas array journal")  # the check after the power cut above is in it too
+    last = j.rpartition("begin array stop")[2]; check("begin array start" in last and "begin parity check" not in last, "it was a clean stop " + last[-500:])
     # Opened by hand while TangE is still away: that may not lock it again.
     r = v(f"printf '{PHRASE}\\n' | arknas key open --passphrase 2>&1"); check(until(lambda: right(), 60), "the passphrase opens it " + r[-200:])
     time.sleep(420); check(boot() == two and right(), "and it stays open without TangE"); check("locked =" not in v("cat /etc/arknas/unlock.toml"), "the reason is gone")
