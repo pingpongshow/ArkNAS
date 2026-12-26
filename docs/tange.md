@@ -18,7 +18,7 @@
 2. Give the board a fixed address in your router. The server remembers it.
 3. On TangE's page, pair your phone and make a backup. Keep both the backup and its password away from this server.
 4. On TangE's page, add this server. It shows an address, `http://ADDRESS/s/ID`, and a heartbeat secret. The secret is shown only once, so leave that page open.
-5. In ArkNAS, open Settings, Encryption keys, "Set one up". Under "Tang server" enter that address with its `/s/ID`.
+5. In ArkNAS, open Settings, Encryption keys, "Set one up". Give it a name such as `tange`, with small letters, digits and hyphens. Under "Tang server" enter that address with its `/s/ID`.
 6. Press "Test the connection". Compare the key with the thumbprint that TangE shows for this server. Confirm it only if both are the same.
 7. Enter the heartbeat secret and the passphrase of the storage, and press "Set it up". Do this within 10 minutes. After that TangE only answers a server that checks in.
 8. Set up a second way as well, such as a USB stick that you keep elsewhere.
