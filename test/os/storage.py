@@ -649,7 +649,7 @@ def keys():
     v(f"blockdev --setrw /dev/{n} /dev/{n}1; dd if=/dev/zero of=/dev/{n}1 bs=1M count=16 conv=notrunc,fsync; blockdev --setro /dev/{n}; systemctl restart arknas-storage"); p.ready()
     r = p.do("pool open tank --key-file /run/new"); check(r != "", "a drive without its header can't be opened: " + r[:200])
     r = p.do("pool header restore tank --old DRIVEB --from /run/new-header --key-file /run/new"); check(r != "", "another drive's header is refused: " + r[:200])
-    must(p.do("pool header restore tank --old DRIVEA --from /run/new-header --key-file /run/new")); must(p.do("pool open tank --key-file /run/new")); check(right(), "with its header from the backup, every file is right")
+    must(p.do("pool header restore tank --old DRIVEA --from /run/new-header --key-file /run/new")); p.sure("pool open tank --key-file /run/new"); check(right(), "with its header from the backup, every file is right")
     k = v(FAULTS); check(k == "", f"no kernel faults {k}"); print(p.log()); p.v.off(); tang(False)
 
 
@@ -1298,6 +1298,12 @@ class Browser:
         self.o = urllib.request.build_opener(urllib.request.HTTPSHandler(context=c), urllib.request.HTTPCookieProcessor(self.jar))
 
     def __call__(self, method, path, body=None, wait=30):
+        r = self.once(method, path, body, wait); end = time.time() + 90
+        while path.startswith("/auth/") and r[0] == 0 and time.time() < end:  # just after a start, the pages may not be there yet
+            time.sleep(3); r = self.once(method, path, body, wait)
+        return r
+
+    def once(self, method, path, body, wait):
         import urllib.request, urllib.error
         t0 = time.time(); q = urllib.request.Request(self.at + "/api/v1" + path, method=method, headers=self.h, data=None if body is None else body if isinstance(body, bytes) else json.dumps(body).encode())
         try:
@@ -2436,12 +2442,15 @@ def afar():
     b("PUT", "/vpn", {"on": True, "address": "10.253.0.1/24", "port": 51820, "reach": "198.51.100.1"}); s, r = b("PUT", "/vpn/devices/Phone", {"may": "server", "new": True, "own_password": pw}); conf = r["text"]
     def wait(test, seconds=240):
         for _ in range(seconds // 3):
-            s, n = b("GET", "/notices"); l = {x["title"]: x for x in n["notices"]} if s == 200 else {}
+            s, n = b("GET", "/notices"); l = {x["title"]: x for x in sorted(n["notices"], key=lambda x: x["id"])} if s == 200 else {}
             if test(l): return l
             time.sleep(3)
         print("not as expected:", l); return l
     def on():
-        nonlocal b; p.on(); b = Browser(p); b("POST", "/auth/login", {"name": "anna", "password": pw})
+        nonlocal b; p.on(); b = Browser(p)
+        for _ in range(30):  # the pages may come a little later than SSH
+            if b("POST", "/auth/login", {"name": "anna", "password": pw})[0] == 200: break
+            time.sleep(3)
     p.v.kill(); on()
     l = wait(lambda l: any("waiting for its key" in t for t in l)); cut = next((x for t, x in l.items() if "went off" in t), None); lock = next((x for t, x in l.items() if "waiting for its key" in t), None)
     check(cut and cut["level"] == "warning" and lock and "safe" in lock["title"] and len(l) == 2, f"after a power cut people are told that it happened, and what waits {l}")
@@ -2451,7 +2460,10 @@ cat > /run/phone/wgp.conf <<'X'\n""" + re.sub("DNS = .*\n", "", conf).strip() + 
 c -X POST $u/auth/login -d '{"name":"anna","password":"long enough"}'; c $u/unlock; c -X POST $u/unlock -d '{"key":"wrong one"}'; c -X POST $u/unlock -d '{"key":"my passphrase"}'; cat /mnt/safe/file""", 200)
     check(r.endswith("kept") and '"waiting":["pool safe"]' in r and "No such file" in r, f"the phone unlocks it over the VPN, and only with the right passphrase {r[-900:]}")
     l = wait(lambda l: any("waiting for its key" in t and not x["lasts"] for t, x in l.items()), 240); check(any("waiting for its key" in t and not x["lasts"] for t, x in l.items()), "and that's over then")
-    v("systemctl restart arknas-manager"); time.sleep(6); p.v.off(); on(); l = wait(lambda l: any("waiting for its key" in t for t in l)); check("The server has started" in l and not any("went off" in t for t in l), f"after an ordinary restart nobody is worried {list(l)}")
+    v("systemctl restart arknas-manager"); time.sleep(20); old = {x["id"] for x in b("GET", "/notices")[1]["notices"]}; check(old, "they're kept"); p.v.off(); on()
+    # Earlier ones are kept over a restart, so only new ones count.
+    fresh = lambda l: {t: x for t, x in l.items() if x["id"] not in old}
+    l = fresh(wait(lambda l: any("waiting for its key" in t for t in fresh(l)))); check("The server has started" in l and not any("went off" in t for t in l), f"after an ordinary restart nobody is worried {list(l)}")
     k = v(FAULTS); check(k == "", f"no kernel faults {k}"); p.v.off()
 
 

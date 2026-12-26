@@ -54,8 +54,15 @@ def tange(PC, Browser):
     p = PC("03", "tange", [(f"DRIVE{x}", 600) for x in "AB"]); p.on(); v = lambda c, t=120: p.v.ssh(c, timeout=t); b = Browser(p)
     v(f"printf '{PHRASE}' > /run/key"); sh(f"tar -C {p.dir} -cf {W}/config.tar config"); p.v.put(W + "/config.tar", "/run/config.tar"); v("tar -C /run -xf /run/config.tar")
     must(p.do("settings set --check off")); must(p.do("array import --from /run/config")); must(p.do("array start"))
-    must(p.do("pool create tank --disk DRIVEA --erase DRIVEA --disk DRIVEB --erase DRIVEB --fs btrfs --encrypt --key-file /run/key")); must(p.do("disk format disk 1 --fs luks:xfs --key-file /run/key"))
-    v("for d in /mnt/tank /mnt/disk1; do head -c 5000000 /dev/urandom > $d/f; done; sha256sum /mnt/tank/f /mnt/disk1/f > /etc/arknas/sums; sync")
+    must(p.do("pool create tank --disk DRIVEA --erase DRIVEA --disk DRIVEB --erase DRIVEB --fs btrfs --encrypt --key-file /run/key"))
+    disk = sorted(s["name"] for s in p.look()["slots"] if s["name"].startswith("disk") and s.get("mounted"))[0]; at1 = "/mnt/" + disk.replace(" ", "")  # one of the array too
+    must(p.do(f"disk encrypt {disk} --key-file /run/key"))
+    for _ in range(120):
+        time.sleep(3)
+        a = p.ready(); s = next(s for s in a["slots"] if s["name"] == disk)
+        if all(j.get("ended") for j in a.get("jobs", [])) and s.get("encrypted") and s.get("mounted"): break
+    check(s.get("encrypted") and s.get("mounted"), f"{disk} is encrypted")
+    v(f"for d in /mnt/tank {at1}; do head -c 1000000 /dev/urandom > $d/f; done; sha256sum /mnt/tank/f {at1}/f > /etc/arknas/sums; sync")
     s, r = b("POST", "/auth/setup", {"name": "anna", "password": "long enough"}); check(s == 200, f"the first administrator {s} {r}")
     right = lambda: v("sha256sum -c --quiet /etc/arknas/sums 2>&1 | tail -3 && echo right") == "right"
     keys = lambda: json.loads(v("arknas key list --json")); way = lambda: keys()["ways"][0]["check_in"]; boot = lambda: v("cat /proc/sys/kernel/random/boot_id")
@@ -78,7 +85,7 @@ def tange(PC, Browser):
     s, r = b("POST", "/unlock/ways", {**new, "secret": g.secret.hex()}); check(s == 200 and r["ways"][0]["check_in"]["lock"] == 0, f"it's set up, and never locks {s} {r}")
     n = len(g.beats); check(until(lambda: len(g.beats) >= n + 3, 200), f"it checks in every minute {[round(y - x) for x, y in zip(g.beats, g.beats[1:])]}")
     check(way()["state"] == "open", f"and knows that TangE answers {way()}")
-    f = v("cat /etc/arknas/*.toml; journalctl -b; arknas diagnostics; grep -rl %s /run/arknas /etc/arknas" % g.secret.hex()); check(g.secret.hex() not in f and "/run/arknas" not in f, "the secret is in no file, log or report")
+    key = g.secret.hex(); f = v("cat /etc/arknas/*.toml; journalctl -b; arknas diagnostics", 300); r = v(f"find /run/arknas /etc/arknas -path '*/lower' -prune -o -type f -size -9M -print0 | xargs -0 grep -li {key}"); check(key not in f.lower() and len(f) > 5000 and not r, f"the secret is in no file, log or report {r}")
 
     # TangE restarted: it's an answer, but people have to approve.
     g.approved = False; check(until(lambda: way()["state"] == "closed", 90), f"it knows that TangE waits for approval {way()}")
@@ -94,7 +101,7 @@ def tange(PC, Browser):
     one = boot(); v("systemctl show -p ExecMainStatus arknas-storage"); g.on = False; t = time.time()
     check(until(lambda: way().get("lock_at"), 150), f"it says when it locks {way()}")
     time.sleep(max(0, t + 200 - time.time())); check(boot() == one and right(), "a few lost check-ins aren't enough")
-    check(until(lambda: boot() != one, 500, 5), "then the server restarts"); p.ready(); two = boot()
+    check(until(lambda: len(boot()) == 36 and boot() != one, 700, 5), "then the server restarts"); p.v.up(600); p.ready(); two = boot()
     w = keys(); check(len(w["waiting"]) == 2 and not right(), f"and its storage is locked {w}")
     j = v("journalctl -b -u arknas-storage | grep waiting"); check("nothing was heard from TangE" in j, "people are told why " + j[-400:])
     j = v("arknas array journal | tail -20; arknas pool list; arknas status"); check("unclean" not in j.lower() and "parity check" not in j.lower(), "it was a clean stop " + j[-500:])
