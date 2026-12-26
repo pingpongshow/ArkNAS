@@ -6,7 +6,6 @@ pools 4bfc8bb786e4 2026-12-13
 storage-nets 483bab18ee21 2026-12-13
 storage-doors 32289e3528d8 2026-12-13
 storage-homes 4d921e5c8b7b 2026-12-13
-storage-afar c2629df58ede 2026-12-13
 storage-recrypt 576629027d39 2026-12-13
 storage-cores d9b28e744f65 2026-12-13
 storage-inner 21869abfabaa 2026-12-13
@@ -101,3 +100,5 @@ storage-gpus bfa5bc3856e4 2026-12-22
 storage-appformat 8e176d40e5df 2026-12-22
 storage-alone 54eead39044e 2026-12-24
 storage-pages 7bab70315e4f 2026-12-24
+storage-tange abacb81d5507 2026-12-25
+storage-afar e9bc7b65fdfd 2026-12-25

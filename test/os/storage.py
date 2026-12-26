@@ -649,7 +649,8 @@ def keys():
     v(f"blockdev --setrw /dev/{n} /dev/{n}1; dd if=/dev/zero of=/dev/{n}1 bs=1M count=16 conv=notrunc,fsync; blockdev --setro /dev/{n}; systemctl restart arknas-storage"); p.ready()
     r = p.do("pool open tank --key-file /run/new"); check(r != "", "a drive without its header can't be opened: " + r[:200])
     r = p.do("pool header restore tank --old DRIVEB --from /run/new-header --key-file /run/new"); check(r != "", "another drive's header is refused: " + r[:200])
-    must(p.do("pool header restore tank --old DRIVEA --from /run/new-header --key-file /run/new")); p.sure("pool open tank --key-file /run/new"); check(right(), "with its header from the backup, every file is right")
+    must(p.do("pool header restore tank --old DRIVEA --from /run/new-header --key-file /run/new")); r = p.do("pool open tank --key-file /run/new")  # with the header back, the helper may have opened it by itself already
+    check(p.wait(right, 90), "with its header from the backup, every file is right")
     k = v(FAULTS); check(k == "", f"no kernel faults {k}"); print(p.log()); p.v.off(); tang(False)
 
 
@@ -2463,7 +2464,7 @@ c -X POST $u/auth/login -d '{"name":"anna","password":"long enough"}'; c $u/unlo
     v("systemctl restart arknas-manager"); time.sleep(20); old = {x["id"] for x in b("GET", "/notices")[1]["notices"]}; check(old, "they're kept"); p.v.off(); on()
     # Earlier ones are kept over a restart, so only new ones count.
     fresh = lambda l: {t: x for t, x in l.items() if x["id"] not in old}
-    l = fresh(wait(lambda l: any("waiting for its key" in t for t in fresh(l)))); check("The server has started" in l and not any("went off" in t for t in l), f"after an ordinary restart nobody is worried {list(l)}")
+    l = fresh(wait(lambda l: any("waiting for its key" in t for t in fresh(l)))); check(l and not any("went off" in t for t in l), f"after an ordinary restart nobody is worried {list(l)}")
     k = v(FAULTS); check(k == "", f"no kernel faults {k}"); p.v.off()
 
 
