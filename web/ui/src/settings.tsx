@@ -162,10 +162,11 @@ function Limit({ way, close, done }: { way: T.Way; close: () => void; done: (u: 
 function NewWay({ close, done }: { close: () => void; done: (u: T.Unlocking) => void }) {
   const sticks = useGet<T.UnlockStick[]>("/unlock/sticks"), d = useDo();
   const [name, setName] = useState(""), [key, setKey] = useState(""), [again, setAgain] = useState(""), [stick, setStick] = useState(""), [url, setUrl] = useState(""), [seen, look] = useState<T.HelperSeen>(), [print, setPrint] = useState(""), [pin, setPin] = useState(""), [secret, setSecret] = useState(""), ask = useDo();
+  const fine = /^[a-z0-9][a-z0-9-]{0,31}$/.test(name), rule = word("Small letters, digits and hyphens.");
   const at = url.trim(), own = /\/s\/[a-z2-9]{8}\/?$/.test(at), test = () => ask.go(async () => { setPrint(""); look(await call<T.HelperSeen>("POST", "/unlock/helper", { url: at })); });
   return <Dialog title="Another way to open encrypted storage" close={close} submit={() => d.go(async () => done(await call<T.Unlocking>("POST", "/unlock/ways", { name, key, again, stick: stick || undefined, url: at || undefined, fingerprint: print || undefined, pin: pin || undefined, secret: own ? secret.trim() : undefined })))}><div class="stack"><Wrong error={d.error} />
     <p>Choose one or more parts. All that you choose are needed then.</p>
-    <Field label="Name"><Text value={name} set={setName} autofocus required /></Field>
+    <Field label="Name" help={name && !fine ? <span class="bad">{rule}</span> : rule}><Text value={name} set={s => setName(s.toLowerCase())} autofocus required maxLength={32} placeholder="tange" /></Field>
     <Field label="USB stick" help="A small file is written to it. Nothing else on it changes."><Select value={stick} set={setStick} of={[["", word("none")], ...(sticks.data ?? []).filter(s => !s.refuse).map(s => [s.serial, `${s.model} ${s.label ?? ""}`] as [string, string])]} /></Field>
     <Field label="Tang server" help="Another device in your network that runs Tang, such as http://192.168.1.20"><Text value={url} set={u => { setUrl(u); look(undefined); setPrint(""); }} inputMode="url" autocomplete="off" /></Field>
     <p key="tange" class="small soft">It can be a small ESP32 board with <a href="https://github.com/pingpongshow/TangE" target="_blank" rel="noreferrer">TangE</a>. Add this server on TangE's page first, then enter the address and the secret from there.</p>
@@ -176,6 +177,6 @@ function NewWay({ close, done }: { close: () => void; done: (u: T.Unlocking) => 
       {own && <Field label="Heartbeat secret" help="TangE shows it once, when you add a server there. With it, this server checks in every minute, and TangE refuses it after an absence."><Text class="mono" value={secret} set={setSecret} autocomplete="off" required /></Field>}</div>}
     <div key="pin"><Field label="PIN"><Text type="password" value={pin} set={setPin} autocomplete="off" /></Field></div>
     <div key="passphrase" class="two"><Field label="Passphrase of the storage"><Text type="password" value={key} set={setKey} autocomplete="off" required /></Field><Field label="Once more"><Text type="password" value={again} set={setAgain} autocomplete="off" required /></Field></div>
-    <footer><button type="button" onClick={close}>Cancel</button><button class="main" disabled={d.busy || !name || !key || key !== again || !stick && !at || !!at && !print || own && !secret.trim()}>Set it up</button></footer></div></Dialog>;
+    <footer><button type="button" onClick={close}>Cancel</button><button class="main" disabled={d.busy || !fine || !key || key !== again || !stick && !at || !!at && !print || own && !secret.trim()}>Set it up</button></footer></div></Dialog>;
 }
 

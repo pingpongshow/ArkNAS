@@ -457,3 +457,21 @@ func TestRoom(t *testing.T) {
 		}
 	}
 }
+
+// A pool that was only found gives up its name with its drives, but not while a drive of it stays.
+func TestCreateAgain(t *testing.T) {
+	w, m := newToy(t)
+	tree := fsprobe.Vdev{Type: "mirror", GUID: 9, Children: leaves(1, 2)}
+	w.drives = []Drive{drive(0, zfs(1, 9, tree, 1, "")), drive(1, zfs(2, 9, tree, 1, "")), drive(2)}
+	a := Args{Name: "tank", FS: "zfs", Disks: []string{"SER0000"}, Erase: []string{"SER0000"}}
+	refuses(t, do(m, CmdCreate, a), "already")
+	a.Disks, a.Profile = []string{"SER0000", "SER0001"}, "mirror"
+	refuses(t, do(m, CmdCreate, a), "may be lost")
+	a.Erase = a.Disks
+	p, err := m.Plan(CmdCreate, a)
+	must(t, err)
+	if len(p.Erases) != 2 {
+		t.Errorf("%+v", p)
+	}
+	refuses(t, do(m, CmdCreate, Args{Name: "tank", FS: "zfs", Disks: []string{"SER0002"}}), "already")
+}

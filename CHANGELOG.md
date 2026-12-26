@@ -1,5 +1,10 @@
 # Changes
 
+## Not released yet
+
+- Encryption keys: the field for the name says which characters it takes, checks them while you type, and turns capital letters into small ones.
+- A new pool can have the name of an old one that is still on the drives you erase for it. Until now it was refused with "there is a pool named … already".
+
 ## 1.2.0
 
 - **TangE:** ArkNAS now works fully with [TangE](https://github.com/pingpongshow/TangE), a Tang server on a small ESP32 board. It checks in once a minute, so TangE notices when the server was away and refuses to unlock it until you approve. Add the server on TangE's page, then enter its address and heartbeat secret under Settings, Encryption keys. You get an alert when TangE waits for your approval or doesn't answer. There is a new guide, [Unlock with TangE](docs/tange.md).

@@ -221,8 +221,7 @@ func (m *Manager) planCreate(a Args) (*draft, error) {
 	m.mu.Lock()
 	pools, known := slices.Clone(m.pools), slices.Clone(m.saved)
 	m.mu.Unlock()
-	if slices.ContainsFunc(known, func(s Saved) bool { return s.Name == a.Name }) ||
-		slices.ContainsFunc(pools, func(p Pool) bool { return p.FS == "zfs" && zpool(&p) == a.Name }) {
+	if slices.ContainsFunc(known, func(s Saved) bool { return s.Name == a.Name }) {
 		return no("there is a pool named %s already", a.Name)
 	}
 	if a.FS == "" {
@@ -239,6 +238,14 @@ func (m *Manager) planCreate(a Args) (*draft, error) {
 	bs, err := m.blanks(CmdCreate, a, d)
 	if err != nil {
 		return nil, err
+	}
+	// A pool that was only found on the drives may have the same name if nothing of it is left afterwards.
+	for _, p := range pools {
+		if p.FS == "zfs" && zpool(&p) == a.Name && (p.Listed || len(p.Missing) > 0 || slices.ContainsFunc(p.Devices, func(x Device) bool {
+			return !slices.ContainsFunc(bs, func(b *Blank) bool { return b.Name == x.Drive })
+		})) {
+			return no("there is a pool named %s already", a.Name)
+		}
 	}
 	profile := a.Profile
 	if profile == "" {
