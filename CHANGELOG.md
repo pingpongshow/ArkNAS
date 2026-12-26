@@ -6,6 +6,7 @@
 - A new pool can have the name of an old one that is still on the drives you erase for it. Until now it was refused with "there is a pool named … already".
 - ZFS pools: a complete scrub that another system or a person began counts too, for encrypting a pool and for when the next one is due. Until now, ArkNAS only knew its own, and asked for another one.
 - ZFS pools taken over from Unraid: ArkNAS reads from the drives whether a pool is a mirror or RAID-Z if the settings don't say it. Until now such a pool was shown without its protection, and encrypting it was refused.
+- Messages about check-ins with TangE are translated into all languages.
 
 ## 1.2.0
 
