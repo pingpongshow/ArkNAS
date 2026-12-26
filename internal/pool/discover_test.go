@@ -197,3 +197,41 @@ func TestGroupsWithoutLabel(t *testing.T) {
 		t.Error("one of two in a mirror is there, so the pool should be degraded:", p.Problems, p.Missing)
 	}
 }
+
+// The kind of a ZFS pool is on its drives, also if the settings don't say it.
+func TestKind(t *testing.T) {
+	group := func(typ string, parity uint64, from, n int) fsprobe.Vdev {
+		return fsprobe.Vdev{Type: typ, Parity: parity, GUID: uint64(from + 100), Children: leaves(from, n)}
+	}
+	z1, z2, two, more := group("raidz", 1, 1, 4), group("raidz", 2, 1, 4), group("mirror", 0, 1, 2), group("mirror", 0, 3, 2)
+	alone := func(n uint64) fsprobe.Vdev { return fsprobe.Vdev{Type: "disk", GUID: n} }
+	for name, x := range map[string]struct {
+		trees []fsprobe.Vdev
+		says  string
+		want  string
+	}{
+		"raidz1":          {[]fsprobe.Vdev{z1, z1, z1, z1}, "", "raidz1"},
+		"raidz2":          {[]fsprobe.Vdev{z2, z2, z2, z2}, "", "raidz2"},
+		"one is missing":  {[]fsprobe.Vdev{z1, z1, z1}, "", "raidz1"},
+		"mirror":          {[]fsprobe.Vdev{two, two}, "", "mirror"},
+		"two mirrors":     {[]fsprobe.Vdev{two, two, more, more}, "", "mirror"},
+		"alone":           {[]fsprobe.Vdev{alone(1)}, "", ""},
+		"striped":         {[]fsprobe.Vdev{alone(1), alone(2)}, "", ""},
+		"mirror and disk": {[]fsprobe.Vdev{two, two, alone(3)}, "", ""},
+		"settings say it": {[]fsprobe.Vdev{z1, z1, z1, z1}, "raidz1", "raidz1"},
+	} {
+		var ds []Drive
+		var ns []int
+		tops := map[uint64]bool{}
+		for _, v := range x.trees {
+			tops[v.GUID] = true
+		}
+		for i, v := range x.trees {
+			ds, ns = append(ds, drive(i+1, zfs(uint64(i+1), v.GUID, v, uint64(len(tops)), ""))), append(ns, i+1)
+		}
+		ps := Arrange(ds, []unraidcfg.Pool{{Name: "tank", FSType: "zfs", Profile: x.says, UUID: "77", DiskIDs: ids(ns...)}})
+		if len(ps) != 1 || ps[0].Profile != x.want {
+			t.Errorf("%s: want %q, got %+v", name, x.want, ps)
+		}
+	}
+}

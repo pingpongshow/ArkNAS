@@ -241,9 +241,35 @@ func Arrange(drives []Drive, cfg []unraidcfg.Pool) []Pool {
 		out = append(out, *extra[k])
 	}
 	for i := range out {
+		if p := &out[i]; p.Profile == "" { // settings from Unraid may not say it
+			p.Profile = p.kind()
+		}
 		out[i].check()
 	}
 	return out
+}
+
+// kind is how a ZFS pool protects its files, as its drives say: "mirror", "raidz1" and so on.
+// It's empty for a single drive, for several without protection, and for groups that differ.
+func (p *Pool) kind() (kind string) {
+	for i, d := range p.data() {
+		z := d.Info.ZFS
+		if z == nil {
+			return ""
+		}
+		k := ""
+		switch z.Tree.Type {
+		case "mirror":
+			k = "mirror"
+		case "raidz":
+			k = fmt.Sprintf("raidz%d", max(z.Tree.Parity, 1))
+		}
+		if k == "" || i > 0 && k != kind {
+			return ""
+		}
+		kind = k
+	}
+	return kind
 }
 
 type member struct{ id, role string }

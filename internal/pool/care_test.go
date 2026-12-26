@@ -135,7 +135,7 @@ func TestScrubElsewhere(t *testing.T) {
 		a, _ := newToy(t)
 		w := &renewer{toy: a, tree: []uint64{11, 12, 13}, on: []uint64{11, 12, 13}, crypt: make([]bool, 3),
 			open: make([]bool, 3), full: []bool{true, true, true}, empty: make([]bool, 3), next: 20, least: 2}
-		x := Saved{Name: "tank", FS: "zfs", UUID: "77", Start: true, Profile: "raidz1", Scrub: s, Since: now}
+		x := Saved{Name: "tank", FS: "zfs", UUID: "77", Start: true, Scrub: s, Since: now} // no profile, as after Unraid
 		for _, id := range ids(1, 2, 3) {
 			x.Drives = append(x.Drives, SavedDrive{ID: id})
 		}
