@@ -132,6 +132,7 @@ function Second({ close }: { close: () => void }) {
 function Keys({ me }: Page) {
   const u = useGet<T.Unlocking>("/unlock"), [box, open] = useState(false), [gone, end] = useState<T.Way>(), change = me.can.includes("storage:change");
   return <><p>Other ways to unlock encrypted storage at start, such as a USB key file.</p>
+    <p class="small soft">No Tang server yet? TangE turns a small ESP32 board into one: <Link to="/tools/guides/tange">Guide</Link>, <a href="https://github.com/pingpongshow/TangE" target="_blank" rel="noreferrer">TangE on GitHub</a></p>
     {u.data?.notes?.map(n => <Note key={n} kind="warn">{sentence(n)}</Note>)}<Wrong error={u.error} />
     <Card flat title="Ways to open it" right={change && <button onClick={() => open(true)}>Set one up</button>}>{u.data?.ways.length ? <table><thead><tr><th>Name</th><th>Needs</th><th /></tr></thead><tbody>{u.data.ways.map(w => <tr key={w.name}><td><strong>{w.name}</strong>{w.error && <div class="small bad">{sentence(w.error)}</div>}</td><td>{listed([w.usb && `the USB stick ${w.usb.stick}`, w.helper && `the server at ${w.helper.url}`, w.pin && "a PIN"].filter(Boolean))}</td><td class="act">{change && <button class="quiet" onClick={() => end(w)}>Remove</button>}</td></tr>)}</tbody></table> : <div class="in soft">Only the passphrase.</div>}</Card>
     {box && <NewWay close={() => open(false)} done={x => { u.set(x); open(false); }} />}
@@ -147,9 +148,10 @@ function NewWay({ close, done }: { close: () => void; done: (u: T.Unlocking) => 
     <Field label="Name"><Text value={name} set={setName} autofocus required /></Field>
     <Field label="USB stick" help="A small file is written to it. Nothing else on it changes."><Select value={stick} set={setStick} of={[["", word("none")], ...(sticks.data ?? []).filter(s => !s.refuse).map(s => [s.serial, `${s.model} ${s.label ?? ""}`] as [string, string])]} /></Field>
     <Field label="Tang server" help="Another device in your network that runs Tang, such as http://192.168.1.20"><Text value={url} set={u => { setUrl(u); look(undefined); setPrint(""); }} inputMode="url" autocomplete="off" /></Field>
+    <p key="tange" class="small soft">It can be a small ESP32 board with <a href="https://github.com/pingpongshow/TangE" target="_blank" rel="noreferrer">TangE</a>. Enter its shared address, without /s/.</p>
     {at && <div key="tang" class="stack"><Wrong error={ask.error} />
       {!seen && <div class="row"><button type="button" disabled={ask.busy} onClick={test}>{ask.busy ? "Connects …" : "Test the connection"}</button></div>}
-      {seen && !print && <Note><strong>Is this the right server?</strong><p>It says that its key is:</p><p class="mono wraps">{seen.fingerprint}</p><p class="small soft">You see the same on that server with the command <span class="mono">tang-show-keys</span>. Once you confirm it, no other server can take its place.</p><button type="button" class="main" onClick={() => setPrint(seen.fingerprint)}>Yes, that's it</button></Note>}
+      {seen && !print && <Note><strong>Is this the right server?</strong><p>It says that its key is:</p><p class="mono wraps">{seen.fingerprint}</p><p class="small soft">You see the same on that server with the command <span class="mono">tang-show-keys</span>, or on TangE's page. Once you confirm it, no other server can take its place.</p><button type="button" class="main" onClick={() => setPrint(seen.fingerprint)}>Yes, that's it</button></Note>}
       {print && <div class="row"><Tag kind="good">its key is confirmed</Tag></div>}</div>}
     <div key="pin"><Field label="PIN"><Text type="password" value={pin} set={setPin} autocomplete="off" /></Field></div>
     <div key="passphrase" class="two"><Field label="Passphrase of the storage"><Text type="password" value={key} set={setKey} autocomplete="off" required /></Field><Field label="Once more"><Text type="password" value={again} set={setAgain} autocomplete="off" required /></Field></div>

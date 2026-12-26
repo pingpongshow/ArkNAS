@@ -19,6 +19,7 @@ The same guides are built into the system, under Tools, Guides, so they can be r
 | Guide | What's in it |
 |---|---|
 | [Storage](storage.md) | Array, pools, shares, the mover, ZFS datasets and snapshots |
+| [Unlock with TangE](tange.md) | A small ESP32 board that helps encrypted storage open at home |
 | [Apps and templates](apps.md) | Install programs, every container setting, templates and Compose |
 | [Virtual machines](vms.md) | Make, run and copy machines, and pass hardware to them |
 | [Plugins](plugins.md) | Nvidia driver, Intel and AMD graphics tools, Tailscale |

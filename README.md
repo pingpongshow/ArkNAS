@@ -20,7 +20,7 @@ No paid tiers, licence keys or drive limits.
 - **Backups:** versioned, encrypted backups to USB drives, other servers and clouds, with ransomware protection.
 - **Safe updates:** two system copies on the stick. A new version runs on trial and rolls back by itself if it fails, and settings move between versions in both directions.
 - **A home page for the household:** your apps on one page, with themes, for everyone at home.
-- **Security:** roles, second factor, HTTPS, SSH keys, API keys, firewall, WireGuard and Tailscale. Updates, plugins and kernel modules are signed.
+- **Security:** roles, second factor, HTTPS, SSH keys, API keys, firewall, WireGuard and Tailscale. Encrypted storage opens with a passphrase, a USB stick or a Tang server, such as [TangE](https://github.com/pingpongshow/TangE) on a small ESP32 board. Updates, plugins and kernel modules are signed.
 - **Moving from Unraid:** reads the Unraid stick and takes over array, pools, shares, users, containers, VMs, VPN and backup jobs, without copying or formatting.
 
 | | |
@@ -44,7 +44,7 @@ The pictures show a demo server with invented names and files. More are in the [
 | [First steps](docs/first-steps.md) | [Virtual machines](docs/vms.md) | [Updates](docs/updates.md) |
 | [Move from Unraid](docs/from-unraid.md) | [Back up your files](docs/backups.md) | [Accounts and security](docs/security.md) |
 | [Go back to Unraid](docs/back-to-unraid.md) | [Reach it from away](docs/away.md) | [Every settings page](docs/all-settings.md) |
-| | [Plugins](docs/plugins.md) | |
+| | [Plugins](docs/plugins.md) | [Unlock encrypted storage with TangE](docs/tange.md) |
 
 The guides are also built into the system, under Tools, Guides. For developers: [write a plugin](docs/write-a-plugin.md), [add a program to the list](docs/add-an-app.md).
 

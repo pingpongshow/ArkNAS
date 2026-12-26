@@ -2,6 +2,7 @@
 
 ## Next
 
+- **TangE:** a guide for unlocking encrypted storage with [TangE](https://github.com/pingpongshow/TangE), a Tang server on a small ESP32 board, with links next to "Tang server" under Encryption keys. ArkNAS doesn't send TangE's check-ins yet, so use its shared address.
 - Encryption keys: a Tang server can be set up on the page. The window asked for "an address that gives a file" and had no place for the fingerprint of a server with http://, so it only worked on the command line. It now asks the Tang server for its fingerprint, and you confirm it. A PIN alone, which was refused anyway, can't be sent any more.
 
 ## 1.1.1

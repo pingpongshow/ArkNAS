@@ -16,6 +16,7 @@ import trouble from "../../../docs/trouble.md";
 import write from "../../../docs/write-a-plugin.md";
 import addApp from "../../../docs/add-an-app.md";
 import storage from "../../../docs/storage.md";
+import tange from "../../../docs/tange.md";
 import vms from "../../../docs/vms.md";
 import security from "../../../docs/security.md";
 import updates from "../../../docs/updates.md";
@@ -47,6 +48,7 @@ const all: [string, string, string, string][] = [
   ["trial", trial, "search", "On a PC with Windows, or on a server that you already use. And what to look at."],
   ["first-steps", first, "check", "Storage, shares, people, notifications and programs, one after the other."],
   ["storage", storage, "disk", "Array, pools, shares, the mover, ZFS datasets and snapshots."],
+  ["tange", tange, "key", "A small ESP32 board that helps encrypted storage open at home."],
   ["vms", vms, "screens", "Make, run and copy virtual machines, and give them hardware."],
   ["security", security, "key", "Users and roles, second factor, HTTPS, SSH, API keys and the firewall."],
   ["updates", updates, "history", "System updates on trial, going back, plugins and containers."],
