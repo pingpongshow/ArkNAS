@@ -45,6 +45,9 @@ type Change struct {
 	// Device is how the filesystem calls the old drive: Btrfs' number or ZFS' GUID.
 	Device string `toml:"device,omitempty"`
 	Stage  string `toml:"stage,omitempty"` // of a change of encryption; see recrypt.go
+
+	// Clear are the drives whose free space still has what was there before the encryption.
+	Clear []string `toml:"clear,omitempty"`
 }
 
 func (c *Change) String() string {
@@ -56,6 +59,9 @@ func (c *Change) String() string {
 	case "remove":
 		return "emptying " + c.Old + " before it leaves the pool"
 	case "encrypt":
+		if c.Stage == stageClear {
+			return "overwriting its free space, the last step of its encryption"
+		}
 		return "encrypting it"
 	case "decrypt":
 		return "taking its encryption away"

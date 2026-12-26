@@ -527,6 +527,9 @@ type vdev struct {
 	Read  json.Number     `json:"read_errors"`
 	Write json.Number     `json:"write_errors"`
 	Bad   json.Number     `json:"checksum_errors"`
+	Clear string          `json:"init_state"` // of "zpool initialize"
+	Ready json.Number     `json:"initialized"`
+	Whole json.Number     `json:"to_initialize"`
 	Under map[string]vdev `json:"vdevs"`
 }
 
@@ -566,7 +569,7 @@ func (s *zstatus) when() (began, ended time.Time) {
 }
 
 func (l *Linux) zstatus(p *Pool) (*zstatus, error) {
-	out, err := tool("zpool", "status", "-P", "-j", "--json-int", zpool(p))
+	out, err := tool("zpool", "status", "-i", "-P", "-j", "--json-int", zpool(p))
 	if err != nil {
 		return nil, err
 	}

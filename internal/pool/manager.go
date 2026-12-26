@@ -134,6 +134,8 @@ type Host interface {
 	Clean(p *Pool) error                            // removes what remains on a closed one
 	Fit(p *Pool) error                              // is there room for headers in a ZFS pool?
 	Renew(p *Pool, c *Change, key luks.Secret) error
+	Rest(p *Pool, id string) bool                  // does old data stay in the free space of a drive after Renew?
+	Clear(p *Pool, ids []string) (Progress, error) // overwrites the free space of these drives. Failed: the pool isn't whole
 	Fill(p *Pool, c *Change, key luks.Secret) error
 	Forget(p *Pool) error // resets the counts of errors
 	CanTrim(p *Pool) bool

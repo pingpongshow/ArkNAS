@@ -2,6 +2,8 @@ package pool
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 	"testing"
 
 	"arrayinspect/internal/fsprobe"
@@ -16,7 +18,9 @@ type renewer struct {
 	crypt []bool
 	open  []bool
 	full  []bool // it has all files
-	empty []bool // it was emptied completely
+	empty []bool // it was prepared completely
+	clean []bool // nothing old is left in its free space
+	bad   bool   // a drive fails while the free space is overwritten
 	busy  string
 	next  uint64
 	least int // so many full drives are needed
@@ -143,6 +147,24 @@ func (w *renewer) Fill(p *Pool, c *Change, k luks.Secret) error {
 	w.step()
 	return nil
 }
+func (w *renewer) Clear(p *Pool, ids []string) (Progress, error) {
+	for i := range w.full {
+		if !w.full[i] || !w.crypt[i] || w.on[i] == 0 {
+			w.t.Fatal("the free space comes before the pool is whole")
+		}
+	}
+	if w.bad {
+		return Progress{State: Failed}, nil
+	}
+	w.step()
+	for _, id := range ids {
+		if i := w.i(id); !w.clean[i] {
+			w.clean[i] = true
+			return Progress{State: Running}, nil
+		}
+	}
+	return Progress{State: Done}, nil
+}
 func (w *renewer) Progress(p *Pool, c *Change) (g Progress, err error) {
 	w.step()
 	g.State = Waiting
@@ -179,7 +201,7 @@ func TestRenewCut(t *testing.T) {
 			for at, ended := 1, false; !ended; at++ {
 				a, _ := newToy(t)
 				w := &renewer{toy: a, tree: []uint64{11, 12, 13}, on: []uint64{11, 12, 13}, crypt: []bool{!encrypt, !encrypt, !encrypt},
-					open: make([]bool, 3), full: []bool{true, true, true}, empty: make([]bool, 3), next: 20, least: 2}
+					open: make([]bool, 3), full: []bool{true, true, true}, empty: make([]bool, 3), clean: make([]bool, 3), next: 20, least: 2}
 				s := Saved{Name: "tank", FS: "zfs", UUID: "77", Vault: !encrypt, Start: true, Profile: "raidz1", Scrub: &Scrub{Outcome: "finished", Ended: New(a).Now()}}
 				for _, id := range ids(1, 2, 3) {
 					s.Drives = append(s.Drives, SavedDrive{ID: id})
@@ -253,7 +275,7 @@ func TestRenewCut(t *testing.T) {
 					t.Fatalf("%s cut at %d (power %v): %+v %+v", cmd, at, power, w.stored[0], p)
 				}
 				for i := range w.on {
-					if w.crypt[i] != encrypt || !w.full[i] || !w.empty[i] {
+					if w.crypt[i] != encrypt || !w.full[i] || !w.empty[i] || w.clean[i] != encrypt {
 						t.Fatalf("%s cut at %d (power %v): drive %d: %+v", cmd, at, power, i, w)
 					}
 				}
@@ -261,4 +283,54 @@ func TestRenewCut(t *testing.T) {
 		}
 	}
 	t.Logf("%d cuts", cuts)
+}
+
+// What 1.2.1 or older began goes on in the new order. It overwrote whole drives, so the
+// free space of those that it had ended isn't overwritten again.
+func TestRenewOlder(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		stage string
+		old   string
+		bad   bool
+		clean []bool
+		news  string
+	}{
+		{"between two drives", stageRun, "", false, []bool{false, true, true}, "encrypting it has ended. Back up the headers of its drives now"},
+		{"while the second is emptied", stageRenew, "2", false, []bool{false, true, true}, "encrypting it has ended. Back up the headers of its drives now"},
+		{"and a drive fails at the end", stageRun, "", true, []bool{false, false, false}, "encrypting it has ended. Back up the headers of its drives now. Its free space wasn't overwritten completely, so old data may still be readable there"},
+	} {
+		a, _ := newToy(t)
+		w := &renewer{toy: a, tree: []uint64{11, 12, 13}, on: []uint64{11, 12, 13}, crypt: []bool{true, false, false},
+			open: make([]bool, 3), full: []bool{true, true, true}, empty: make([]bool, 3), clean: make([]bool, 3), next: 20, least: 2, bad: c.bad}
+		x := &Change{What: "encrypt", Profile: "raidz1", Stage: c.stage}
+		if c.old != "" {
+			x.Old = ids(2)[0]
+			x.New, x.Device = []string{x.Old}, "12"
+			w.on[1], w.full[1], w.crypt[1] = 0, false, true
+		}
+		s := Saved{Name: "tank", FS: "zfs", UUID: "77", Start: true, Profile: "raidz1", Change: x}
+		for _, id := range ids(1, 2, 3) {
+			s.Drives = append(s.Drives, SavedDrive{ID: id})
+		}
+		w.stored, w.ours = []Saved{s}, true
+		m := New(w)
+		m.Boot(true)
+		must(t, do(m, CmdOpen, Args{Name: "tank", Key: luks.Secret(toyKey)}))
+		news := ""
+		for range 60 {
+			n, err := m.Tick()
+			must(t, err)
+			news += strings.Join(n, "")
+			if m.changing("tank") == nil {
+				break
+			}
+		}
+		if ch := m.changing("tank"); ch != nil || !w.stored[0].Vault || !slices.Equal(w.clean, c.clean) || !slices.Equal(w.crypt, []bool{true, true, true}) {
+			t.Errorf("%s: %+v, clean %v, encrypted %v", c.name, ch, w.clean, w.crypt)
+		}
+		if news != "pool tank: "+c.news {
+			t.Errorf("%s: %q", c.name, news)
+		}
+	}
 }

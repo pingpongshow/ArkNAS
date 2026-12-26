@@ -30,6 +30,7 @@ class PC:
     mem = 3072
     cards = 1
     slow = 0  # bytes per second of the extra drives
+    nvme = False  # the extra drives wipe themselves, and return zeros afterwards
     all_slow = False  # the array disks too
     first = ""  # the serial number of a drive from which the computer starts, before the stick
     firmware = "bios"
@@ -42,6 +43,8 @@ class PC:
             if i % 6 == 0:
                 extra += ["-device", f"ich9-ahci,id=c{i // 6}"]
             slow = f",throttling.bps-total={self.slow}" if self.slow and (self.all_slow or not serial.startswith("T")) else ""
+            if self.nvme and not serial.startswith("T"):
+                extra += ["-drive", f"if=none,id=a{i},file={f},format=raw,discard=unmap,detect-zeroes=unmap{slow}", "-device", f"nvme,drive=a{i},serial={serial}"]; continue
             extra += ["-drive", f"if=none,id=a{i},file={f},format=raw{slow}{',discard=unmap' if self.ssd else ''}", "-device", f"ide-hd,drive=a{i},bus=c{i // 6}.{i % 6},serial={serial}" + (",rotation_rate=1" if self.ssd else "") + (",bootindex=0" if serial == self.first else "")]
         extra += self.more
         self.v = VM(None if self.out else self.stick, firmware=self.firmware, name=self.name, mem=self.mem, extra=extra, cards=self.cards)
@@ -3876,7 +3879,7 @@ for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)
 exec(compile(open(os.path.dirname(os.path.abspath(__file__)) + "/part_plug.py").read(), "part_plug.py", "exec"))
 import part_docker, part_vms
 part_docker.setup(globals())
-others.update(docker=None, vms=None, plug=None, dockerparts=part_docker.dockerparts, appformat=part_docker.appformat, gpus=lambda: __import__("part_gpu").gpus(globals()), links=lambda: __import__("part_links").links(globals()), icons=lambda: __import__("part_icons").icons(globals()), looks=lambda: __import__("part_looks").looks(globals()), opened=lambda: __import__("part_attack").opened(globals()), plain=lambda: __import__("part_attack").plain(globals()), sources=lambda: __import__("part_attack").sources(globals()), tongues=lambda: __import__("part_attack").tongues(globals()), stranger=lambda: __import__("part_attack").stranger(globals()), boxin=lambda: __import__("part_attack").inside(globals()), online=lambda: __import__("part_attack").online(globals()), endure=lambda: __import__("part_attack").endure(globals(), int(os.environ.get("MINUTES", 40))), fuzz=lambda: __import__("part_attack").fuzz(globals(), int(os.environ.get("SEED", 2)), int(os.environ.get("ROUNDS", 6))), leave=lambda: __import__("part_leave").leave(globals()), next=lambda: __import__("part_next").next_(globals()), realapps=lambda: __import__("part_realapps").realapps(globals(), sys.argv[2:]), tailbox=lambda: __import__("part_tailbox").tailbox(globals()), zdisks=lambda: __import__("part_zdisks").zdisks(globals()), net=lambda: __import__("part_net").net(globals()), vmmore=lambda: part_vms.machines(globals()), startmenu=lambda: part_vms.menu(globals()), wayin=lambda: part_vms.wayin(globals()))
+others.update(docker=None, vms=None, plug=None, dockerparts=part_docker.dockerparts, appformat=part_docker.appformat, gpus=lambda: __import__("part_gpu").gpus(globals()), ordermirror=lambda: __import__("part_order").ordermirror(PC, Browser), orderdisks=lambda: __import__("part_order").orderdisks(PC, Browser), links=lambda: __import__("part_links").links(globals()), icons=lambda: __import__("part_icons").icons(globals()), looks=lambda: __import__("part_looks").looks(globals()), opened=lambda: __import__("part_attack").opened(globals()), plain=lambda: __import__("part_attack").plain(globals()), sources=lambda: __import__("part_attack").sources(globals()), tongues=lambda: __import__("part_attack").tongues(globals()), stranger=lambda: __import__("part_attack").stranger(globals()), boxin=lambda: __import__("part_attack").inside(globals()), online=lambda: __import__("part_attack").online(globals()), endure=lambda: __import__("part_attack").endure(globals(), int(os.environ.get("MINUTES", 40))), fuzz=lambda: __import__("part_attack").fuzz(globals(), int(os.environ.get("SEED", 2)), int(os.environ.get("ROUNDS", 6))), leave=lambda: __import__("part_leave").leave(globals()), next=lambda: __import__("part_next").next_(globals()), realapps=lambda: __import__("part_realapps").realapps(globals(), sys.argv[2:]), tailbox=lambda: __import__("part_tailbox").tailbox(globals()), zdisks=lambda: __import__("part_zdisks").zdisks(globals()), net=lambda: __import__("part_net").net(globals()), vmmore=lambda: part_vms.machines(globals()), startmenu=lambda: part_vms.menu(globals()), wayin=lambda: part_vms.wayin(globals()))
 leftovers()
 for x in parts:
     print("=== " + x, flush=True)

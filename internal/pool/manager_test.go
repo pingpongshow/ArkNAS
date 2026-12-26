@@ -423,6 +423,8 @@ func (w *toy) Undo([]string, *Change) error            { return nil }
 func (w *toy) Work(*Pool, *Change, luks.Secret) error  { return nil }
 func (w *toy) Clean(*Pool) error                       { return nil }
 func (w *toy) Fit(*Pool) error                         { return nil }
+func (w *toy) Rest(*Pool, string) bool                 { return true }
+func (w *toy) Clear(*Pool, []string) (Progress, error) { return Progress{State: Done}, nil }
 func (w *toy) Renew(*Pool, *Change, luks.Secret) error { return nil }
 func (w *toy) Fill(*Pool, *Change, luks.Secret) error  { return nil }
 

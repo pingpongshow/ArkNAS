@@ -55,6 +55,24 @@ Without an array, Main and the status line say "Pools started" or "Pools stopped
 
 A pool found on the drives but not set up here, such as a ZFS pool from another system, shows on Main with "Use this pool …" (or `arknas pool import NAME`). Its format and features stay as they are; LUKS-encrypted ones need the Unraid config folder.
 
+## Encrypt a pool that has files
+
+In the pool's menu: "Encrypt it with everything on it …". Have a backup first. The pool can be used meanwhile, and its last scrub must be less than 30 days old.
+
+A ZFS mirror or RAIDZ pool is encrypted one drive after another. Each one leaves the pool, what was on it is removed, it's encrypted, and ZFS fills it again from the others. **Until it's full, the pool survives one failed drive less than usual.** With RAIDZ1 or a mirror of two, that is none.
+
+How the old data is removed depends on the drives:
+
+| Drives | What happens |
+|---|---|
+| SSDs that can wipe themselves and return only zeros afterwards: most SAS and NVMe ones | They do that in minutes, and samples are checked. Whoever has the drive can later see which parts are in use, but not what is there |
+| A mirror of other drives | When all of them are encrypted and the pool is fully protected again, the free space is overwritten on all at once. Old data there stays readable until then |
+| A RAIDZ of other drives | Each drive is overwritten completely before it's filled again. That takes hours: 20 TB about a day |
+
+After a restart it goes on as soon as the pool is open again. At the end, back up the header of each drive: `arknas header backup DRIVE FILE`. SSDs can keep a few old pieces in spare space that no program reaches. A restart while the free space is being overwritten can leave up to 4 MB per drive.
+
+A new encrypted pool on used drives doesn't overwrite what was there. For a ZFS pool, `zpool initialize NAME` does that for almost all of the free space, while the pool is in use. It leaves out 4 MB in each of the parts into which ZFS divides a drive, usually less than 0.1%.
+
 ## Move a pool to a new drive
 
 To replace an old drive, or to have more room: Tools, **Move to a new drive**. Choose the pool and the new drive; the page says what happens, and nothing starts before you confirm it. The pool keeps its name and its folder, such as `/mnt/docker`, so containers, shares and their settings stay as they are.

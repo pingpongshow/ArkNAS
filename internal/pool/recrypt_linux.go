@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 
 	"arrayinspect/internal/disk"
 	"arrayinspect/internal/guard"
@@ -212,7 +214,7 @@ func (l *Linux) turned(p *Pool, c *Change) (g Progress, err error) {
 
 // ---- ZFS
 
-// mark says that a drive was emptied completely since the last start.
+// mark says that a drive was prepared completely since the last start.
 func (l *Linux) mark(p *Pool) string { return filepath.Join(l.Run, p.Name+".empty") }
 
 func (l *Linux) renewed(p *Pool, c *Change, busy bool, why string) (g Progress, err error) {
@@ -274,7 +276,7 @@ func (s *zstatus) filled(d Device, was string, shut bool) (g Progress) {
 	return g
 }
 
-// Renew takes a drive out of an open ZFS pool, and empties it.
+// Renew takes a drive out of an open ZFS pool, and prepares it.
 func (l *Linux) Renew(p *Pool, c *Change, key luks.Secret) error {
 	if busy, _, err := l.busy(p, "crypt"); busy || err != nil {
 		return err
@@ -320,8 +322,160 @@ func (l *Linux) Renew(p *Pool, c *Change, key luks.Secret) error {
 	if err := luks.Run([]luks.Secret{key}, "open", "--type", "luks", "--key-file", "KEY0", "/dev/"+d.Node, mapper(d.Node)); err != nil {
 		return err
 	}
-	// ZFS writes only where files are, so everything else would stay readable.
-	return l.runWith(p, "crypt", []string{"--expand-environment=no"}, "sh", "-c", `blkdiscard --force --zeroout --step 64MiB "$1" && sync && : > "$2"`, "sh", "/dev/mapper/"+mapper(d.Node), l.mark(p))
+	how := "whole"
+	switch {
+	case zeroes(d.Drive):
+		how = "wipe"
+	case p.Profile == "mirror":
+		how = "rest"
+	}
+	return l.runWith(p, "crypt", []string{"--expand-environment=no"}, append([]string{"sh", "-c", before, "sh", how, "/dev/mapper/" + mapper(d.Node), l.mark(p), "/dev/" + d.Node, fmt.Sprint(d.Bytes), fmt.Sprint(beyond(p))}, parts(p)...)...)
+}
+
+// zeroes reports whether a drive can wipe itself so that only zeros are read afterwards.
+func zeroes(drive string) bool {
+	b, _ := os.ReadFile("/sys/block/" + drive + "/queue/write_zeroes_unmap_max_hw_bytes")
+	n, _ := strconv.ParseUint(strings.TrimSpace(string(b)), 10, 64)
+	return n > 0
+}
+
+// Rest reports whether Clear has to follow for a drive. A RAID-Z leaves small gaps between
+// its blocks, where nothing is ever written, so there the whole drive is overwritten before.
+func (l *Linux) Rest(p *Pool, id string) bool {
+	d, err := l.where(id)
+	return p.Profile == "mirror" && (err != nil || !zeroes(d.Drive))
+}
+
+// before removes what was on a drive, which stays readable otherwise. Its arguments:
+// how: "wipe": the drive does it itself, and samples have to be zeros, or else it's "whole".
+// "whole": all of it is overwritten. "rest": only what Clear leaves out at the end; the start of
+// the drive, the end that ZFS never uses, and the start of each of the parts into which ZFS
+// divides it. "zpool initialize" leaves out 4 MB there (ZFS 2.4.5): it notes how far it is with
+// its own 4 MB at the start of the drive included, but compares without them.
+// The unlocked drive, the file that says it has ended, the partition and its size, where the end
+// begins, and the size and divisor of the parts, once for each kind of group.
+const before = `set -e; how=$1 d=$2 said=$3 raw=$4 size=$5 end=$6; shift 6; m=1048576
+if [ $how = wipe ]; then
+	from=$((16 * m)) k=0
+	blkdiscard --force --offset $from "$raw" || how=whole
+	while [ $how = wipe ] && [ $k -lt 4000 ]; do
+		at=$(((from + (size - from - m) / 4000 * k) / 65536))
+		dd if="$raw" bs=65536 skip=$at count=1 iflag=direct status=none | cmp -s -n 65536 - /dev/zero || how=whole
+		k=$((k + 1))
+	done
+fi
+if [ $how = whole ]; then
+	blkdiscard --force --zeroout --step 64MiB "$d"
+else
+	blkdiscard --force --zeroout --length 8MiB "$d"
+	blkdiscard --force --zeroout --offset $((size / m * m - 24 * m)) "$d"
+fi
+if [ $how = rest ]; then
+	blkdiscard --force --zeroout --step 64MiB --offset "$end" "$d"
+	while [ $# -ge 2 ]; do
+		k=1
+		while at=$(((k * $1 / $2 / m + 3) * m)); [ $at -lt $end ]; do
+			blkdiscard --force --zeroout --offset $at --length 8MiB "$d"
+			k=$((k + 1))
+		done
+		shift 2
+	done
+fi
+sync; echo $how > "$said"`
+
+// parts are the sizes of ZFS' parts of a drive, each as a size and what it's divided by.
+func parts(p *Pool) (out []string) {
+	for _, d := range p.Devices {
+		if inUse(d) == 0 {
+			continue
+		}
+		t, n := d.Info.ZFS.Tree, 1
+		if t.Type == "raidz" {
+			n = len(t.Children)
+		}
+		x := []string{fmt.Sprint(uint64(1) << t.Shift), fmt.Sprint(n)}
+		if !slices.ContainsFunc(slices.Collect(slices.Chunk(out, 2)), func(y []string) bool { return slices.Equal(x, y) }) {
+			out = append(out, x...)
+		}
+	}
+	return out
+}
+
+// beyond is where the part of a drive begins that ZFS never uses, because it uses only
+// whole parts of a certain size. It may be too low, as nothing is on the drive yet.
+func beyond(p *Pool) uint64 {
+	at := uint64(0)
+	for _, d := range p.Devices {
+		if n := inUse(d); n > 0 && (at == 0 || n < at) {
+			at = n
+		}
+	}
+	return at &^ (1<<20 - 1)
+}
+
+// inUse is how much of a drive ZFS uses after its own 4 MB at the start. It's 0 if that isn't known.
+func inUse(d Device) uint64 {
+	z := d.Info.ZFS
+	if z == nil || z.Tree.Asize == 0 || z.Tree.Shift == 0 || z.Tree.Shift > 50 {
+		return 0
+	}
+	need := z.Tree.Asize >> z.Tree.Shift << z.Tree.Shift
+	if n := uint64(len(z.Tree.Children)); z.Tree.Type == "raidz" {
+		need = (need + n - 1) / n
+	}
+	return need
+}
+
+// Clear overwrites the free space of these drives, and reports how far that is. They are in
+// an open pool, and ZFS leaves everything alone that is in use.
+func (l *Linux) Clear(p *Pool, ids []string) (g Progress, err error) {
+	s, err := l.zstatus(p)
+	if err != nil {
+		return g, err
+	}
+	if s.State != "ONLINE" {
+		return Progress{State: Failed}, nil
+	}
+	var on []Device
+	for _, d := range p.Devices {
+		if slices.Contains(ids, d.ID) {
+			on = append(on, d)
+		}
+	}
+	g, start := s.cleared(on)
+	if len(start) > 0 {
+		_, err = tool("zpool", append([]string{"initialize", zpool(p)}, start...)...)
+	}
+	return g, err
+}
+
+// cleared is how far the free space of drives is overwritten, and which of them have to be started.
+func (s *zstatus) cleared(on []Device) (g Progress, start []string) {
+	var done, all float64
+	g.State = Done
+	for _, d := range on {
+		v := s.has(d)
+		if v == nil || v.Clear == "COMPLETE" {
+			continue
+		}
+		g.State = Running
+		if v.Clear != "ACTIVE" { // it wasn't begun, or somebody stopped it
+			start = append(start, v.GUID.String())
+		}
+	}
+	for _, d := range on {
+		if v := s.has(d); v != nil {
+			a, _ := v.Ready.Float64()
+			b, _ := v.Whole.Float64()
+			done, all = done+min(a, b), all+b
+		}
+	}
+	if g.Percent = 100; g.State == Running {
+		if g.Percent = 0; all > 0 {
+			g.Percent = min(99, int(done/all*100))
+		}
+	}
+	return g, start
 }
 
 // Fill puts the emptied drive in its own place again.
@@ -362,13 +516,9 @@ func (l *Linux) Fill(p *Pool, c *Change, key luks.Secret) error {
 // Fit checks that every drive is large enough for ZFS with a header in front.
 func (l *Linux) Fit(p *Pool) error {
 	for _, d := range p.Devices {
-		z := d.Info.ZFS
-		if z == nil || z.Tree.Asize == 0 || z.Tree.Shift == 0 || z.Tree.Shift > 50 {
+		need := inUse(d)
+		if need == 0 {
 			return fmt.Errorf("the size of %s in the pool isn't known", d.ID)
-		}
-		need := z.Tree.Asize >> z.Tree.Shift << z.Tree.Shift // ZFS uses only whole parts of this size
-		if n := uint64(len(z.Tree.Children)); z.Tree.Type == "raidz" {
-			need = (need + n - 1) / n
 		}
 		have := uint64(d.Bytes-recrypt.Slot)&^(256<<10-1) - 4608<<10 // without ZFS' own labels
 		if have < need {

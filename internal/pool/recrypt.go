@@ -23,6 +23,7 @@ const (
 	stageRun   = "run"   // the contents are moving; this can be cut short and goes on
 	stageRenew = "renew" // ZFS only: a drive has left the pool, to be encrypted or not from now on
 	stageFill  = "fill"  // and ZFS fills it again
+	stageClear = "clear" // all drives are encrypted, and old data is still in the free space of some
 )
 
 // recrypts reports whether a change adds encryption or takes it away.
@@ -452,6 +453,10 @@ func (m *Manager) planRenew(cmd Command, what string, p *Pool, d *draft, bytes i
 	d.estimate = time.Duration(bytes/100e6) * time.Second
 	d.risks = append(d.risks, "Each drive leaves the pool in turn. Until it's filled again, the pool survives one failed drive less than usual",
 		"The key stays in memory until everything has ended. If the server is restarted before that, the key is needed again")
+	rest := what == "encrypt" && slices.ContainsFunc(p.Devices, func(d Device) bool { return m.h.Rest(p, d.ID) })
+	if rest {
+		d.risks = append(d.risks, "Old data can still be read in the free space until the last step has ended. SSDs may keep some of it even then, where only a laboratory finds it")
+	}
 	name, key := p.Name, d.key
 	c := &Change{What: what, Profile: p.Profile, Stage: stageRun}
 	d.steps = append(d.steps, step{"Take one drive after another out of the pool, erase it, and let ZFS fill it again. The pool can be used meanwhile", func() error {
@@ -462,11 +467,58 @@ func (m *Manager) planRenew(cmd Command, what string, p *Pool, d *draft, bytes i
 		}
 		return m.goOn(name, key)
 	}})
+	if rest {
+		d.steps = append(d.steps, step{"When all drives are encrypted: overwrite the free space, where old data still is", func() error { return nil }}) // renewing does it
+	}
 	return d, nil
+}
+
+// old notes that a drive is encrypted while old data stays in its free space. That is
+// overwritten at the end, when the pool survives a failed drive again.
+func (m *Manager) old(p *Pool, c *Change) {
+	if c.What == "encrypt" && m.h.Rest(p, c.Old) && !slices.Contains(c.Clear, c.Old) {
+		c.Clear = append(slices.Clone(c.Clear), c.Old)
+	}
+}
+
+// clearing overwrites the free space of a pool whose drives are all encrypted. It needs no
+// key, and ZFS goes on with it by itself when the pool is opened again.
+func (m *Manager) clearing(p *Pool, c Change) (string, error) {
+	const ended = "encrypting it has ended. Back up the headers of its drives now"
+	if c.Stage != stageClear {
+		c.Stage = stageClear
+		if err := m.setChange(p.Name, &c); err != nil {
+			return "", err
+		}
+		m.hold(p.Name, nil)
+	}
+	g, err := m.h.Clear(p, c.Clear)
+	if err != nil {
+		return "", err
+	}
+	m.mu.Lock()
+	m.progress[p.Name] = g
+	m.mu.Unlock()
+	text := ended
+	switch g.State {
+	case Failed: // a broken drive has to be replaced, and that can't wait for this
+		text += ". Its free space wasn't overwritten completely, so old data may still be readable there"
+	case Done:
+	default:
+		return "", nil
+	}
+	if err := m.recrypted(p.Name, true); err != nil {
+		return "", err
+	}
+	m.say(p.Name, "")
+	return text, nil
 }
 
 // renewing is what Tick does for ZFS.
 func (m *Manager) renewing(p *Pool, c Change, g Progress) (string, error) {
+	if c.Stage == stageClear {
+		return m.clearing(p, c)
+	}
 	want := c.What == "encrypt"
 	done := 0
 	for _, d := range p.Devices {
@@ -502,6 +554,12 @@ func (m *Manager) renewing(p *Pool, c Change, g Progress) (string, error) {
 		if len(key) == 0 {
 			return lacking()
 		}
+		n := len(c.Clear)
+		if m.old(p, &c); len(c.Clear) > n { // begun by 1.2.1 or older
+			if err := m.setChange(p.Name, &c); err != nil {
+				return "", err
+			}
+		}
 		return "", m.h.Renew(p, &c, key)
 	case stageFill:
 		switch g.State {
@@ -518,6 +576,9 @@ func (m *Manager) renewing(p *Pool, c Change, g Progress) (string, error) {
 	}
 	// The next one, but only while the pool is whole.
 	i := slices.IndexFunc(p.Devices, func(d Device) bool { return d.Vault != want })
+	if i < 0 && want && len(c.Clear) > 0 {
+		return m.clearing(p, c)
+	}
 	if i < 0 {
 		if err := m.recrypted(p.Name, want); err != nil {
 			return "", err
@@ -542,6 +603,7 @@ func (m *Manager) renewing(p *Pool, c Change, g Progress) (string, error) {
 		return "", err
 	}
 	c.Old, c.New, c.Device, c.Stage = d.ID, []string{d.ID}, n, stageRenew
+	m.old(p, &c)
 	if err := m.setChange(p.Name, &c); err != nil {
 		return "", err
 	}
