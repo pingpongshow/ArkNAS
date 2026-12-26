@@ -550,7 +550,19 @@ type zstatus struct {
 		Done     json.Number `json:"issued"`
 		Fixed    json.Number `json:"processed"`
 		Errors   json.Number `json:"errors"`
+		Began    json.Number `json:"start_time"`
+		Ended    json.Number `json:"end_time"`
 	} `json:"scan_stats"`
+}
+
+// when tells when the last scrub was, or nothing if ZFS doesn't say so.
+func (s *zstatus) when() (began, ended time.Time) {
+	b, _ := s.Scan.Began.Int64()
+	e, _ := s.Scan.Ended.Int64()
+	if b > 0 && e > 0 {
+		began, ended = time.Unix(b, 0), time.Unix(e, 0)
+	}
+	return began, ended
 }
 
 func (l *Linux) zstatus(p *Pool) (*zstatus, error) {

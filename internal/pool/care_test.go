@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"arrayinspect/internal/luks"
 )
 
 func TestCare(t *testing.T) {
@@ -123,5 +125,60 @@ func TestCare(t *testing.T) {
 		if c.Valid() == nil {
 			t.Errorf("%+v", c)
 		}
+	}
+}
+
+// ZFS remembers a scrub that another system made. It counts, but not if it's too old or found damage.
+func TestScrubElsewhere(t *testing.T) {
+	now := time.Now().Truncate(time.Second)
+	begin := func(s *Scrub, g Pass) (*renewer, *Manager) {
+		a, _ := newToy(t)
+		w := &renewer{toy: a, tree: []uint64{11, 12, 13}, on: []uint64{11, 12, 13}, crypt: make([]bool, 3),
+			open: make([]bool, 3), full: []bool{true, true, true}, empty: make([]bool, 3), next: 20, least: 2}
+		x := Saved{Name: "tank", FS: "zfs", UUID: "77", Start: true, Profile: "raidz1", Scrub: s, Since: now}
+		for _, id := range ids(1, 2, 3) {
+			x.Drives = append(x.Drives, SavedDrive{ID: id})
+		}
+		w.stored, w.ours, w.pass = []Saved{x}, true, g
+		m := New(w)
+		m.Now = func() time.Time { return now }
+		m.Boot(true)
+		return w, m
+	}
+	ago := func(days int) time.Time { return now.AddDate(0, 0, -days) }
+	key := Args{Name: "tank", Key: luks.Secret(toyKey)}
+	good := Pass{Finished: true, Percent: 100, Began: ago(12), Ended: ago(12).Add(5 * time.Hour)}
+	for name, x := range map[string]struct {
+		s    *Scrub
+		g    Pass
+		want string
+	}{
+		"none":          {nil, Pass{}, "pool scrub"},
+		"no time":       {nil, Pass{Finished: true}, "pool scrub"},
+		"good":          {nil, good, ""},
+		"too old":       {nil, Pass{Finished: true, Began: ago(40), Ended: ago(39)}, "pool scrub"},
+		"damage":        {nil, Pass{Finished: true, Began: ago(2), Ended: ago(1), Lost: 3}, "damaged files"},
+		"in future":     {nil, Pass{Finished: true, Began: ago(-2), Ended: ago(-3)}, "pool scrub"},
+		"after ours":    {&Scrub{Began: ago(60), Ended: ago(59), Outcome: "finished"}, good, ""},
+		"ours is newer": {&Scrub{Began: ago(3), Ended: ago(2), Outcome: "finished", Lost: 1}, good, "damaged files"},
+	} {
+		_, m := begin(x.s, x.g)
+		_, err := m.Plan(CmdEncrypt, key)
+		if x.want == "" {
+			if err != nil {
+				t.Errorf("%s: %v", name, err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), x.want) {
+			t.Errorf("%s: want %q, got %v", name, x.want, err)
+		}
+	}
+	// It's noted, so the page shows it and the next regular one is counted from it.
+	w, m := begin(nil, good)
+	_, err := m.Tick()
+	must(t, err)
+	if s := w.stored[0].Scrub; s == nil || !s.Began.Equal(good.Began) || !s.Ended.Equal(good.Ended) || s.Outcome != "finished" {
+		t.Errorf("%+v", s)
 	}
 }

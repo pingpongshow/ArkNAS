@@ -4,6 +4,7 @@
 
 - Encryption keys: the field for the name says which characters it takes, checks them while you type, and turns capital letters into small ones.
 - A new pool can have the name of an old one that is still on the drives you erase for it. Until now it was refused with "there is a pool named … already".
+- ZFS pools: a complete scrub that another system or a person began counts too, for encrypting a pool and for when the next one is due. Until now, ArkNAS only knew its own, and asked for another one.
 
 ## 1.2.0
 

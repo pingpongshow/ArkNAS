@@ -102,6 +102,7 @@ func (l *Linux) passZFS(p *Pool) (g Pass, err error) {
 	case "SCANNING":
 		g.Running = true
 	case "FINISHED":
+		g.Began, g.Ended = s.when()
 		g.Finished, g.Percent, g.Fixed, g.Lost = true, 100, num(s.Scan.Fixed.String()), num(s.Scan.Errors.String())
 		if g.Lost > 0 {
 			if _, list, ok := strings.Cut(say("zpool", "status", "-v", zpool(p)), "following files:"); ok {

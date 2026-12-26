@@ -78,7 +78,7 @@ func (m *Manager) planRecrypt(cmd Command, what string, a Args) (*draft, error) 
 		return no("not while something is wrong with it: %s", c.Text)
 	}
 	if p.FS != "xfs" {
-		if s := m.entry(p.Name).Scrub; s == nil || s.Outcome != "finished" || m.Now().Sub(s.Ended) > scrubLife {
+		if s := m.lastScrub(p); s == nil || s.Outcome != "finished" || m.Now().Sub(s.Ended) > scrubLife {
 			return no("its last complete scrub must be less than 30 days old. Use \"pool scrub\" first")
 		} else if s.Lost > 0 {
 			return no("the last scrub found damaged files. Restore or delete them, and scrub it again")

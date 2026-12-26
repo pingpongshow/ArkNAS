@@ -77,6 +77,8 @@ type Pass struct {
 	Fixed, Lost       uint64
 	Files             []string
 	Why               string // why it ended early
+	// When the filesystem says it was. Only ZFS keeps that in the pool itself.
+	Began, Ended time.Time
 }
 
 // SetCare changes how pools are looked after.
@@ -165,6 +167,20 @@ func (m *Manager) scrub(p *Pool, s *Scrub) error {
 		err = errors.Join(err, m.scrubbed(p, *s, "failed", err.Error()))
 	}
 	return err
+}
+
+// lastScrub is the last scrub that is known. ZFS also remembers those that another system
+// or a person began, so a newer one of these counts too.
+func (m *Manager) lastScrub(p *Pool) *Scrub {
+	s := m.entry(p.Name).Scrub
+	if p.FS != "zfs" || s.running() || m.h.Where(p) == "" {
+		return s
+	}
+	g, err := m.h.Pass(p)
+	if err != nil || !g.Finished || g.Began.IsZero() || g.Ended.Before(g.Began) || g.Ended.After(m.Now()) || s != nil && !g.Began.After(s.Ended) {
+		return s
+	}
+	return &Scrub{Began: g.Began.UTC(), Ended: g.Ended.UTC(), Outcome: "finished", Fixed: g.Fixed, Lost: g.Lost, Files: g.Files}
 }
 
 func (m *Manager) scrubbed(p *Pool, s Scrub, how, why string) error {
@@ -260,6 +276,14 @@ func (m *Manager) tend(p *Pool) (news string, err error) {
 		r := *c
 		r.Tries++
 		return "", m.scrub(p, &r)
+	}
+	if s.Scrub == nil && p.FS == "zfs" && !m.asked[p.UUID] { // a pool from another system
+		m.asked[p.UUID] = true
+		if s.Scrub = m.lastScrub(p); s.Scrub != nil {
+			if err := m.edit(p.Name, func(x *Saved) { x.Scrub = s.Scrub }); err != nil {
+				return "", err
+			}
+		}
 	}
 	if s.Change != nil || p.Degraded {
 		return "", nil

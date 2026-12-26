@@ -284,6 +284,7 @@ type Manager struct {
 	state    map[string]Condition
 	care     Care
 	pass     map[string]Pass
+	asked    map[string]bool // ZFS pools whose last scrub was looked up. m.change guards it
 	use      map[string]Room
 	full     map[string]health.Level // the last alert about space
 	shut     map[string]bool         // closed on purpose
@@ -292,7 +293,7 @@ type Manager struct {
 }
 
 func New(h Host) *Manager {
-	return &Manager{h: h, Now: time.Now, plans: map[string]*pending{}, said: map[string]string{}, held: map[string]luks.Secret{}, progress: map[string]Progress{}, away: map[string]bool{}, state: map[string]Condition{}, shut: map[string]bool{}, care: Usual, pass: map[string]Pass{}, use: map[string]Room{}, full: map[string]health.Level{}}
+	return &Manager{h: h, Now: time.Now, plans: map[string]*pending{}, said: map[string]string{}, held: map[string]luks.Secret{}, progress: map[string]Progress{}, away: map[string]bool{}, state: map[string]Condition{}, shut: map[string]bool{}, care: Usual, pass: map[string]Pass{}, asked: map[string]bool{}, use: map[string]Room{}, full: map[string]health.Level{}}
 }
 
 // Status is a pool as people see it.
