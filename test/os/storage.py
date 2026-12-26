@@ -324,7 +324,7 @@ def changes(rounds=0):
         ok = got == sorted("DRIVE" + x for x in want) and right(n) and clean and not a.get("why") and not a.get("degraded") and not a["missing"]
         check(ok, f"{n}: {what}")
         if not ok:
-            print(json.dumps(a, indent=1), got, s, p.log(), v(f"btrfs fi usage /mnt/{n}; btrfs balance status /mnt/{n}; btrfs replace status -1 /mnt/{n}; dmesg | tail -30"))
+            print(json.dumps(a, indent=1), got, s, p.log(), v(f"btrfs fi usage /mnt/{n}; btrfs balance status /mnt/{n}; btrfs replace status -1 /mnt/{n}; dmesg | grep -v nmdcmd | tail -40"))
             raise RuntimeError(what)
 
     def disturb(n, how):

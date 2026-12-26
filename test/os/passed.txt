@@ -2,7 +2,6 @@ power-replay 750f9e3cbc7c 2026-12-12
 arrays 12e5dfda8298 2026-12-12
 daemon 1b79e3eb9d3d 2026-12-12
 checks 319244a08e54 2026-12-12
-pools 4bfc8bb786e4 2026-12-13
 storage-nets 483bab18ee21 2026-12-13
 storage-doors 32289e3528d8 2026-12-13
 storage-homes 4d921e5c8b7b 2026-12-13
@@ -61,7 +60,6 @@ storage-guard 9c311d2df1a2 2026-12-15
 storage-inside bd95f1776473 2026-12-15
 storage-opened 563f623e1c2f 2026-12-15
 storage-plain 628871d395d0 2026-12-15
-storage-tongues f98da9a53785 2026-12-15
 storage-badstart 1474bb304d12 2026-12-15
 storage-faces 3a35e0e86923 2026-12-15
 storage-header 8835c17e8e6b 2026-12-15
@@ -102,3 +100,6 @@ storage-alone 54eead39044e 2026-12-24
 storage-pages 7bab70315e4f 2026-12-24
 storage-tange abacb81d5507 2026-12-25
 storage-afar e9bc7b65fdfd 2026-12-25
+pools a2cc88485317 2026-12-25
+storage-adopted 159c8d1fff20 2026-12-25
+storage-tongues f2ee9dcfd5cd 2026-12-25
