@@ -1,6 +1,6 @@
 # Changes
 
-## Not released yet
+## 1.2.1
 
 - Encryption keys: the field for the name says which characters it takes, checks them while you type, and turns capital letters into small ones.
 - A new pool can have the name of an old one that is still on the drives you erase for it. Until now it was refused with "there is a pool named … already".
