@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"arrayinspect/internal/array"
 	"arrayinspect/internal/unlock"
@@ -24,6 +25,29 @@ type Way struct {
 	Helper *unlock.Helper `json:"helper,omitempty"`
 	PIN    bool           `json:"pin"`
 	Error  string         `json:"error,omitempty"` // why it didn't work the last time
+	// CheckIn is there if the other device wants to hear from this server regularly, as TangE
+	// does.
+	CheckIn *CheckIn `json:"check_in,omitempty"`
+}
+
+// CheckIn is how the regular messages to TangE go.
+type CheckIn struct {
+	// State is "open" if it answered, "closed" if it answered but waits for its owner's
+	// approval, "silent", "starting", "sealed" until it helped once since the storage was
+	// opened, or "resting" while no encrypted storage is open.
+	State  string     `json:"state"`
+	Heard  *time.Time `json:"heard,omitempty"`
+	Error  string     `json:"error,omitempty"`   // why it's silent
+	Lock   int        `json:"lock"`              // minutes without an answer until the server restarts and the storage is locked. 0 is never
+	Anyway bool       `json:"anyway"`            // also during a parity check or rebuild
+	LockAt *time.Time `json:"lock_at,omitempty"` // when that happens if nothing is heard until then
+	Holds  string     `json:"holds,omitempty"`   // what it waits for
+}
+
+// WayLock says what happens when TangE is silent.
+type WayLock struct {
+	Minutes int  `json:"minutes"` // 10 to 10080, or 0 for never
+	Anyway  bool `json:"anyway"`  // also during a parity check or rebuild
 }
 
 // NewWay sets up a way.
@@ -32,6 +56,7 @@ type NewWay struct {
 	Stick       string `json:"stick,omitempty"`       // serial number of a USB stick, or the number of its filesystem
 	URL         string `json:"url,omitempty"`         // of another device that runs Tang
 	Fingerprint string `json:"fingerprint,omitempty"` // of that. Without it, the answer says what it is
+	Secret      string `json:"secret,omitempty"`      // the heartbeat secret from TangE, if the address has /s/
 	PIN         string `json:"pin,omitempty"`
 	Key         string `json:"key"`   // the passphrase of the storage
 	Again       string `json:"again"` // typed once more
@@ -52,8 +77,18 @@ func (s *Server) unlocking(notes []string) (any, error) {
 		return nil, err
 	}
 	u := Unlocking{Waiting: append([]string{}, s.Unlock.Waiting()...), Ways: []Way{}, Notes: notes}
+	cs, when := s.Unlock.CheckIns(), func(t time.Time) *time.Time {
+		if t.IsZero() {
+			return nil
+		}
+		return &t
+	}
 	for _, w := range ws {
-		u.Ways = append(u.Ways, Way{Name: w.Name, USB: w.USB, Helper: w.Helper, PIN: len(w.Salt) > 0, Error: why[w.Name]})
+		x := Way{Name: w.Name, USB: w.USB, Helper: w.Helper, PIN: len(w.Salt) > 0, Error: why[w.Name]}
+		if c, ok := cs[w.Name]; ok {
+			x.CheckIn = &CheckIn{State: c.State, Heard: when(c.Heard), Error: c.Why, Lock: w.Helper.Lock, Anyway: w.Helper.Anyway, LockAt: when(c.LockAt), Holds: c.Holds}
+		}
+		u.Ways = append(u.Ways, x)
 	}
 	return u, nil
 }
@@ -70,7 +105,7 @@ func (s *Server) addWay(_ http.ResponseWriter, q *http.Request) (any, error) {
 	if s.Unlock == nil {
 		return nil, errNoWays
 	}
-	notes, err := s.Unlock.Add(unlock.Want{Name: w.Name, Stick: w.Stick, URL: w.URL, Print: w.Fingerprint, PIN: w.PIN, Key: array.Secret(w.Key), Again: array.Secret(w.Again)})
+	notes, err := s.Unlock.Add(unlock.Want{Name: w.Name, Stick: w.Stick, URL: w.URL, Print: w.Fingerprint, PIN: w.PIN, Secret: w.Secret, Key: array.Secret(w.Key), Again: array.Secret(w.Again)})
 	if err != nil {
 		return nil, err
 	}
@@ -101,6 +136,20 @@ func (s *Server) askHelper(_ http.ResponseWriter, q *http.Request) (any, error) 
 		return nil, err
 	}
 	return HelperSeen{at, print}, nil
+}
+
+func (s *Server) lockWay(_ http.ResponseWriter, q *http.Request) (any, error) {
+	var x WayLock
+	if err := read(q, &x); err != nil {
+		return nil, err
+	}
+	if s.Unlock == nil {
+		return nil, errNoWays
+	}
+	if err := s.Unlock.SetLock(q.PathValue("name"), x.Minutes, x.Anyway); err != nil {
+		return nil, err
+	}
+	return s.unlocking(nil)
 }
 
 func (s *Server) removeWay(_ http.ResponseWriter, q *http.Request) (any, error) {

@@ -2,6 +2,7 @@ package unlock
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdh"
 	"crypto/rand"
 	"errors"
@@ -45,12 +46,19 @@ type Helper struct {
 	URL   string `toml:"url" json:"url"`
 	Print string `toml:"fingerprint" json:"fingerprint"` // of the key that signs its answers
 	Token string `toml:"token" json:"-"`                 // a secret that can be read only with its help
+	// Secret is for the check-ins, if it wants any. Only this way opens the box.
+	Secret Box  `toml:"check_in,omitempty" json:"-"`
+	Lock   int  `toml:"lock_after,omitempty" json:"-"`  // minutes without an answer until the storage is locked. 0 is never
+	Anyway bool `toml:"lock_anyway,omitempty" json:"-"` // also during a parity check or rebuild
 }
 
 // File is what is kept on the boot stick.
 type File struct {
 	Schema int   `toml:"schema"`
 	Ways   []Way `toml:"way,omitempty"`
+	// Locked is when the server restarted by itself because a helper was silent. It's told
+	// until the storage is open again.
+	Locked time.Time `toml:"locked,omitempty"`
 }
 
 // Stick is a USB stick that could hold a key.
@@ -88,6 +96,8 @@ type Storage interface {
 	Waiting() []string
 	// Try says which encrypted storage a key opens, and which it doesn't.
 	Try(luks.Secret) (opens, other []string, err error)
+	// Opened lists the encrypted storage that is open now. It reads no drive.
+	Opened() []string
 	// Unlock opens what is waiting, as far as the key fits.
 	Unlock(luks.Secret) error
 }
@@ -101,10 +111,14 @@ func no(f string, a ...any) error { return &Refused{fmt.Sprintf(f, a...)} }
 
 // Keeper knows the ways.
 type Keeper struct {
-	h   Host
-	s   Storage
-	Now func() time.Time
-	Log func(string)
+	h    Host
+	s    Storage
+	Now  func() time.Time
+	Log  func(string)
+	Send Wire
+	// Lock makes the storage unreadable until it's unlocked again. It first calls note. holds
+	// says what it has to wait for, and then it did nothing.
+	Lock func(anyway bool, note func()) (holds string, err error)
 
 	mu    sync.Mutex // for the fields below
 	file  File
@@ -115,6 +129,11 @@ type Keeper struct {
 	seen  map[string]time.Time // since when a stick has been plugged in with nothing to unlock
 	was   map[string]bool      // whether a stick was there the last time
 	wg    sync.WaitGroup
+
+	gone    bool                // the storage is being locked already
+	pause   time.Time           // no try to lock it before this
+	checks  map[string]*CheckIn // by the name of the way
+	secrets map[string][]byte   // for the check-ins, once the way was opened
 }
 
 const (
@@ -124,7 +143,7 @@ const (
 )
 
 func New(h Host, s Storage) *Keeper {
-	k := &Keeper{h: h, s: s, Now: time.Now, Log: func(string) {}, why: map[string]string{}, seen: map[string]time.Time{}, was: map[string]bool{}}
+	k := &Keeper{h: h, s: s, Now: time.Now, Log: func(string) {}, Send: overNetwork, checks: map[string]*CheckIn{}, secrets: map[string][]byte{}, why: map[string]string{}, seen: map[string]time.Time{}, was: map[string]bool{}}
 	if k.file, k.fault = h.Load(); k.fault == nil && k.file.Schema > 1 {
 		k.fault = errors.New("the ways to unlock were saved by a newer version")
 	}
@@ -144,13 +163,14 @@ func (k *Keeper) Ways() (ws []Way, why map[string]string, err error) {
 
 // Want is a new way.
 type Want struct {
-	Name  string
-	Stick string // serial number or volume of a stick
-	URL   string // of a helper
-	Print string
-	PIN   string
-	Key   luks.Secret // the storage's passphrase
-	Again luks.Secret // the same, typed once more
+	Name   string
+	Stick  string // serial number or volume of a stick
+	URL    string // of a helper
+	Print  string
+	PIN    string
+	Secret string      // for check-ins with the helper
+	Key    luks.Secret // the storage's passphrase
+	Again  luks.Secret // the same, typed once more
 }
 
 var names = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
@@ -196,6 +216,18 @@ func (k *Keeper) Add(w Want) (notes []string, err error) {
 	case w.PIN != "" && len(w.PIN) < 4:
 		return nil, no("the PIN is too short. Use at least 4 characters")
 	}
+	var beat []byte
+	if w.Secret != "" && !Paired(w.URL) {
+		return nil, no("a heartbeat secret belongs to an address such as http://192.168.1.20/s/abcd2345. Copy both from TangE's page")
+	}
+	if Paired(w.URL) {
+		if w.Secret == "" {
+			return nil, no("an address with /s/ needs the heartbeat secret from TangE's page as well. Without check-ins TangE would soon refuse this server")
+		}
+		if beat, err = secretOf(w.Secret); err != nil {
+			return nil, err
+		}
+	}
 	opens, other, err := k.s.Try(w.Key)
 	if err != nil {
 		return nil, err
@@ -227,9 +259,14 @@ func (k *Keeper) Add(w Want) (notes []string, err error) {
 		if back, err := k.h.Unwrap(token); err != nil || !bytes.Equal(back, secret) {
 			return nil, no("the helper at %s doesn't give back what it was asked to keep (%v)", at, err)
 		}
-		x.Helper = &Helper{at, got, token}
+		if beat != nil {
+			if _, err := checkIn(context.Background(), k.Send, at, beat); err != nil {
+				return nil, no("the check-in with %s failed: %v", at, err)
+			}
+		}
+		x.Helper = &Helper{URL: at, Print: got, Token: token}
 		parts = append(parts, []byte("helper"), secret)
-		if strings.HasPrefix(at, "http://") && w.Stick == "" && w.PIN == "" {
+		if strings.HasPrefix(at, "http://") && w.Stick == "" && w.PIN == "" && beat == nil {
 			notes = append(notes, "Nobody who listens on the network learns the key. But whoever takes the server away and can still reach the helper can open the storage, so switch the helper off after a theft")
 		}
 	}
@@ -289,7 +326,20 @@ func (k *Keeper) Add(w Want) (notes []string, err error) {
 		return nil, err
 	}
 	x.Keys = []Box{b}
-	return notes, k.store(func(f *File) { f.Ways = append(f.Ways, x) })
+	if beat != nil {
+		if x.Helper.Secret, err = put(x.Public, beat, boxName(x.Name)); err != nil {
+			return nil, err
+		}
+	}
+	if err = k.store(func(f *File) { f.Ways = append(f.Ways, x) }); err != nil {
+		return nil, err
+	}
+	if beat != nil {
+		k.mu.Lock()
+		k.secrets[x.Name] = beat
+		k.mu.Unlock()
+	}
+	return notes, nil
 }
 
 // store changes the file. What is in memory stays the same if that fails.
@@ -299,7 +349,7 @@ func (k *Keeper) store(change func(*File)) error {
 	if k.fault != nil {
 		return k.fault
 	}
-	f := File{Schema: 1, Ways: slices.Clone(k.file.Ways)}
+	f := File{Schema: 1, Ways: slices.Clone(k.file.Ways), Locked: k.file.Locked}
 	change(&f)
 	if err := k.h.Store(f); err != nil {
 		return err
@@ -323,6 +373,8 @@ func (k *Keeper) Remove(name string) (notes []string, err error) {
 	}
 	k.mu.Lock()
 	delete(k.why, name)
+	delete(k.checks, name)
+	delete(k.secrets, name)
 	k.mu.Unlock()
 	if u := ws[i].USB; u != nil {
 		if err := k.h.Erase(*u); err != nil {
@@ -391,6 +443,13 @@ func (k *Keeper) keys(w Way, pin string) (out []luks.Secret, err error) {
 		return nil, errors.New("the key on the stick or from the helper isn't the right one")
 	}
 	defer clear(mine)
+	if w.Helper != nil && len(w.Helper.Secret) > 0 {
+		if s, err := take(mine, w.Helper.Secret, boxName(w.Name)); err == nil {
+			k.mu.Lock()
+			k.secrets[w.Name] = s
+			k.mu.Unlock()
+		}
+	}
 	for _, b := range w.Keys {
 		s, err := take(mine, b, w.Name)
 		if err != nil {
@@ -464,6 +523,10 @@ func (k *Keeper) Open(key luks.Secret, pin string) error {
 func (k *Keeper) Tick() {
 	waiting := k.s.Waiting()
 	k.mu.Lock()
+	told := !k.file.Locked.IsZero() && !k.gone && k.fault == nil
+	k.mu.Unlock()
+	told = told && len(waiting) == 0 && len(k.s.Opened()) > 0
+	k.mu.Lock()
 	defer k.mu.Unlock()
 	now := k.Now()
 	var can []Way
@@ -487,6 +550,12 @@ func (k *Keeper) Tick() {
 	if len(waiting) == 0 {
 		clear(k.why)
 		k.next = time.Time{}
+		if told && !k.gone { // it's open again
+			k.file.Locked = time.Time{}
+			if err := k.h.Store(k.file); err != nil {
+				k.Log("that the storage is open again can't be noted: " + err.Error())
+			}
+		}
 		return
 	}
 	if k.busy || len(can) == 0 || now.Before(k.next) {
@@ -529,6 +598,9 @@ func (k *Keeper) Alerts() (out []health.Alert) {
 	}
 	if len(waiting) > 0 {
 		text := "Encrypted storage is waiting for its key: " + strings.Join(waiting, ", ")
+		if at := k.file.Locked; !at.IsZero() {
+			text += ". It was locked at " + at.Local().Format("2006-01-02 15:04") + ", because nothing was heard from TangE"
+		}
 		for _, w := range k.file.Ways {
 			if k.why[w.Name] != "" {
 				text += ". " + w.Name + ": " + k.why[w.Name]
@@ -541,7 +613,7 @@ func (k *Keeper) Alerts() (out []health.Alert) {
 			out = append(out, health.Alert{What: "stick " + w.Name, Level: health.Warning, Text: "The stick that unlocks the storage (" + w.USB.Stick + ") is still plugged in. Whoever takes the server away can read everything", Do: "Take it out, and keep it somewhere else"})
 		}
 	}
-	return out
+	return append(out, k.checkAlerts()...)
 }
 
 // Waiting lists locked storage, and Sticks what is plugged in.

@@ -1117,6 +1117,16 @@ export interface Check {
   places?: number[];
 }
 
+export interface CheckIn {
+  anyway: boolean;
+  error?: string;
+  heard?: string;
+  holds?: string;
+  lock: number;
+  lock_at?: string;
+  state: string;
+}
+
 export interface Client {
   encrypted: boolean;
   files: number;
@@ -3278,6 +3288,7 @@ export interface NewWay {
   key: string;
   name: string;
   pin?: string;
+  secret?: string;
   stick?: string;
   url?: string;
 }
@@ -5477,11 +5488,17 @@ export interface Wake {
 }
 
 export interface Way {
+  check_in?: CheckIn;
   error?: string;
   helper?: UnlockHelper;
   name: string;
   pin: boolean;
   usb?: UnlockUSB;
+}
+
+export interface WayLock {
+  anyway: boolean;
+  minutes: number;
 }
 
 export interface Which {

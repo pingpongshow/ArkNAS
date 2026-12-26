@@ -1,8 +1,9 @@
 # Changes
 
-## Next
+## 1.2.0
 
-- **TangE:** a guide for unlocking encrypted storage with [TangE](https://github.com/pingpongshow/TangE), a Tang server on a small ESP32 board, with links next to "Tang server" under Encryption keys. ArkNAS doesn't send TangE's check-ins yet, so use its shared address.
+- **TangE:** ArkNAS now works fully with [TangE](https://github.com/pingpongshow/TangE), a Tang server on a small ESP32 board. It checks in once a minute, so TangE notices when the server was away and refuses to unlock it until you approve. Add the server on TangE's page, then enter its address and heartbeat secret under Settings, Encryption keys. You get an alert when TangE waits for your approval or doesn't answer. There is a new guide, [Unlock with TangE](docs/tange.md).
+- **Lock when TangE is silent:** off unless you choose a time from 10 minutes to 7 days. The server then restarts if TangE hasn't answered for that long, and its storage stays locked. It waits for changes of disks and pools, and for a parity check or rebuild unless you choose otherwise. On the command line: `arknas key lock`.
 - Encryption keys: a Tang server can be set up on the page. The window asked for "an address that gives a file" and had no place for the fingerprint of a server with http://, so it only worked on the command line. It now asks the Tang server for its fingerprint, and you confirm it. A PIN alone, which was refused anyway, can't be sent any more.
 
 ## 1.1.1

@@ -162,6 +162,7 @@ func init() { // not a literal, because the last one refers back to it
 		route("POST", "/unlock/try", "Says which encrypted storage a passphrase opens. Nothing is opened or changed. Only for the server itself.", Opening{}, Tried{}, "", (*Server).tryKey),
 		route("POST", "/unlock/ways", "Sets up another way to open storage. It writes a small file to the USB stick, if there is one, and changes nothing else on it.", NewWay{}, Unlocking{}, "", (*Server).addWay),
 		route("POST", "/unlock/helper", "Asks another device that runs Tang for the fingerprint of its key. Nothing is saved. Compare it with what that device shows, and give it when setting up a way.", AskHelper{}, HelperSeen{}, "", (*Server).askHelper),
+		route("PUT", "/unlock/ways/{name}/lock", "Sets after how many minutes without an answer from TangE the server restarts, so that the storage is locked. 0 is never, which is also the start.", WayLock{}, Unlocking{}, "", (*Server).lockWay),
 		route("DELETE", "/unlock/ways/{name}", "Ends a way to open storage.", nil, Unlocking{}, "", (*Server).removeWay),
 		route("GET", "/unlock/sticks", "USB sticks that are plugged in, and whether they can hold a key.", nil, []unlock.Stick{}, "", (*Server).sticks),
 		route("GET", "/array/settings", "How the array starts, when parity checks run, and how the drives are looked after.", nil, Settings{}, "", (*Server).settings),

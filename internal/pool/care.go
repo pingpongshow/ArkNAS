@@ -442,6 +442,34 @@ func (m *Manager) Waiting() (out []string) {
 	return out
 }
 
+// Opened lists the encrypted pools that are in use.
+func (m *Manager) Opened() (out []string) {
+	m.mu.Lock()
+	ps := slices.Clone(m.pools)
+	m.mu.Unlock()
+	for _, p := range ps {
+		if p.Vault && m.h.Where(&p) != "" {
+			out = append(out, p.Name)
+		}
+	}
+	return out
+}
+
+// Changing names the pool that is being changed right now, or whose drives are.
+func (m *Manager) Changing() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.busy != "" {
+		return m.busy
+	}
+	for _, s := range m.saved {
+		if s.Change != nil {
+			return s.Name
+		}
+	}
+	return ""
+}
+
 // Try says which encrypted pools a key opens, and which it doesn't.
 func (m *Manager) Try(k luks.Secret) (opens, other []string, err error) {
 	m.mu.Lock()

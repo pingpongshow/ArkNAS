@@ -82,6 +82,9 @@ Change something. Each command first shows what it would do, and asks.
   key list                         The ways to open storage without its passphrase
   key add NAME [--usb STICK] [--helper URL] [--pin]   Set one up. All of its parts are needed then
   key remove NAME                  End one. key sticks lists the USB sticks
+  key lock NAME MINUTES|never [--anyway]   Restart, so that the storage is locked, after so many
+                                   minutes without an answer from TangE. --anyway: also during a
+                                   parity check or rebuild
   key open [--passphrase|--pin]    Open what is waiting for a key
   header backup SLOT FILE          header restore SLOT --from FILE
   share list                       Every share, where its files are, and whether it can be used
@@ -137,6 +140,7 @@ type options struct {
 	plan, yes, json bool
 	encrypt         bool // a new pool
 	pin, typed      bool // for opening storage
+	anyway          bool // lock it even during a parity check
 	usb, helper     string
 	print           string
 	rest            []string
@@ -238,6 +242,8 @@ func parse(a []string) (string, *options, error) {
 			o.encrypt = true
 		case k == "--pin":
 			o.pin = true
+		case k == "--anyway":
+			o.anyway = true
 		case k == "--passphrase":
 			o.typed = true
 		case k == "--degraded":
@@ -261,7 +267,7 @@ func parse(a []string) (string, *options, error) {
 			return "", nil, err
 		}
 	}
-	known := []string{"array watch", "array journal", "disk list", "disk health", "disk accept", "pool list", "ready", "parity history", "diagnostics", "header backup", "key list", "key add", "key remove", "key open", "key sticks", "settings", "settings set", "share list", "share set", "share rename", "share remove", "share import", "mover start", "mover stop", "mover status", "user list", "user add", "user set", "user password", "user remove", "user import", "user second remove", "server settings", "server settings set", "server certificate", "server certificate set", "server certificate remove", "server backup", "server restore", "help"}
+	known := []string{"array watch", "array journal", "disk list", "disk health", "disk accept", "pool list", "ready", "parity history", "diagnostics", "header backup", "key list", "key add", "key remove", "key lock", "key open", "key sticks", "settings", "settings set", "share list", "share set", "share rename", "share remove", "share import", "mover start", "mover stop", "mover status", "user list", "user add", "user set", "user password", "user remove", "user import", "user second remove", "server settings", "server settings set", "server certificate", "server certificate set", "server certificate remove", "server backup", "server restore", "help"}
 	for _, c := range append(array.Commands(), array.CmdStatus) {
 		known = append(known, string(c))
 	}
@@ -310,7 +316,7 @@ func Run(c *api.Client, a []string, in io.Reader, out io.Writer) error {
 	switch cmd {
 	case "mover start", "disk health", "disk accept", "ready", "key add", "key remove", "share set", "share remove", "user add", "user set", "user password", "user remove", "user second remove", "server backup":
 		want = 1
-	case "header backup", "share rename":
+	case "header backup", "share rename", "key lock":
 		want = 2
 	case "settings set":
 	default:
@@ -415,7 +421,7 @@ func Run(c *api.Client, a []string, in io.Reader, out io.Writer) error {
 	case "key sticks":
 		var v []unlock.Stick
 		return show("/unlock/sticks", &v, func() { sticks(out, v) })
-	case "key list", "key add", "key remove", "key open":
+	case "key list", "key add", "key remove", "key lock", "key open":
 		r := bufio.NewReader(in)
 		return keys(c, cmd, o, func(q string) (string, error) {
 			k, err := secret(q, in, r, out)

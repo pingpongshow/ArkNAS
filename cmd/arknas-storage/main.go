@@ -163,7 +163,9 @@ func serve(config, run, at, socket, file string, save []string, every time.Durat
 		return used, nil
 	}, FindDrive: func(q string) (*pool.Blank, error) { return newcomer(y, q) }})
 	y.Pooled = pools.Owner
-	keys := unlock.New(&unlock.Linux{File: filepath.Join(config, "unlock.toml"), Run: filepath.Join(run, "private"), Persist: y.Persist}, locked{e, y, pools})
+	vaults := locked{e, y, pools}
+	keys := unlock.New(&unlock.Linux{File: filepath.Join(config, "unlock.toml"), Run: filepath.Join(run, "private"), Persist: y.Persist}, vaults)
+	keys.Lock = vaults.lock
 	keys.Log = func(s string) { log.Print(s) }
 	e.Learn, pools.Learn = keys.Learn, keys.Learn
 	shares := &share.Manager{Dir: filepath.Join(config, "shares"), Persist: y.Persist, Storage: func() share.Storage {
@@ -303,6 +305,7 @@ func serve(config, run, at, socket, file string, save []string, every time.Durat
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+	go keys.CheckInAll(ctx)
 	go func() { <-ctx.Done(); e.Leave() }() // a long check doesn't hold up the shutdown
 	t := time.NewTicker(every)
 	var last, sick, stuck, hid string

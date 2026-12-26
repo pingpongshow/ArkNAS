@@ -227,7 +227,7 @@ func init() {
 	pass("storage", "/drives/{id}/readings /array /array/events /array/operations /array/operations/{id} /array/checks /array/journal /array/settings /disks /disks/unready /drives /pools /unlock /unlock/sticks /guests",
 		// The headers and the report aren't for everybody who may look.
 		"GET:/array/header/{slot} GET:/pools/header/{drive} GET:/array/diagnostics POST:/array/plans POST:/array/plans/{token} POST:/drives/{id}/accept POST:/drives/spin "+
-			"POST:/unlock POST:/unlock/ways POST:/unlock/helper DELETE:/unlock/ways/{name} PUT:/array/settings "+
+			"POST:/unlock POST:/unlock/ways POST:/unlock/helper DELETE:/unlock/ways/{name} PUT:/unlock/ways/{name}/lock PUT:/array/settings "+
 			"PUT:/guests/drives/{id} DELETE:/guests/drives/{id} POST:/guests/prepare POST:/guests/drives/{id}/open POST:/guests/drives/{id}/close")
 	pass("storage", "/shift", "POST:/shift/plan DELETE:/shift/plan POST:/shift/start")
 	pass("shares", "/shares /shares/{name}/empty /mover /mover/runs", "PUT:/shares PUT:/shares/access/{user} POST:/shares/sizes POST:/shares/sizes/stop PUT:/shares/{name} POST:/shares/{name}/rename DELETE:/shares/{name} POST:/mover/start POST:/mover/stop")

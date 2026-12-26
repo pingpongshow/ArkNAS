@@ -5,7 +5,9 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os/exec"
 	"slices"
+	"strings"
 
 	"arrayinspect/internal/array"
 	"arrayinspect/internal/driver"
@@ -41,6 +43,42 @@ func (l locked) Waiting() (out []string) {
 		out = append(out, "pool "+n)
 	}
 	return out
+}
+
+func (l locked) Opened() (out []string) {
+	for _, v := range l.disks() {
+		if v.Open {
+			out = append(out, array.SlotName(v.Slot))
+		}
+	}
+	for _, n := range l.p.Opened() {
+		out = append(out, "pool "+n)
+	}
+	return out
+}
+
+// lock restarts the computer, which closes everything cleanly, takes the keys out of memory
+// and leaves the storage locked. anyway says that a parity check or rebuild doesn't hold it
+// up. Those go on after the start, even if the disks are locked.
+func (l locked) lock(anyway bool, note func()) (holds string, err error) {
+	v := l.e.View()
+	n := l.p.Changing()
+	switch {
+	case v.Busy || v.State == array.Unsettled:
+		return "the array is being changed", nil
+	case v.Adding != nil && v.Adding.Ended.IsZero(), v.Removing != nil && v.Removing.Ended.IsZero(), v.Swap != nil && v.Swap.Ended.IsZero(), v.Recrypt != nil:
+		return "a disk of the array is being changed", nil
+	case n != "":
+		return "the pool " + n + " is being changed", nil
+	case !anyway && v.Status != nil && v.Status.Syncing():
+		return "a " + v.Work(), nil
+	}
+	note()
+	out, err := exec.Command("systemctl", "--no-block", "reboot").CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("the restart failed: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return "", nil
 }
 
 func (l locked) Try(k luks.Secret) (opens, other []string, err error) {

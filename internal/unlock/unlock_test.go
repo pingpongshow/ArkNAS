@@ -23,6 +23,7 @@ type world struct {
 
 	key     string // of the storage
 	waiting []string
+	open    []string
 	opened  int
 }
 
@@ -83,6 +84,7 @@ func (w *world) Unwrap(t string) ([]byte, error) {
 	return w.tokens[t], nil
 }
 func (w *world) Waiting() []string { return w.waiting }
+func (w *world) Opened() []string  { return w.open }
 func (w *world) Try(k luks.Secret) (a, b []string, err error) {
 	if string(k) == w.key {
 		return []string{"disk 1"}, nil, nil

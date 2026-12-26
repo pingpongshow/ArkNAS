@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"arrayinspect/internal/api"
@@ -18,7 +19,7 @@ func keys(c *api.Client, cmd string, o *options, ask func(string) (string, error
 	if len(o.rest) == 1 {
 		name = o.rest[0]
 	}
-	if name == "" && (cmd == "key add" || cmd == "key remove") {
+	if name == "" && (cmd == "key add" || cmd == "key remove") || len(o.rest) != 2 && cmd == "key lock" {
 		return errors.New("say which name the way has")
 	}
 	switch cmd {
@@ -26,6 +27,14 @@ func keys(c *api.Client, cmd string, o *options, ask func(string) (string, error
 		err = c.Do("GET", "/unlock", nil, &u)
 	case "key remove":
 		err = c.Do("DELETE", "/unlock/ways/"+url.PathEscape(name), nil, &u)
+	case "key lock":
+		x := api.WayLock{Anyway: o.anyway}
+		if t := o.rest[1]; t != "never" {
+			if x.Minutes, err = strconv.Atoi(t); err != nil || x.Minutes < 1 {
+				return errors.New("say after how many minutes without an answer, or \"never\"")
+			}
+		}
+		err = c.Do("PUT", "/unlock/ways/"+url.PathEscape(o.rest[0])+"/lock", x, &u)
 	case "key open":
 		a := api.Opening{Key: string(o.KeyFile)}
 		if o.pin {
@@ -40,6 +49,11 @@ func keys(c *api.Client, cmd string, o *options, ask func(string) (string, error
 		a := api.NewWay{Name: name, Stick: o.usb, URL: o.helper, Fingerprint: o.print}
 		if o.pin {
 			if a.PIN, err = twice(ask, "New PIN: "); err != nil {
+				return err
+			}
+		}
+		if unlock.Paired(o.helper) {
+			if a.Secret, err = ask("Heartbeat secret from TangE's page: "); err != nil {
 				return err
 			}
 		}
@@ -75,6 +89,16 @@ func keys(c *api.Client, cmd string, o *options, ask func(string) (string, error
 		fmt.Fprintf(out, "%s: %s\n", w.Name, strings.Join(parts, ", together with "))
 		if w.Error != "" {
 			fmt.Fprintln(out, "  the last time: "+w.Error)
+		}
+		if c := w.CheckIn; c != nil {
+			text := map[string]string{unlock.Open: "it answers", unlock.Closed: "it answers, but waits for your approval", unlock.Silent: "it doesn't answer: " + c.Error, unlock.Sealed: "they begin once TangE has helped", unlock.Resting: "none, because no encrypted storage is open"}[c.State]
+			if text == "" {
+				text = "they begin now"
+			}
+			fmt.Fprintln(out, "  check-ins: "+text)
+			if c.Lock > 0 {
+				fmt.Fprintf(out, "  after %d minutes without an answer the server restarts and the storage is locked\n", c.Lock)
+			}
 		}
 	}
 	for _, n := range u.Notes {
