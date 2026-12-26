@@ -31,10 +31,11 @@ def order(PC, _):
 
 
 def ordermirror(PC, _): run(PC, "AB", "mirror", False, False)
+def orderearly(PC, _): run(PC, "ABCD", "raidz1", True, True, True)
 def orderdisks(PC, _): run(PC, "ABCD", "raidz1", False, False)
 
 
-def run(PC, drives, kind, nvme, older):
+def run(PC, drives, kind, nvme, older, early=False):
     wait = kind == "mirror"  # the free space has to follow
     p = PC("03", "order", [(f"DRIVE{x}", 700) for x in drives]); p.nvme = nvme
     if older: p.stick = new_stick("/old/arknas-stick.img", f"{W}/order.img", True)
@@ -64,9 +65,15 @@ python3 /run/fill.py; sync; cd /mnt/tank; ls | wc -l; for i in $(seq 0 3 39); do
     if older:
         # Paused as it can be done on a real server: the daemon forgets the key while ZFS fills the first drive.
         for _ in range(900):
-            if v("zpool status tank | grep -c 'resilver in progress'") == "1": break
+            if early and v("systemctl is-active arknas-pool-crypt-tank") == "active" or v("zpool status tank | grep -c 'resilver in progress'") == "1": break
             time.sleep(1)
+        print("the service starts again while the drive is", "overwritten" if v("systemctl is-active arknas-pool-crypt-tank") == "active" else "filled")
         v("systemctl restart arknas-storage"); p.ready()
+        if early:
+            check(v("systemctl is-active arknas-pool-crypt-tank") == "active", "the drive is overwritten all the same")
+            for _ in range(600):
+                if v("zpool status tank | grep -c 'resilver'") != "0" and v("systemctl is-active arknas-pool-crypt-tank") != "active": break
+                time.sleep(1)
         for _ in range(600):
             if v("zpool status tank | grep -c 'resilver in progress'") == "0" and states() == "0": break
             time.sleep(1)
