@@ -72,7 +72,8 @@ tar -C $R/usr/bin --strip-components=3 -xf /out/mergerfs.tar ./usr/bin/mergerfs;
 if [ "$ZFS" = 1 ]; then cp -a $K/zfs/lib/modules/$KV/updates/. $R/usr/lib/modules/$KV/updates/
 else chroot $R apt-get purge -y -qq zfsutils-linux zfs-zed >/dev/null; rm -f $R/usr/share/arknas/licences/zfs*; fi
 depmod -b $R $KV
-cp -a /os/image/root/. $R/; chown -R 0:0 $R/usr/lib/arknas $R/etc/systemd $R/etc/tmpfiles.d $R/etc/udev $R/etc/modprobe.d $R/etc/ssh
+# Not with their owner: on Linux that is whoever builds, and then even / would be that user's.
+cp -a --no-preserve=ownership /os/image/root/. $R/
 install -m755 /out/bin/arknas-system /out/bin/arknas-storage /out/bin/arknas-manager /out/bin/arknas-web /out/bin/arknas $R/usr/bin/; install -m755 /out/bin/arknas-runc $R/usr/lib/arknas/runc; ln -s runc $R/usr/lib/arknas/runc-nvidia; ln -s ../lib/arknas/runc $R/usr/bin/nvidia-container-runtime-hook; cp /out/trust.json $R/usr/share/arknas/trust.json
 # Tailscale is a package of its own, which is opened there.
 cat > $R/usr/bin/tailscale <<'X'
@@ -128,6 +129,7 @@ find /work/root/usr -depth -path '*/__pycache__*' -delete
 
 # Files the boot menu loads
 S=/work/slot; rm -rf /work/slot; mkdir $S
+THEIRS=$(find $R -xdev \( -uid +999 -uid -60000 -o -gid +999 -gid -60000 \) -printf '%u:%g %P\n' | head); [ -z "$THEIRS" ] || { echo "Not everything belongs to the system: $THEIRS"; exit 1; }
 mksquashfs $R $S/system.squashfs -comp zstd -Xcompression-level 15 -b 1M -noappend -no-progress -quiet -reproducible >/dev/null
 cp $K/boot/vmlinuz-$KV $S/vmlinuz
 I=/work/initrd; rm -rf /work/initrd; mkdir -p $I/{bin,sbin,proc,sys,dev,run,slot,boot,root,usr/share/arknas,usr/lib/modules/$KV}; ln -s usr/lib $I/lib
