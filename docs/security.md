@@ -67,3 +67,5 @@ Sign-ins, failed attempts and changes are in the log viewer (Tools, Log viewer).
 ## Updates and signing
 
 Updates, plugins and packages are signed, and the server refuses unsigned ones. Kernel modules are signed and the kernel refuses others.
+
+Some versions only bring fixes from Debian, such as 1.2.3 after 1.2.2. ArkNAS itself, its kernel and ZFS stay the same in them. GitHub builds and tests these versions in public ([the job](../.github/workflows/corrections.yml)). It has no key: a version is signed elsewhere, and only after a person has approved it. The file `build.json` of a release names every package in it.

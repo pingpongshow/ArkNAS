@@ -3,7 +3,16 @@
 set -euo pipefail; trap 'echo "FAILED at line $LINENO"' ERR
 export LC_ALL=C TZ=UTC SOURCE_DATE_EPOCH MTOOLS_SKIP_CHECK=1
 BUILD=${BUILD:-$SOURCE_DATE_EPOCH}; M=http://snapshot.debian.org/archive
-BASE=/work/base-$DEBIAN_SNAPSHOT-$({ cat /os/image/packages.txt; sed -n "/^if \[ ! -f .BASE/,/^fi/p" /os/image/inside.sh; } | sha256sum | cut -c1-12).tar
+# Source packages that stay as in the last release: their exact versions, from the days of the archive that it used
+: > /tmp/held; OLD=; if [ -n "${HOLD:-}" ]; then
+  OLD=$(sed -n 's/^\(Debian packages\|Held back\): .*\/\([0-9TZ]*\)$/\2/p' /out/before.txt | sort -u)
+  for h in $HOLD; do
+    awk -v h="$h" '$3=="(source:" && $4==h {printf "Package: %s\nPin: version %s\nPin-Priority: 1001\n\n", $1, $2; n++} END {exit !n}' /out/before.txt >> /tmp/held || { echo "The last release has nothing from $h"; exit 1; }
+  done
+  echo "Held back: $HOLD, as of" $OLD
+fi
+older() { local d; for d in $OLD; do echo "deb $M/debian/$d trixie $1"; echo "deb $M/debian/$d trixie-updates $1"; echo "deb $M/debian-security/$d trixie-security $1"; [ -z "${2:-}" ] || echo "deb $M/debian/$d trixie-backports $1"; done; }
+BASE=/work/base-$DEBIAN_SNAPSHOT-$({ cat /os/image/packages.txt; sed -n "/^if \[ ! -f .BASE/,/^fi/p" /os/image/inside.sh; [ -z "$OLD" ] || { echo "$OLD"; cat /tmp/held; }; } | sha256sum | cut -c1-12).tar
 if [ ! -f $BASE ]; then
   PK=$(grep -v '^#' /os/image/packages.txt | tr -s ' \n' ',,' | sed 's/,$//')
   cat > /tmp/sources <<S
@@ -12,9 +21,11 @@ deb $M/debian/$DEBIAN_SNAPSHOT trixie-updates main contrib non-free-firmware
 deb $M/debian-security/$DEBIAN_SNAPSHOT trixie-security main contrib non-free-firmware
 deb $M/debian/$DEBIAN_SNAPSHOT trixie-backports main contrib non-free-firmware
 S
+  older "main contrib non-free-firmware" ports >> /tmp/sources
   # VM and ZFS tools must be at least as new as Unraid's, so they come from backports. So does
   # firmware, for newer hardware such as Realtek's RTL8127 and the profile of Intel's E810.
-  printf 'Package: src:qemu src:libvirt src:zfs-linux src:edk2 src:seabios src:swtpm src:libtpms src:ipxe src:firmware-nonfree\nPin: release n=trixie-backports\nPin-Priority: 900\n' > /tmp/pins
+  # The first rule that fits counts, so what is held back comes first.
+  cp /tmp/held /tmp/pins; printf 'Package: src:qemu src:libvirt src:zfs-linux src:edk2 src:seabios src:swtpm src:libtpms src:ipxe src:firmware-nonfree\nPin: release n=trixie-backports\nPin-Priority: 900\n' >> /tmp/pins
   # Debian's ZFS tools ask for a ZFS driver package. Ours is built with the kernel, so a
   # small empty package says it's there. Otherwise a compiler would be installed.
   P=/tmp/repo; mkdir -p $P/d/DEBIAN; printf 'Package: arknas-kernel\nVersion: %s\nArchitecture: all\nMaintainer: ArkNAS\nProvides: zfs-modules, linux-image\nDescription: ArkNAS kernel, installed with the image\n' $KERNEL_VERSION > $P/d/DEBIAN/control
@@ -34,7 +45,7 @@ R=/work/root; rm -rf /work/root; mkdir -p $R; tar -C $R -xpf $BASE
 WANT=$(grep -v '^#' /os/image/packages-more.txt | tr -s ' \n' '  '); MORE=/work/more-$DEBIAN_SNAPSHOT-$({ cat /os/image/packages-more.txt; echo $BASE; } | sha256sum | cut -c1-12)
 if [ ! -d $MORE ]; then
   L=/tmp/more; rm -rf $L $MORE.part; mkdir -p $L/lists/partial $L/cache/archives/partial $L/parts $MORE.part; cp $R/var/lib/dpkg/status $L/status; cp -r $R/etc/apt/preferences.d $L/pins
-  { echo "deb $M/debian/$DEBIAN_SNAPSHOT trixie main"; echo "deb $M/debian/$DEBIAN_SNAPSHOT trixie-updates main"; echo "deb $M/debian-security/$DEBIAN_SNAPSHOT trixie-security main"; } > $L/sources.list
+  { echo "deb $M/debian/$DEBIAN_SNAPSHOT trixie main"; echo "deb $M/debian/$DEBIAN_SNAPSHOT trixie-updates main"; echo "deb $M/debian-security/$DEBIAN_SNAPSHOT trixie-security main"; older main; } > $L/sources.list
   A="apt-get -q -o APT::Architecture=amd64 -o APT::Install-Recommends=false -o APT::Install-Suggests=false -o Dir::State::status=$L/status -o Dir::State::extended_states=$L/extended -o Dir::State::lists=$L/lists -o Dir::Cache=$L/cache -o Dir::Etc::sourcelist=$L/sources.list -o Dir::Etc::sourceparts=$L/parts -o Dir::Etc::preferencesparts=$L/pins -o Acquire::Check-Valid-Until=false -o Acquire::Retries=8 -o APT::Sandbox::User=root"
   $A update
   $A -s install $WANT > $L/plan; NEW=$(sed -n 's/^Inst \([^ ]*\) .*/\1/p' $L/plan | sort)
@@ -80,7 +91,7 @@ for p in vainfo intel_gpu_top radeontop; do
   printf '#!/bin/sh\n# From the plugin for Intel or AMD graphics, when it is installed.\nfor d in intel amd; do [ ! -x /run/arknas/extra/$d/bin/%s ] || exec /run/arknas/extra/$d/bin/%s "$@"; done\necho "The plugin with %s is not installed. It is on the page Plugins, under Available." >&2; exit 127\n' $p $p $p > $R/usr/bin/$p; chmod 755 $R/usr/bin/$p
 done
 # Where to get the source of everything in the image.
-{ echo "ArkNAS $VERSION (build $BUILD)"; cat /os/versions.env; echo "Debian packages: $M/debian/$DEBIAN_SNAPSHOT"; chroot $R dpkg-query -W -f '${Package} ${Version} (source: ${source:Package} ${source:Version})\n'; for f in $MORE/files/*.deb; do dpkg-deb -W --showformat='${Package} ${Version} (source: ${source:Package} ${source:Version}; only its files)\n' "$f"; done; } > $R/usr/share/arknas/sources.txt
+{ echo "ArkNAS $VERSION (build $BUILD)"; sed "s/^DEBIAN_SNAPSHOT=.*/DEBIAN_SNAPSHOT=$DEBIAN_SNAPSHOT/" /os/versions.env; echo "Debian packages: $M/debian/$DEBIAN_SNAPSHOT"; for d in $OLD; do echo "Held back: $M/debian/$d"; done; chroot $R dpkg-query -W -f '${Package} ${Version} (source: ${source:Package} ${source:Version})\n'; for f in $MORE/files/*.deb; do dpkg-deb -W --showformat='${Package} ${Version} (source: ${source:Package} ${source:Version}; only its files)\n' "$f"; done; } > $R/usr/share/arknas/sources.txt
 # Files on Unraid disks belong to nobody:users, numbered 99:100. Keep those numbers free.
 chroot $R useradd -r -u 99 -g 100 -d /nonexistent -s /usr/sbin/nologin -c "Files from Unraid" unraid
 # The part that talks to browsers. It hasn't any rights.
@@ -131,8 +142,9 @@ U=/work/ucode; rm -rf /work/ucode; mkdir -p $U/kernel/x86/microcode
 cat $R/usr/lib/firmware/amd-ucode/*.bin > $U/kernel/x86/microcode/AuthenticAMD.bin; cat $R/usr/lib/firmware/intel-ucode/* > $U/kernel/x86/microcode/GenuineIntel.bin
 { cpio_ $U; cpio_ $I | zstd -q -19 -T0; } > $S/initrd
 echo 'set arknas_args="console=ttyS0,115200 console=tty0 quiet loglevel=4 panic=10 oops=panic raid=noautodetect nvme_core.multipath=N systemd.gpt_auto=0 net.ifnames=1'"${EXTRA_ARGS:+ $EXTRA_ARGS}"'"' > $S/boot.cfg
+SIGNED="manifest.json manifest.sig"; if [ -n "${UNSIGNED:-}" ]; then SIGNED=; else
 /out/bin/arknas-release -keys /keys -version $VERSION -build $BUILD -kernel $KV sign $S
-/out/bin/arknas-release pack $S /out/$NAME/arknas-$VERSION-$BUILD.update
+/out/bin/arknas-release pack $S /out/$NAME/arknas-$VERSION-$BUILD.update; fi
 
 # The stick: boot menu and settings, then two copies of the system
 ID=$(printf '%s' "arknas stick $BUILD" | sha256sum | cut -c1-8); O=/out/$NAME/arknas-stick.img; T=/work/stick.img; rm -f /work/stick.img
@@ -167,11 +179,16 @@ find $B $S -exec touch -h -d @$SOURCE_DATE_EPOCH {} +
 D=$T@@1M
 (cd $B; find . -mindepth 1 -type d | sort | while read -r d; do mmd -i $D ::${d#.}; done
  for f in config/reserved-1.bin config/settings-a.tar config/reserved-2.bin config/settings-b.tar config/reserved-3.bin config/journal.bin config/reserved-4.bin config/packages.bin config/logs.bin config/reserved-5.bin $(find * -type f -not -path 'config/*' | sort); do mcopy -m -i $D "$f" "::/$f"; done)
-for f in manifest.json manifest.sig boot.cfg initrd vmlinuz system.squashfs; do mcopy -m -i $T@@$((1+BOOT))M $S/$f ::; done
+for f in $SIGNED boot.cfg initrd vmlinuz system.squashfs; do mcopy -m -i $T@@$((1+BOOT))M $S/$f ::; done
 # Boot code for older BIOS machines, placed in the gap before the first partition
 C=/tmp/g/core.img; [ $(stat -c %s $C) -lt $((2047*512)) ]
 w() { dd of=$T conv=notrunc status=none bs=1 "$@"; }
 w if=/usr/lib/grub/i386-pc/boot.img count=440; printf '\x90\x90' | w seek=$((0x66))  # what grub-install does for hard disks
 dd if=$C of=$T conv=notrunc status=none bs=512 seek=1
+# What is in it, for the notes of the release and to see which corrections it doesn't have yet
+{ printf '{\n "version": "%s",\n "build": %s,\n "kernel": "%s",\n "snapshot": "%s",\n "settings": %s,\n "packages": [' $VERSION $BUILD $KV $DEBIAN_SNAPSHOT "$(/out/bin/arknas-release settings)"
+  { chroot $R dpkg-query -W -f '${Package} ${Version} ${source:Package} ${source:Version}\n'; for f in $MORE/files/*.deb; do dpkg-deb -W --showformat='${Package} ${Version} ${source:Package} ${source:Version}\n' "$f"; done; } | grep -v '^arknas-kernel ' | sort -u | awk '{printf "%s\n  [\"%s\", \"%s\", \"%s\", \"%s\"]", (NR>1?",":""), $1, $2, $3, $4}'
+  printf '\n ]\n}\n'; } > /out/$NAME/build.json
+if [ -n "${UNSIGNED:-}" ]; then mv $T /out/$NAME/stick.img; echo "ArkNAS $VERSION build $BUILD, kernel $KV, not signed"; exit; fi
 mv $T $O; /out/bin/arknas-release -keys /keys -version $VERSION -build $BUILD stick $O; cp $S/manifest.json /out/$NAME/manifest.json
 echo "ArkNAS $VERSION build $BUILD, kernel $KV"; ls -l $S | awk 'NR>1{printf "  %-18s %6.1f MB\n",$9,$5/1048576}'; echo "packages: $(chroot $R dpkg-query -W | wc -l)"

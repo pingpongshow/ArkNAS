@@ -3,7 +3,6 @@
 package main
 
 import (
-	"archive/tar"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -15,8 +14,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"time"
 
+	"arrayinspect/cmd/arknas-release/finish"
 	"arrayinspect/internal/bundle"
 	"arrayinspect/internal/extra"
 	"arrayinspect/internal/settings"
@@ -29,21 +28,14 @@ func fail(err error) {
 	}
 }
 
-type keyFile struct {
-	Serial uint32 `json:"serial"`
-	Seed   []byte `json:"seed"`
-	Cert   []byte `json:"cert,omitempty"`
-}
+type keyFile = finish.Key
 
 func readKey(p string) (keyFile, ed25519.PrivateKey) {
-	var k keyFile
-	b, err := os.ReadFile(p)
-	fail(err)
-	fail(json.Unmarshal(b, &k))
-	if len(k.Seed) != ed25519.SeedSize {
-		fail(errors.New(p + " is not a key"))
+	k, key, err := finish.ReadKey(p)
+	if err != nil {
+		fail(fmt.Errorf("%s: %w", p, err))
 	}
-	return k, ed25519.NewKeyFromSeed(k.Seed)
+	return k, key
 }
 
 func writeNew(p string, v any) {
@@ -62,9 +54,12 @@ func main() {
 	build := flag.Int64("build", 0, "build number, for sign")
 	kernel := flag.String("kernel", "", "kernel version, for sign")
 	notes := flag.String("notes", "", "file that says what is new, for sign")
+	key := flag.String("key", "", "file with the release key, for finish; - reads it from the standard input")
+	trusted := flag.String("trust", "os/trust.json", "file that names the root key, for open and finish")
+	try := flag.Bool("test", false, "for finish: sign with a new key that only this copy trusts, for tests")
 	serial := flag.Uint("serial", 1, "release key serial number, for keys")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: arknas-release [options] keys | trust | sign FOLDER | stick IMAGE | pack FOLDER FILE | package FOLDER FILE | list FOLDER")
+		fmt.Fprintln(os.Stderr, "Usage: arknas-release [options] keys | trust | sign FOLDER | stick IMAGE | pack FOLDER FILE | package FOLDER FILE | list FOLDER | open UPDATE FOLDER | finish BUILD FOLDER | check | settings")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -85,7 +80,7 @@ func main() {
 			_, r := readKey(root)
 			s := seed()
 			pub := ed25519.NewKeyFromSeed(s).Public().(ed25519.PublicKey)
-			writeNew(rel, keyFile{uint32(*serial), s, bundle.Certify(r, uint32(*serial), pub)})
+			writeNew(rel, keyFile{Serial: uint32(*serial), Seed: s, Cert: bundle.Certify(r, uint32(*serial), pub)})
 		}
 	case "trust":
 		_, r := readKey(root)
@@ -172,23 +167,21 @@ func main() {
 			fail(os.WriteFile(filepath.Join(flag.Arg(1), n), b, 0o644))
 			fmt.Println(n, len(l))
 		}
-	case "pack":
-		dir := flag.Arg(1)
-		out, err := os.Create(flag.Arg(2))
+	case "open", "check", "finish":
+		t, err := finish.ReadTrust(*trusted)
 		fail(err)
-		w := tar.NewWriter(out)
-		for _, n := range append([]string{bundle.ManifestName, bundle.SigName}, bundle.Required...) {
-			f, err := os.Open(filepath.Join(dir, n))
-			fail(err)
-			st, err := f.Stat()
-			fail(err)
-			fail(w.WriteHeader(&tar.Header{Name: n, Size: st.Size(), Mode: 0o644, ModTime: time.Unix(0, 0)}))
-			_, err = io.Copy(w, f)
-			fail(err)
-			f.Close()
+		switch flag.Arg(0) {
+		case "open": // checks an update file and unpacks it
+			fail(finish.Open(flag.Arg(1), flag.Arg(2), t))
+		case "check": // whether servers accept what -key signs
+			fail(finish.Check(*key, t))
+		case "finish": // makes all files of a release out of what was built without keys
+			fail(finish.Finish(flag.Arg(1), flag.Arg(2), *key, *notes, t, *try))
 		}
-		fail(w.Close())
-		fail(out.Close())
+	case "settings": // the format of the settings that this version writes
+		fmt.Println(settings.Current())
+	case "pack":
+		fail(finish.Pack(flag.Arg(1), flag.Arg(2)))
 	default:
 		flag.Usage()
 		os.Exit(2)
