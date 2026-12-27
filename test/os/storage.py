@@ -1687,7 +1687,7 @@ def vms(cuts=4, rest=False):
         print("not as expected:", json.dumps(d)[:3000], v("journalctl -b -u arknas-manager -u arknas-vms -o cat | tail -15")); return d
     of = lambda d, n: next((m for m in d.get("machines", []) if m["name"] == n), {"state": "gone"})
     state = lambda n, *st: lambda d: of(d, n)["state"] in st
-    def alive(seconds=180):
+    def alive(seconds=600):  # on GitHub it runs three levels deep
         """The system in the machine answers on the network."""
         for _ in range(seconds // 3):
             r = v("for i in $(ip neigh show dev virbr0 | cut -d' ' -f1 | grep 192); do curl -sk -m 2 https://$i/api/v1/auth; done")
