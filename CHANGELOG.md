@@ -1,6 +1,6 @@
 # Changes
 
-## Not released yet
+## 1.2.2
 
 - **Encrypting a ZFS mirror or RAID-Z pool** leaves it without its full protection for much less time. SSDs that can wipe themselves, and guarantee zeros afterwards, do that in minutes instead of being overwritten for hours. In a mirror of other drives, the free space with the old data is overwritten at the end, on all drives at once. A RAID-Z of other drives is still overwritten one drive after another, because small gaps with old data would stay otherwise. What an older version began goes on in the new way.
 

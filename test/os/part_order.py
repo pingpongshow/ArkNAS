@@ -70,7 +70,7 @@ python3 /run/fill.py; sync; cd /mnt/tank; ls | wc -l; for i in $(seq 0 3 39); do
         print("the service starts again while the drive is", "overwritten" if v("systemctl is-active arknas-pool-crypt-tank") == "active" else "filled")
         v("systemctl restart arknas-storage"); p.ready()
         if early:
-            check(v("systemctl is-active arknas-pool-crypt-tank") == "active", "the drive is overwritten all the same")
+            x = v("systemctl is-active arknas-pool-crypt-tank"); m = v("find /run/arknas -name tank.empty"); check(x == "active" or bool(m), f"the restart doesn't stop the overwriting: {x}, {'it has ended' if m else 'it goes on'}")
             for _ in range(600):
                 if v("zpool status tank | grep -c 'resilver'") != "0" and v("systemctl is-active arknas-pool-crypt-tank") != "active": break
                 time.sleep(1)
