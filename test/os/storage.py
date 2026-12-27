@@ -11,7 +11,7 @@ args = sys.argv[1:]
 parts = [a for a in args if not a.isdigit() and a not in ("new", "only")] or ["use", "stick", "pools", "changes", "broken", "care", "keys", "internal", "recrypt", "vault", "shares", "mover", "network", "pages", "config", "docker", "vms", "nets", "notices", "browse", "cuts"]
 if parts[0] == "realapps": parts = ["realapps"]  # what follows are names of programs
 numbers = [int(a) for a in args if a.isdigit()]
-FAULTS = "dmesg | grep -vE 'WARNING: Pool .* (has encountered|has been|was suspended)' | grep -E 'BUG:|kernel BUG|Oops|WARNING:|Call Trace|stuck for|hung task|read-only block' | head"
+FAULTS = "dmesg | grep -vE 'WARNING: (Pool .* (has encountered|has been|was suspended)|See https://kernel.org/doc/html/latest/admin-guide/hw-vuln/)' | grep -E 'BUG:|kernel BUG|Oops|WARNING:|Call Trace|stuck for|hung task|read-only block' | head"
 
 
 class PC:
@@ -128,7 +128,7 @@ def use():
     data = [s for s in a["slots"] if s.get("mounted")]
     check(a["state"] == "started" and len(data) >= 2 and all(s["condition"] == "ok" for s in a["slots"]), "imports and starts an Unraid array")
     print(p.v.ssh("arknas array status; arknas disk list; arknas settings"))
-    p.wait(lambda a: all(d.get("read") or d.get("trouble") for d in json.loads(p.v.ssh("arknas disk health --json"))), 120)
+    p.wait(lambda a: (l := json.loads(p.v.ssh("arknas disk health --json"))) and all(d.get("read") or d.get("trouble") for d in l) and any(d.get("name") for d in l), 120)  # their places come a moment after the array
     h = json.loads(p.v.ssh("arknas disk health --json")); print(p.v.ssh("arknas disk health; arknas disk health 'disk 1'"))
     check(all(d.get("read") for d in h if d.get("name")) and {"disk 1", "parity"} <= {d.get("name") for d in h} and len(h) >= len(p.files), f"watches the health of all {len(h)} drives")
     must(p.do("disk test disk 1"))

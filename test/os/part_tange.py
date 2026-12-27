@@ -9,7 +9,7 @@ def must(r):
     if r: raise RuntimeError(r)
 
 
-FAULTS = "dmesg | grep -vE 'WARNING: Pool .* (has encountered|has been|was suspended)' | grep -E 'BUG:|kernel BUG|Oops|WARNING:|Call Trace|stuck for|hung task|read-only block' | head"
+FAULTS = "dmesg | grep -vE 'WARNING: (Pool .* (has encountered|has been|was suspended)|See https://kernel.org/doc/html/latest/admin-guide/hw-vuln/)' | grep -E 'BUG:|kernel BUG|Oops|WARNING:|Call Trace|stuck for|hung task|read-only block' | head"
 ID, PHRASE = "abcd2345", "correct horse battery"
 
 
