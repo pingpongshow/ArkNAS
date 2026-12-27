@@ -17,5 +17,6 @@ else
   docker build -q -t arrayinspect-test test >/dev/null; CGO_ENABLED=0 GOOS=linux GOARCH=$A go build -o $O/mkarray ./cmd/mkarray
   docker run --rm --privileged -v "$PWD/$O":/o -e TMPDIR=/tmp arrayinspect-test /o/mkarray /o/arrays >/dev/null
 fi
+test/os/extras.sh "$1"
 K=; [ ! -e /dev/kvm ] || K="--device /dev/kvm"
 docker run --rm $K -v "$PWD/$O/out":/out:ro -v "$PWD/$O/old":/old:ro -v "$PWD/$O/arrays":/arrays:ro -v "${WORK:-$PWD/$O/work}":/work -v "$PWD/test/os":/t:ro -v "$PWD/internal":/src/internal:ro arknas-test python3 -B "/t/$S.py" "$@"

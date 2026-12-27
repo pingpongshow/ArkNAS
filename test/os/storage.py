@@ -1283,12 +1283,19 @@ def network():
     hashes = v("grep -o '[0-9A-F]\\{32\\}' /etc/arknas/passwords.toml").split("\n"); v("arknas diagnostics > /run/report 2>/dev/null; journalctl -b > /run/journal")
     check(len(hashes) == 4 and all(v(f"grep -l {h} /run/report /run/journal /etc/arknas/users.toml") == "" for h in hashes) and v("stat -c %a /etc/arknas/passwords.toml /run/arknas/lan/smbpasswd") == "600\n600" and v("grep -l 'secret of ben' /run/report /run/journal") == "", "passwords and their hashes are in no report and no log")
 
-    v("sync"); p.v.kill(); p.on(); time.sleep(8)
-    if p.look()["state"] == "stopped": must(p.do("array start")); time.sleep(6)
+    def running(when):  # an emulated PC without KVM can need longer than a real one
+        t = time.time()
+        while time.time() - t < 240:
+            a = p.look()
+            if a and a["state"] == "started" and "Disk|My files|" in listing(): break
+            time.sleep(3)
+        print(f"{when}: the array and its shares were there after {time.time() - t:.0f} s: {a and a['state']}"); return a or {"state": "no answer"}
+    prepare = lambda: v("mkdir -p /run/c/usr/bin /run/c/usr/lib/x-gnu; install -m755 /run/smbclient.py /run/c/usr/bin/smbclient")
+    v("sync"); p.v.kill(); p.on(); prepare(); a = running("after a power cut"); check(a["state"] == "started", f"the array starts by itself after a power cut: {a['state']}")
     v("mkdir -p /run/c"); 
     for d in glob.glob(os.path.dirname(os.path.abspath(__file__)) + "/debs/*.deb"): p.v.put(d, "/run/" + os.path.basename(d).split("_")[0] + ".deb")
     v("mkdir -p /run/c/usr/bin /run/c/usr/lib/x-gnu; install -m755 /run/smbclient.py /run/c/usr/bin/smbclient"); rights("after a power cut"); check(v("net -s /run/arknas/lan/smb.conf getlocalsid") == sid, "the server's number is the same")
-    v("mkdir -p /run/m; mount -i -t cifs //127.0.0.1/Open /run/m -o ip=127.0.0.1,guest,vers=3.1.1; nohup sh -c 'exec 3> /run/m/open; while :; do echo x >&3; sleep 0.1; done' >/dev/null 2>&1 </dev/null &"); time.sleep(3); t = time.time(); p.v.off(); took = time.time() - t; p.on(); time.sleep(6); a = p.look()
+    v("mkdir -p /run/m; mount -i -t cifs //127.0.0.1/Open /run/m -o ip=127.0.0.1,guest,vers=3.1.1; nohup sh -c 'exec 3> /run/m/open; while :; do echo x >&3; sleep 0.1; done' >/dev/null 2>&1 </dev/null &"); time.sleep(3); t = time.time(); p.v.off(); took = time.time() - t; p.on(); prepare(); a = running("after switching off")
     check(a["state"] == "started" and took < 120, f"the server is switched off cleanly while others are connected ({took:.0f} s)")
     k = v(FAULTS); check(k == "", f"no kernel faults {k}"); p.v.off()
 
