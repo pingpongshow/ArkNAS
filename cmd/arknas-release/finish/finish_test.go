@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -129,15 +130,43 @@ func TestFinishForTests(t *testing.T) {
 	if i < 0 || i%4 != 0 || !strings.HasPrefix(string(b), "this is initrd") {
 		t.Fatalf("the start files aren't as they should be: %q", b)
 	}
-	c := exec.Command("cpio", "-i", "--to-stdout", "usr/share/arknas/trust.json")
-	c.Stdin = bytes.NewReader(b[i:])
-	if got, err := c.Output(); err != nil || !json.Valid(got) {
-		t.Errorf("cpio: %q %v", got, err)
+	if got := unpacked(t, b[i:])["usr/share/arknas/trust.json"]; !json.Valid(got) {
+		t.Errorf("the keys that a copy for tests trusts: %q", got)
 	}
 	if _, err := os.Stat(filepath.Join(to, "arknas-stick.img.sig")); err != nil {
 		t.Error(err)
 	}
 	if ms, _ := filepath.Glob(filepath.Join(to, "*.zip")); len(ms) > 0 {
 		t.Error("a copy for tests looks like a release")
+	}
+}
+
+// unpacked reads a cpio archive as the kernel does: a head of 110 characters, the name and the
+// file, each filled up to a multiple of 4.
+func unpacked(t *testing.T, b []byte) map[string][]byte {
+	t.Helper()
+	out := map[string][]byte{}
+	for at := 0; ; {
+		if len(b) < at+110 || string(b[at:at+6]) != "070701" {
+			t.Fatalf("no head of a file at %d", at)
+		}
+		number := func(field int) int {
+			n, err := strconv.ParseUint(string(b[at+6+8*field:at+14+8*field]), 16, 32)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return int(n)
+		}
+		size, long := number(6), number(11)
+		from := (at + 110 + long + 3) &^ 3
+		if len(b) < from+size {
+			t.Fatal("the archive ends too early")
+		}
+		name := string(b[at+110 : at+110+long-1])
+		if name == "TRAILER!!!" {
+			return out
+		}
+		out[name] = b[from : from+size]
+		at = (from + size + 3) &^ 3
 	}
 }
