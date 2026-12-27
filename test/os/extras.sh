@@ -10,6 +10,6 @@ case $1 in
   wall) CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o $D/mcast ./test/os/mcast ;;
   realm) # a Windows domain: a small Debian with Samba's domain controller
     [ -f $D/dc.tar.xz ] || { docker rm -f arknas-dc >/dev/null 2>&1 || true
-      docker run --platform linux/amd64 --name arknas-dc debian:13 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends samba-ad-dc winbind samba-dsdb-modules samba-vfs-modules python3-samba >/dev/null && rm -rf /var/lib/apt/lists/* /var/cache/apt/*.bin /usr/share/doc /usr/share/man /usr/share/locale /etc/samba/smb.conf'
+      docker run --platform linux/amd64 --name arknas-dc debian:13 sh -c 'apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends samba-ad-dc samba-ad-provision winbind samba-dsdb-modules samba-vfs-modules python3-samba >/dev/null && rm -rf /var/lib/apt/lists/* /var/cache/apt/*.bin /usr/share/doc /usr/share/man /usr/share/locale /etc/samba/smb.conf'
       docker export arknas-dc | xz -T0 -3 > $D/dc.tar.xz; docker rm arknas-dc >/dev/null; } ;;
 esac
