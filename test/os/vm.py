@@ -133,7 +133,7 @@ class VM:
                 if self.ssh("echo up", timeout=30).endswith("up"):
                     if alone:
                         self.ssh("systemctl mask --runtime --now arknas-storage; rmmod md_nonraid", timeout=120)
-                    return int(time.time() - t)
+                    return max(1, int(time.time() - t))  # 0 would look like never
             except subprocess.TimeoutExpired:
                 pass
             time.sleep(3)
