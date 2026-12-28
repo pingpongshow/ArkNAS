@@ -3056,8 +3056,6 @@ export interface NamesSeen {
   entered: boolean;
   host: string;
   https_only?: boolean;
-  only?: string;
-  public?: boolean;
   start?: string;
   to?: string;
   what: string;
@@ -3836,47 +3834,6 @@ export interface Proof {
   code: string;
   password: string;
   secret: string;
-}
-
-export interface PublicName {
-  check: string;
-  host: string;
-  only?: string;
-}
-
-export interface PublicSeen {
-  busy?: boolean;
-  check: string;
-  host: string;
-  only?: string;
-  renewed?: string;
-  tried?: string;
-  until?: string;
-  why?: string;
-}
-
-export interface PublicSettings {
-  admin_from_internet?: boolean;
-  agreed: boolean;
-  email: string;
-  names: PublicName[];
-  on: boolean;
-  staging?: boolean;
-}
-
-export interface PublicView {
-  admin_from_internet?: boolean;
-  agreed: boolean;
-  email: string;
-  http: number;
-  https: number;
-  local: string[];
-  names: PublicName[];
-  on: boolean;
-  safe: boolean;
-  seen: PublicSeen[];
-  staging?: boolean;
-  terms?: string;
 }
 
 export interface PythonLibrary {

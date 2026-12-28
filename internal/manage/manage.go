@@ -43,7 +43,6 @@ import (
 	"arrayinspect/internal/notify"
 	"arrayinspect/internal/outgoing"
 	"arrayinspect/internal/programs"
-	"arrayinspect/internal/public"
 	"arrayinspect/internal/rest"
 	"arrayinspect/internal/script"
 	"arrayinspect/internal/settings"
@@ -131,7 +130,6 @@ type Server struct {
 	Home      *home.Book
 	Update    *update.Manager
 	Names     *names.Manager
-	Public    *public.Manager // names reached from the internet, with their certificates
 	DDNS      *ddns.Manager
 	Graphs    *Graphs
 	System    *SystemFolder
@@ -454,12 +452,6 @@ func (s *Server) Handler() http.Handler {
 			return
 		}
 		p, err := s.Cert()
-		if s.Public != nil {
-			if c, k, ok := s.Public.Cert(q.URL.Query().Get("name")); ok {
-				rest.Send(w, http.StatusOK, Pair{c, k})
-				return
-			}
-		}
 		if n := q.URL.Query().Get("name"); n != "" && s.CertFor != nil {
 			var all []string
 			for _, x := range s.Names.Settings().Names {
@@ -482,38 +474,15 @@ func (s *Server) Handler() http.Handler {
 			http.NotFound(w, q)
 			return
 		}
-		ws := s.Names.Ways(s.boxes(q.Context()))
-		if s.Public != nil {
-			for i := range ws {
-				ws[i].Public, ws[i].Only = s.Public.Of(ws[i].Host)
-			}
-		}
-		rest.Send(w, http.StatusOK, ws)
+		rest.Send(w, http.StatusOK, s.Names.Ways(s.boxes(q.Context())))
 	})
-	// Whether names are reached from the internet, and the server's own pages too.
+	// Whether visitors from the internet are refused.
 	m.HandleFunc("GET /guard", func(w http.ResponseWriter, q *http.Request) {
 		if q.Header.Get(ClientHeader) != "" {
 			http.NotFound(w, q)
 			return
 		}
-		var g Guard
-		if s.Public != nil {
-			g.Public, g.Admin = s.Public.Guard()
-		}
-		rest.Send(w, http.StatusOK, g)
-	})
-	// What Let's Encrypt is shown on port 80, to prove a name.
-	m.HandleFunc("GET /acme/{token}", func(w http.ResponseWriter, q *http.Request) {
-		a, ok := "", false
-		if s.Public != nil && q.Header.Get(ClientHeader) == "" {
-			a, ok = s.Public.Answer(q.PathValue("token"))
-		}
-		if !ok {
-			http.NotFound(w, q)
-			return
-		}
-		w.Header().Set("Content-Type", "text/plain")
-		io.WriteString(w, a)
+		rest.Send(w, http.StatusOK, Guard{WasPublic(s.Config)})
 	})
 	m.HandleFunc("GET /ports", func(w http.ResponseWriter, q *http.Request) {
 		if q.Header.Get(ClientHeader) != "" {

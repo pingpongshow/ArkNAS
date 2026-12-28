@@ -141,9 +141,6 @@ func TestUpdates(t *testing.T) {
 	if l := w.took(); len(l) != 1 || !strings.HasSuffix(l[0], "you:pw") {
 		t.Error(l)
 	}
-	if _, tok, ok := w.Credentials("noip"); !ok || tok != "pw" {
-		t.Error("credentials")
-	}
 }
 
 func TestRefuses(t *testing.T) {

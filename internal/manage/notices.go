@@ -335,7 +335,7 @@ func (s *Server) Facts(ctx context.Context, booted time.Time) (out []notify.Fact
 	tailnetFacts(s.Tailnet.View(), add)
 	upsFacts(s.UPS.View(), s.UPS.Silent(), add)
 	s.healthFacts(add)
-	s.publicFacts(add)
+	s.shutFacts(add)
 	if s.DDNS != nil {
 		for _, p := range s.DDNS.Problems() {
 			add("network:ddns "+p.Name, notify.Warning, p.Name+" doesn't follow the public address", p.Why, "Look at the provider's token and the name under Settings, Dynamic DNS. It's tried again every 5 minutes", "/settings/ddns")

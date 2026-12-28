@@ -51,7 +51,7 @@ var confParts = []Part{
 	{"users", "Users, passwords and keys for programs", false, "", []string{"users.toml", "access.toml", "pictures"}},
 	{"shares", "Settings of the shares", true, "Every share becomes private, and nobody can open it until you choose who may.", []string{"shares"}},
 	{"storage", "Disk settings, schedules, and sharing with SMB and NFS", true, "Sleep, limits, parity check, mover, scrub, and what SMB and NFS offer are as after installing.", []string{"storage.toml", "smb-extra.conf", "snapshots.toml", "history.toml"}},
-	{"network", "Network", true, "The server asks your router for an address. It may be another one than now.", []string{"network.toml", "proxy.toml", "ddns.toml", "public.toml", "public"}},
+	{"network", "Network", true, "The server asks your router for an address. It may be another one than now.", []string{"network.toml", "proxy.toml", "ddns.toml", "public"}},
 	{"firewall", "Firewall", true, "Nothing is blocked that isn't blocked after installing.", []string{"firewall.toml"}},
 	{"vpn", "VPN and Tailscale", true, "Devices from outside can't connect any more until you set it up again.", []string{"vpn.toml", "tailscale.toml", "tailscale", "tailscale-containers"}},
 	{"server", "Server, clock, power, start and fine tuning", true, "Name, time zone, ports of these pages, power, and start options are as after installing.", []string{"manage.toml", "assistant.toml", "tune.toml", "idle.toml", "boot.toml", "log.toml", "bays.toml", "ups.toml"}},

@@ -229,19 +229,6 @@ func (m *Manager) Settings() Settings {
 	return m.copied()
 }
 
-// Credentials are the token and user of a provider, for other uses of the same account,
-// such as certificates. The first name with that provider gives them.
-func (m *Manager) Credentials(provider string) (user, token string, ok bool) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for _, n := range m.s.Names {
-		if n.Provider == provider {
-			return n.User, n.Token, true
-		}
-	}
-	return "", "", false
-}
-
 // View is for the page.
 func (m *Manager) View() View {
 	m.mu.Lock()

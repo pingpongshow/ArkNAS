@@ -14,6 +14,8 @@
 - **Update OS** finds new versions in ArkNAS's releases on GitHub without an address being set, and shows the current version, the new one and the change log. The list "Versions on this server" is gone; the version before is still there to go back to. For programs, `GET /system/update/log` is new.
 - **VPN:** "My devices" says so when Tailscale is running too, because you usually need only one of the two. Both still work side by side.
 - **The page History** under Settings is gone. The history itself stays: the clock on the dashboard's tiles opens it. `DELETE /history` still empties it.
+- **Public addresses** is gone, for security: ArkNAS no longer makes programs reachable from the internet. From outside, use the VPN or Tailscale. If it was on, your names answer only at home and over the VPN from now on, visitors from the internet are refused, and a notification asks you to take the forwarding of ports 80 and 443 out of your router.
+- **Shares:** the button "Count" for the size of a share is now called "Calculate".
 - **The plugin Site watch** is no longer offered.
 - **Seven new guides** under Tools, Guides: Files, Connect to your shares, Notifications, Network, UPS, Scripts and schedules, and The command line. The others are brought up to date, with new pictures on GitHub.
 

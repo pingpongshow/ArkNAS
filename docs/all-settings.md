@@ -38,7 +38,6 @@ You don't have to change any of this to begin. The usual values are good for mos
 | NFS (Linux) | Shares for Linux and for other servers. See [Connect to your shares](network-shares.md) |
 | Logs | Keep the log and that of the last 5 runs in the system folder, send it to another computer, or receive those of others. While the server runs, its log is in memory, to spare the boot stick |
 | Local names | Names such as `media.local` for programs, with Pi-hole or by themselves. See [Local names](local-names.md) |
-| Public addresses | Names under Local names that are reached from the internet, with certificates from Let's Encrypt that renew themselves, and who may use each. See [Reach your server from away](away.md) |
 | Dynamic DNS | Names on the internet, such as `home.duckdns.org`, that follow your home's public address. See [Reach your server from away](away.md) |
 | Firewall | Access to this server: only your home network and the VPN (usual), every computer that gets through the router, or no firewall. More open ports, and what is let through |
 | VPN | WireGuard: My devices, Another Server, and Through a provider |

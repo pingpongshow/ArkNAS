@@ -34,7 +34,7 @@ export function Shares(p: Page) {
   if (name !== undefined && name !== ":docker" && !here) return <Note kind="warn">There is no share {name}. <Link to="/shares">All shares</Link></Note>;
   if (here) return <One key={here.name} {...p} share={here} list={list} users={users.data?.users ?? []} set={s.set} size={size} counting={count.error} docker={boxes.includes(here)} />;
   if (making) return <NewShare taken={list.map(x => x.name)} users={users.data?.users ?? []} pools={pools ?? []} array={array} close={() => make(false)} saved={(x, n) => { s.set(x); make(false); go(address(n)); }} />;
-  const sizes = (of: T.ShareSeen[]) => change && (counting ? <button onClick={() => count.go(async () => s.set(await call<T.Shares>("POST", "/shares/sizes/stop")))}>Stop counting</button> : of.length > 0 && <button title="It reads every folder, so it wakes sleeping disks" onClick={() => size(of.map(x => x.name))}>Count all sizes</button>);
+  const sizes = (of: T.ShareSeen[]) => change && (counting ? <button onClick={() => count.go(async () => s.set(await call<T.Shares>("POST", "/shares/sizes/stop")))}>Stop calculating</button> : of.length > 0 && <button title="It reads every folder, so it wakes sleeping disks" onClick={() => size(of.map(x => x.name))}>Calculate all sizes</button>);
   if (name === ":docker") return <>
     <div class="head"><h1>Docker shares</h1><div class="right">{sizes(boxes)}<Link to="/shares" class="button">All shares</Link></div></div>
     <Wrong error={count.error ?? s.error ?? docker.error} />
@@ -61,7 +61,7 @@ function Table({ of, change, size }: { of: T.ShareSeen[]; change: boolean; size:
       <td><Exported x={x} /></td>
       <td>{x.nfs.export === "no" || x.system ? <span class="soft">disabled</span> : <strong class="good">enabled</strong>}</td>
       <td>{place(x.placement.primary)}{x.placement.secondary !== "none" && <div class="small soft">{x.placement.mover === "off" ? "then " + place(x.placement.secondary) : x.placement.mover === "to-primary" ? "moved here from " + place(x.placement.secondary) : "moved to " + place(x.placement.secondary)}</div>}</td>
-      <td class="n">{x.size?.now ? <span class="small soft">{x.size.now === "waiting" ? word("waiting") : word("counting")} …</span> : x.size?.ended ? <span title={`${number(x.size.files)} files\n${x.size.on.map(p => `${p.name}: ${bytes(p.bytes)}`).join("\n")}`}>{bytes(x.size.bytes)}<div class="small soft">{ago(x.size.ended)}{x.size.why && ", not complete"}</div></span> : change ? <button class="quiet" aria-label={`Count the size of ${x.name}`} onClick={() => size([x.name])}>Count</button> : ""}</td>
+      <td class="n">{x.size?.now ? <span class="small soft">{x.size.now === "waiting" ? word("waiting") : word("calculating")} …</span> : x.size?.ended ? <span title={`${number(x.size.files)} files\n${x.size.on.map(p => `${p.name}: ${bytes(p.bytes)}`).join("\n")}`}>{bytes(x.size.bytes)}<div class="small soft">{ago(x.size.ended)}{x.size.why && ", not complete"}</div></span> : change ? <button class="quiet" aria-label={`Calculate the size of ${x.name}`} onClick={() => size([x.name])}>Calculate</button> : ""}</td>
       <td class="n">{x.ready || x.free_bytes ? bytes(x.free_bytes) : ""}</td>
       <td class="small">{x.on.map(n => capital(n.replace(/^disk(\d+)$/, "disk $1"))).join(", ") || <span class="soft">nowhere yet</span>}</td>
     </tr>)}</tbody></table></div>;

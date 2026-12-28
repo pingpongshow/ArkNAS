@@ -9,7 +9,6 @@ import (
 	"arrayinspect/internal/gear"
 	"arrayinspect/internal/history"
 	"arrayinspect/internal/plugin"
-	"arrayinspect/internal/public"
 	"arrayinspect/internal/python"
 	"arrayinspect/internal/tune"
 	"bytes"
@@ -523,11 +522,7 @@ func run() error {
 	if err := s.DDNS.Load(); err != nil {
 		log.Print(err)
 	}
-	certDNS := &public.Records{Token: func(p string) (string, bool) { _, t, ok := s.DDNS.Credentials(p); return t, ok }}
-	s.Public = &public.Manager{File: filepath.Join(config, "public.toml"), Dir: filepath.Join(config, "public"), Persist: persist, Log: func(s string) { log.Print(s) }, DNS: certDNS.Set, Local: s.LocalNames}
-	if err := s.Public.Load(); err != nil {
-		log.Print(err)
-	}
+
 	records := &journal.Manager{File: filepath.Join(config, "log.toml"), Mark: filepath.Join(private, "log.mark"), Place: s.SystemDir, Server: host.Name, Persist: persist, Log: func(s string) { log.Print(s) }, Follow: journal.Journal, Taken: manage.Taken, Runs: journal.InSystem(s.Start, s.SystemDir)}
 	if err := records.Load(); err != nil {
 		log.Print(err)
@@ -762,7 +757,6 @@ func run() error {
 			s.TailBoxes.Tick()
 			local.Tick()
 			s.DDNS.Tick()
-			s.Public.Tick()
 			s.Extra.Tick()
 			s.Intel.Tick()
 			s.AMD.Tick()

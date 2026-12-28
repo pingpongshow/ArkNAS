@@ -10,7 +10,6 @@ import { NetworkSettings } from "./network";
 import { MachineSettings } from "./vms";
 import { Access } from "./access";
 import { DynamicDNS } from "./ddns";
-import { PublicAddresses } from "./public";
 import { SystemFolder } from "./sysfolder";
 import { UserSettings } from "./usersettings";
 import { Console } from "./console";
@@ -70,7 +69,6 @@ const pages: Record<string, (p: Page) => ComponentChildren> = {
   cooling: p => <Cooling {...p} />,
   names: p => <LocalNames {...p} />,
   ddns: p => <DynamicDNS {...p} />,
-  public: p => <PublicAddresses {...p} />,
   system: p => <SystemFolder {...p} />,
   home: p => <HomeSettings {...p} />,
   keys: p => <Keys {...p} />,
