@@ -1695,7 +1695,7 @@ def vms(cuts=4, rest=False):
             time.sleep(3)
         return False
     s, r = b("PUT", "/vms/settings", {"enabled": True}); check(s == 409, f"without a pool they can't be switched on {s} {r}")
-    s, r = b("PUT", "/vms/settings", {"enabled": True, "pool": "cache", "stop_seconds": 60}); d = look(lambda d: d["state"] == "running"); check(s == 200 and d["state"] == "running" and "192.168.122.1/" in v("ip -4 addr show virbr0"), f"the service runs, with the server's own network {s} {d['state']} {d.get('why')}")
+    s, r = b("PUT", "/vms/settings", {"enabled": True, "pool": "cache", "stop_seconds": 180}); d = look(lambda d: d["state"] == "running"); check(s == 200 and d["state"] == "running" and "192.168.122.1/" in v("ip -4 addr show virbr0"), f"the service runs, with the server's own network {s} {d['state']} {d.get('why')}")
     v("mkdir -p /mnt/user/domains/ark; S=/dev/$(lsblk -ndo NAME,SERIAL,SIZE,TRAN | grep usb | cut -d' ' -f1 | head -1); dd if=$S of=/mnt/user/domains/ark/disk1.img bs=4M conv=sparse; chown 99:100 /mnt/user/domains/ark/disk1.img", 600); print(v("ls -las /mnt/user/domains/ark"))
     s, m = b("GET", "/vms/new?os=linux"); m.update(name="ark", memory_mb=1536, start=True, folders=[{"outside": "/mnt/user/Films", "tag": "films", "fast": True}]); m["disks"][0].update(file="/mnt/user/domains/ark/disk1.img", bus="usb"); m["disks"][0].pop("new_gb")
     s, r = b("PUT", "/vms/machines", m); check(s == 200 and r["machine"]["id"] and r["machine"]["networks"][0]["mac"], f"a machine with a disk that is there {s} {r if s != 200 else ''}"); m = r["machine"]; me = "/vms/machines/" + m["id"]
