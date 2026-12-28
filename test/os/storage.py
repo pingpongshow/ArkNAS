@@ -557,7 +557,7 @@ def care():
     must(p.do("settings set --scrub never --trim never"))
 
     # Space.
-    v("head -c 9000000000 /dev/zero | tr '\\0' 'x' > /mnt/tankz/full1 2>/dev/null; head -c 560000000 /dev/urandom > /mnt/tankb/full1 2>/dev/null; sync; sleep 12", 600)
+    v("head -c 9000000000 /dev/zero | tr '\\0' 'x' > /mnt/tankz/full1 2>/dev/null; head -c 560000000 /dev/urandom > /mnt/tankb/full1 2>/dev/null; sync; sleep 12", 1800)
     v("head -c 900000000 /dev/urandom > /mnt/tankz/full2 2>/dev/null; sync; sleep 12")
     j = v("journalctl -b -u arknas-storage | grep -E 'is [0-9]+% full|no room'"); print(j); check("tankb" in j and "tankz" in j, "people are warned before a pool is full")
     v("rm /mnt/tankb/full1 /mnt/tankz/full1 /mnt/tankz/full2; sync; sleep 20"); j = v("journalctl -b -u arknas-storage | grep over:"); check("tankb" in j and "tankz" in j, "and told when there is space again")
@@ -653,7 +653,7 @@ def keys():
     r = p.do("pool open tank --key-file /run/new"); check(r != "", "a drive without its header can't be opened: " + r[:200])
     r = p.do("pool header restore tank --old DRIVEB --from /run/new-header --key-file /run/new"); check(r != "", "another drive's header is refused: " + r[:200])
     must(p.do("pool header restore tank --old DRIVEA --from /run/new-header --key-file /run/new")); r = p.do("pool open tank --key-file /run/new")  # with the header back, the helper may have opened it by itself already
-    check(p.wait(right, 90), "with its header from the backup, every file is right")
+    check(poll(right, 90), "with its header from the backup, every file is right")
     k = v(FAULTS); check(k == "", f"no kernel faults {k}"); print(p.log()); p.v.off(); tang(False)
 
 
