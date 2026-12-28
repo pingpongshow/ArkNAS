@@ -31,10 +31,11 @@ def _ready(S, name, spares, big=False, more=()):
     return p, v, b, box, pw, again
 
 
-def machines(S):
-    """What the pages for machines can do: usage, addresses, discs, devices and disks while one runs, hibernating, copies, templates and disks of other programs."""
+def machines(S, brief=False):
+    """What the pages for machines can do: usage, addresses, discs, devices and disks while one runs, hibernating, copies, templates and disks of other programs.
+    brief: only that machines of all kinds start and stop, without a system in them. That also works on slow computers."""
     check, poll, FAULTS, Browser, must = S["check"], S["poll"], S["FAULTS"], S["Browser"], S["must"]
-    p, v, b, box, pw, again = _ready(S, "vmmore", [("DRIVEA", 14000)], True, ["-device", "usb-tablet,bus=x.0,port=3"])
+    p, v, b, box, pw, again = _ready(S, "vmbrief" if brief else "vmmore", [("DRIVEA", 14000)], True, ["-device", "usb-tablet,bus=x.0,port=3"])
     b("PUT", "/shares/domains", {"name": "domains", "placement": {"primary": "pool:fast"}}); b("PUT", "/shares/isos", {"name": "isos", "placement": {"primary": "pool:fast"}})
     s, r = b("GET", "/vms/settings"); check(s == 200 and r["network"] == "virbr0" and r["end"] == "stop" and not r["hold"], f"the usual settings {s} {r}")
     svc = {"enabled": True, "pool": "fast", "stop_seconds": 60, "folder": "/mnt/user/domains", "discs": "/mnt/user/isos"}; b("PUT", "/vms/settings", svc)
@@ -51,7 +52,12 @@ def machines(S):
         x = b("GET", "/vms/new?os=" + k)[1]; x.update(name="try " + k, memory_mb=256, cpus=1); x["disks"] = [{**d, "file": f"/mnt/user/domains/try/{k}.img", "new_gb": 1} if d["kind"] == "disk" else d for d in x["disks"]]
         s, r = b("PUT", "/vms/machines", x)
         if not check(s == 200, f"a machine for {k} {s} {r if s != 200 else ''}"): continue
-        i = r["machine"]["id"]; s, r = b("POST", f"/vms/machines/{i}/start", wait=90); ok = st("try " + k, "running", t=40); time.sleep(3); check(s == 200 and ok and of("try " + k)["state"] == "running", f"and it starts {s} {r if s != 200 else ''} {b('GET', f'/vms/machines/{i}/log')[1][-400:] if not ok else ''}"); b("POST", f"/vms/machines/{i}/end"); st("try " + k, "stopped"); b("DELETE", f"/vms/machines/{i}?disks=1")
+        i = r["machine"]["id"]; s, r = b("POST", f"/vms/machines/{i}/start", wait=90); ok = st("try " + k, "running", t=40); time.sleep(3); check(s == 200 and ok and of("try " + k)["state"] == "running", f"and it starts {s} {r if s != 200 else ''} {b('GET', f'/vms/machines/{i}/log')[1][-400:] if not ok else ''}")
+        if brief:
+            r = S["rfb"](b, f"/vms/machines/{i}/screen"); check(b"RFB 003" in r, f"its screen {r[-60:]}"); s, r = b("GET", f"/vms/machines/{i}/use"); check(s == 200 and r["memory_bytes"] > 0, f"what it uses {s} {r}")
+        s, r = b("POST", f"/vms/machines/{i}/end"); ok = st("try " + k, "stopped"); check(s == 200 and ok, f"and it's switched off {s} {r}"); s, r = b("DELETE", f"/vms/machines/{i}?disks=1"); check(s == 200, f"and removed {s} {r}")
+    if brief:
+        check(again() and runs(), "after a restart of the server, machines can run again"); r = v("systemctl --failed --no-legend; " + FAULTS); check(not r, "nothing failed " + r); p.v.off(); return
 
     # The machine runs ArkNAS itself, so that it has a network and memory worth keeping.
     v("mkdir -p /mnt/user/domains/ark; S=/dev/$(lsblk -ndo NAME,SERIAL,SIZE,TRAN | grep usb | cut -d' ' -f1 | head -1); dd if=$S of=/mnt/user/domains/ark/disk1.img bs=4M conv=sparse; chown 99:100 /mnt/user/domains/ark/disk1.img; head -c 5000000 /dev/urandom > /mnt/user/isos/one.iso; head -c 5000000 /dev/urandom > /mnt/user/isos/two.iso", 900)

@@ -19,8 +19,10 @@ env:
   VERSION: ${{ inputs.version }}
   BUILD: ${{ inputs.build }}
   DEBIAN_SNAPSHOT: ${{ inputs.snapshot }}
-  # The kernel comes from the last release, so the programs for its ZFS do too
-  HOLD: zfs-linux ${{ inputs.hold }}
+  # The kernel comes from the last release, so the programs for its ZFS do too. Those that run
+  # machines stay as well: these computers are often too slow to test a machine three levels deep,
+  # so a version with newer ones is made and tested by hand.
+  HOLD: zfs-linux qemu libvirt edk2 seabios swtpm libtpms libslirp ipxe ${{ inputs.hold }}
   GH_TOKEN: ${{ github.token }}
 jobs:
   build:

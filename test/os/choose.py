@@ -7,7 +7,7 @@ and the groups of tests. Each group is one emulated PC, and parts of storage.py 
 It fails if something is older than in the last release."""
 import json, re, subprocess, sys
 
-ALWAYS = [["release", "bios"], ["release", "uefi"], ["storage", "use"], ["storage", "shares"], ["storage", "pages"], ["storage", "docker"], ["storage", "vms"]]
+ALWAYS = [["release", "bios"], ["release", "uefi"], ["storage", "use"], ["storage", "shares"], ["storage", "pages"], ["storage", "docker"], ["storage", "vmbrief"]]
 STORAGE = [["storage", "pools"], ["storage", "changes"], ["storage", "recrypt"], ["storage", "keys"]]
 NET = [["storage", "nets"], ["storage", "reach"]]
 # Names of source packages. What isn't here has only the tests above.
@@ -15,7 +15,8 @@ MORE = [
     (r"samba|ldb|tdb|talloc|tevent|krb5|cifs-utils|nfs-utils|rpcbind|libtirpc|wsdd2|avahi", [["storage", "network"], ["storage", "realm"], ["storage", "guests"]]),
     (r"docker\.io|docker-compose.*|containerd|runc|tini", [["storage", "dockerparts"], ["storage", "boxin"], ["storage", "trial"]]),
     (r"iptables|nftables|libnftnl|libnetfilter.*", [["storage", "wall"], ["storage", "dockerparts"]]),
-    (r"qemu|libvirt|edk2|seabios|swtpm|libtpms|ipxe|libslirp", [["storage", "vmmore"], ["storage", "chips"]]),
+    # The programs for machines are held back, and get the long tests (vms, vmmore) in a version made by hand
+    (r"qemu|libvirt|edk2|seabios|swtpm|libtpms|ipxe|libslirp", [["storage", "chips"]]),
     (r"zfs-linux|cryptsetup|lvm2|btrfs-progs|xfsprogs|e2fsprogs|util-linux|clevis|jose|luksmeta|json-c|popt", STORAGE + [["storage", "care"], ["storage", "zfs"]]),
     (r"systemd|udev|dbus|kmod|initramfs.*", STORAGE[:2] + NET + [["storage", "badstart"], ["storage", "inside"]]),
     (r"wpa|iproute2|iputils|ethtool|libnl3|wireless-regdb|firmware-nonfree|iw", NET),
