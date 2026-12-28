@@ -132,7 +132,8 @@ class VM:
             try:
                 if self.ssh("echo up", timeout=30).endswith("up"):
                     if alone:
-                        self.ssh("systemctl mask --runtime --now arknas-storage; rmmod md_nonraid nonraid6_pq", timeout=120)
+                        # After a restart the daemon would start the array before the test looks.
+                        self.ssh("systemctl mask --runtime --now arknas-storage; rmmod md_nonraid nonraid6_pq; [ -e /etc/arknas/storage.toml ] || printf 'schema = 1\\nautostart = false\\n' > /etc/arknas/storage.toml", timeout=120)
                     return max(1, int(time.time() - t))  # 0 would look like never
             except subprocess.TimeoutExpired:
                 pass
