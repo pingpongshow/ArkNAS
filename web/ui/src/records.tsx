@@ -19,7 +19,6 @@ export function Records({ me }: Page) {
   const keeps = x.keep || x.receive;
   const changes = ([["keep_runs", "Last runs"], ["on_stick", "Write the log all the time"], ["keep", "Keep this server's log"], ["receive", "Take in the logs of other devices"], ["listen", "Port for other devices"], ["days", "Keep for days"], ["megabytes", "Most MB for each device"], ["send", "Send this server's log"], ["to", "Other computer"], ["port", "Port"], ["level", "What is sent"]] as const).filter(([k]) => x[k] !== v[k]).map(([, n]) => n);
   return <form onSubmit={e => e.preventDefault()}><fieldset disabled={!change}>
-    <p class="soft prose">The <Link to="/tools/logs">log of this server</Link> is in memory while it runs, to spare the boot stick. What should be there after a restart has to be kept.</p>
     <Card title="Last runs" icon="disk" right={v.on_stick ? <Tag kind={v.stick_why ? "bad" : "warn"}>{v.stick_why ? "doesn't work" : "writes all the time"}</Tag> : undefined}><div class="stack">
       <Check on={x.keep_runs} set={keep_runs => put({ keep_runs })}>Keep the log when the server shuts down</Check>
       <p class="soft small">The last 5 runs are kept in the <Link to="/settings/system">system folder</Link>, in “logs/runs.bin”.</p>

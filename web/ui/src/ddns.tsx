@@ -4,7 +4,7 @@ import { useState } from "preact/hooks";
 import { ago, call, sentence, useGet, when } from "./api";
 import type * as T from "./types";
 import { word } from "./words";
-import { Card, Check, Dialog, Field, Link, Menu, Note, Select, Sure, Tag, Text, useDo, Wrong } from "./ui";
+import { Card, Check, Dialog, Field, Menu, Note, Select, Sure, Tag, Text, useDo, Wrong } from "./ui";
 
 const providers: [string, string][] = [["duckdns", "DuckDNS"], ["cloudflare", "Cloudflare"], ["noip", "No-IP"], ["dynu", "Dynu"], ["desec", "deSEC"], ["dyndns2", "Other (dyndns2)"]];
 const called = (p: string) => providers.find(x => x[0] === p)?.[1] ?? p;
@@ -18,12 +18,10 @@ export function DynamicDNS({ me }: Page) {
   return <>
     <Wrong error={d.error ?? g.error} />
     <Card title="Dynamic DNS" right={change && v.on && v.names.length > 0 && <button disabled={d.busy} onClick={() => d.go(async () => g.set(await call<T.DdnsView>("POST", "/ddns/update")))}>Update now</button>}><div class="stack">
-      <p>Most internet lines get another address now and then. A name such as <span class="mono">home.duckdns.org</span> follows it, so devices outside, such as those in the <Link to="/settings/vpn">VPN</Link>, always find your home.</p>
       <Check on={v.on} disabled={!change || d.busy} set={on => d.go(() => put({ on }))} help="Every 5 minutes the server asks several services for the public address. Only a change is passed on.">Keep the names up to date</Check>
       {v.on && <dl class="facts small"><dt>Public address</dt><dd>{v.ip4 || v.ip6 ? [v.ip4, v.ip6].filter(Boolean).join(", ") : <span class="soft">not known yet</span>}{v.checked && <span class="soft"> · looked {ago(v.checked)}</span>}</dd></dl>}
-      {v.on && v.why && <Note kind="warn">{sentence(v.why)}</Note>}
-      <p class="small soft">This only gives the name. To reach the server from outside, use the <Link to="/settings/vpn">VPN</Link>; opening other ports in the router is rarely needed.</p></div></Card>
-    <Card flat title="Names" right={change && <button onClick={() => open({ at: -1, name: { name: "", provider: "duckdns", ipv6: false }, token: false })}>Add a name</button>}>
+      {v.on && v.why && <Note kind="warn">{sentence(v.why)}</Note>}</div></Card>
+    <Card flat title="Configured dynamic DNS" right={change && <button onClick={() => open({ at: -1, name: { name: "", provider: "duckdns", ipv6: false }, token: false })}>Add a name</button>}>
       {!v.names.length ? <div class="in soft">There are none yet.</div> : <div class="over"><table><thead><tr><th>Name</th><th>Provider</th><th>Address there</th><th>State</th><th /></tr></thead><tbody>{v.names.map((n, i) => <tr key={n.name}>
         <td><strong>{n.name}</strong></td><td>{called(n.provider)}</td><td class="mono small">{[n.ip4, n.ip6].filter(Boolean).join(", ")}</td>
         <td>{!v.on ? <Tag>off</Tag> : n.why ? <span class="small warn">{sentence(n.why)}</span> : n.updated ? <span class="small"><Tag kind="good">up to date</Tag> <span class="soft" title={when(n.updated)}>told {ago(n.updated)}</span></span> : <Tag>waiting</Tag>}</td>
