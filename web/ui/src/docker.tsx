@@ -1,7 +1,7 @@
 // Containers: the list, and where its parts are.
 import type { Page } from "./main";
 import { useState } from "preact/hooks";
-import { ago, bytes, call, sentence, useGet, spell, when } from "./api";
+import { ago, bytes, call, percent, sentence, useGet, spell, when } from "./api";
 import { Icon } from "./icons";
 import { Saves } from "./appsave";
 import { Compose } from "./dockercompose";
@@ -49,7 +49,7 @@ const ways: [string, string, string, string][] = [
 const Ways = ({ done }: { done?: () => void }) => <div class="cards ways">{ways.map(([to, icon, name, text]) => <button key={to} type="button" class="choice" onClick={() => { done?.(); go(to); }}><Icon name={icon} size={26} thick={1.6} /><span><strong>{name}</strong><small>{text}</small></span></button>)}</div>;
 
 const News = ({ on, go: renew, may }: { on: boolean; go: () => void; may: boolean }) => on ? may ? <button type="button" class="link warn" onClick={renew} title="Loads the new version and starts it"><Icon name="arrive" size={14} thick={2.2} /> Update now</button> : <span class="warn"><Icon name="arrive" size={14} thick={2.2} /> Update ready</span> : <span class="soft" title="As of the last check">Up to date</span>;
-const Load = ({ cpu, memory, name }: { cpu?: number; memory?: number; name: string }) => cpu === undefined ? <span class="soft">–</span> : <div class="use"><div class="row"><span title="100% is one processor thread">{cpu.toFixed(cpu < 10 ? 1 : 0)}%</span><span>{bytes(memory)}</span></div><Meter part={cpu} label={`Processor load of ${name}`} /></div>;
+const Load = ({ cpu, memory, name }: { cpu?: number; memory?: number; name: string }) => cpu === undefined ? <span class="soft">–</span> : <div class="use"><div class="row"><span class="nowrap" title="Of the whole processor">{percent(cpu)}</span><span class="nowrap">{bytes(memory)}</span></div><Meter part={cpu} label={`Processor load of ${name}`} /></div>;
 const Ports = ({ l, few }: { l: { o: T.DockerSeen; q: T.DockerPortSeen }[]; few?: number }) => !l.length ? <span class="soft">–</span> : <>{l.slice(0, few ?? 99).map(({ o, q }) => <div key={o.name + q.outside + q.protocol} class="nowrap">{o.state === "running" && o.page?.includes(`:${q.outside}/`) ? <a href={o.page} target="_blank" rel="noreferrer" title={`Open the page of ${o.name}`}>{outside(o)}:{q.outside}</a> : <>{outside(o)}:{q.outside}</>}<span class="soft"> → {q.inside}{q.protocol === "udp" && " UDP"}</span></div>)}{few && l.length > few ? <span class="soft">and {l.length - few} more</span> : null}</>;
 
 function List({ me }: Page) {
@@ -79,7 +79,7 @@ function List({ me }: Page) {
     <td data-label="Network" class="small"><div class="cut">{a.network.startsWith("container:") ? "that of " + a.network.slice(10) : a.network === "host" ? "the server's" : a.network === "none" ? "none" : a.network}</div>{a.address && <div class="mono soft" title={a.mac && `Hardware address ${a.mac}`}>{a.address}</div>}</td>
     <td data-label="Ports" class="mono small"><Ports l={a.ports.map(q => ({ o: a, q }))} /></td>
     <td data-label="Folders" class="mono small"><Folders of={a} /></td>
-    <td data-label="Load" class="small num">{<Load cpu={l?.cpu_percent} memory={l?.memory_bytes} name={a.name} />}</td>
+    <td data-label="Load" class="small num">{<Load cpu={l?.server_percent} memory={l?.memory_bytes} name={a.name} />}</td>
     <td data-label="Starts with the server" class="small">{a.app ? <span class="row auto starts"><input type="checkbox" aria-label={`${a.name} starts with the server`} checked={a.start} disabled={!change || d.busy} onChange={() => start(a, { start: !a.start })} />{a.start && <label title={`Seconds to wait after ${a.name}, before the next one starts`}><input type="number" class="tiny" min={0} value={a.wait_seconds ?? 0} disabled={!change || d.busy} aria-label={`Seconds to wait after ${a.name}`} onChange={e => start(a, { wait_seconds: Math.max(0, Math.round(+e.currentTarget.value) || 0) })} /> s</label>}</span> : a.stack ? <span class="soft">with its group</span> : <span class="soft">–</span>}</td>
   </tr>; };
   const bunch = (b: Bunch) => {
@@ -99,7 +99,7 @@ function List({ me }: Page) {
       <td data-label="Version" class="small">{b.apps.length ? <News on={news} may={change && (!!s || mine.length > 0)} go={renew} /> : <span class="soft">–</span>}</td>
       <td data-label="Network" class="small">{!b.apps.length ? <span class="soft">–</span> : nets.length === 1 && !s ? nets[0] === "host" ? "the server's" : nets[0] : nets.every(n => n === "host") ? "the server's" : "its own"}</td>
       <td data-label="Ports" class="mono small">{on ? <span class="soft">–</span> : <Ports few={3} l={b.apps.flatMap(o => o.ports.map(q => ({ o, q })))} />}</td><td data-label="Folders" class="small soft">{b.apps.length ? `of ${b.apps.length} containers` : "–"}</td>
-      <td data-label="Load" class="small num"><Load cpu={l.length ? l.reduce((t, o) => t + o!.cpu_percent, 0) : undefined} memory={l.reduce((t, o) => t + o!.memory_bytes, 0)} name={b.name} /></td>
+      <td data-label="Load" class="small num"><Load cpu={l.length ? l.reduce((t, o) => t + o!.server_percent, 0) : undefined} memory={l.reduce((t, o) => t + o!.memory_bytes, 0)} name={b.name} /></td>
       <td data-label="Starts with the server" class="small">{s ? <input type="checkbox" aria-label={`${b.name} starts with the server`} checked={s.start} disabled={!change || d.busy} onChange={() => d.go(async () => { const o = await call<T.DockerStack>("GET", group(s.name)); await call("PUT", group(s.name), { ...o, start: !s.start, go: false }); v.again(); })} /> : mine.length ? <input type="checkbox" aria-label={`${b.name} starts with the server`} checked={starts === mine.length} ref={e => { if (e) e.indeterminate = starts > 0 && starts < mine.length; }} disabled={!change || d.busy} onChange={() => d.go(async () => { for (const o of mine) await call("PUT", at(o.name, "/start"), { start: starts < mine.length, order: o.order, wait_seconds: o.wait_seconds ?? 0 }); v.again(); })} /> : <span class="soft">–</span>}</td>
     </tr>, ...(on ? byName(b.apps).filter(o => !words.length || fits(o) || words.every(w => b.name.toLowerCase().includes(w))).map(o => row(o, true)) : [])];
   };

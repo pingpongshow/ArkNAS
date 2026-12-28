@@ -355,7 +355,8 @@ func (e *Engine) Join(ctx context.Context, net, box, ip string) error {
 
 // Load is what a container uses.
 type Load struct {
-	CPU     float64 `json:"cpu_percent"` // of one processor thread
+	CPU     float64 `json:"cpu_percent"`    // of one processor thread
+	Share   float64 `json:"server_percent"` // of the server's whole processor
 	Memory  int64   `json:"memory_bytes"`
 	In, Out int64   `json:"-"`
 }
@@ -384,7 +385,8 @@ func (e *Engine) Use(ctx context.Context, name string) (l Load, err error) {
 	}
 	l.Memory = max(0, x.Memory.Usage-x.Memory.Stats.InactiveFile)
 	if d := x.CPU.SystemCPUUsage - x.Before.SystemCPUUsage; d > 0 {
-		l.CPU = float64(x.CPU.CPUUsage.Total-x.Before.CPUUsage.Total) / float64(d) * float64(x.CPU.OnlineCPUs) * 100
+		l.Share = float64(x.CPU.CPUUsage.Total-x.Before.CPUUsage.Total) / float64(d) * 100
+		l.CPU = l.Share * float64(x.CPU.OnlineCPUs)
 	}
 	return l, nil
 }

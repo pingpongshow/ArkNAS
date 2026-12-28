@@ -84,6 +84,9 @@ export const style: { dates?: string; clock?: string; numbers?: string; degrees?
 const locale = () => ({ point: "en-US", comma: "de-DE", space: "fr-FR" } as Record<string, string>)[style.numbers ?? ""] ?? (language || undefined);
 export const number = (n: number, digits = 0) => n.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
+/** A share of the whole processor. On a server with many cores that can be little, so small ones have more digits. */
+export const percent = (n: number) => n >= .005 ? `${number(n, n < .1 ? 2 : n < 10 ? 1 : 0)} %` : "0 %";
+
 export function bytes(n?: number): string {
   if (n === undefined) return "";
   const two = style.units === "1024", u = two ? ["B", "KiB", "MiB", "GiB", "TiB", "PiB"] : ["B", "KB", "MB", "GB", "TB", "PB"], step = two ? 1024 : 1000;

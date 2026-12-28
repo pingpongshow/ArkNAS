@@ -1643,6 +1643,7 @@ export interface DockerLink {
 export interface DockerLoad {
   cpu_percent: number;
   memory_bytes: number;
+  server_percent: number;
 }
 
 export interface DockerLookBox {
