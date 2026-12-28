@@ -54,7 +54,7 @@ def machines(S, brief=False):
         if not check(s == 200, f"a machine for {k} {s} {r if s != 200 else ''}"): continue
         i = r["machine"]["id"]; s, r = b("POST", f"/vms/machines/{i}/start", wait=90); ok = st("try " + k, "running", t=40); time.sleep(3); check(s == 200 and ok and of("try " + k)["state"] == "running", f"and it starts {s} {r if s != 200 else ''} {b('GET', f'/vms/machines/{i}/log')[1][-400:] if not ok else ''}")
         if brief:
-            r = S["rfb"](b, f"/vms/machines/{i}/screen"); check(b"RFB 003" in r, f"its screen {r[-60:]}"); s, r = b("GET", f"/vms/machines/{i}/use"); check(s == 200 and r["memory_bytes"] > 0, f"what it uses {s} {r}")
+            r = S["rfb"](box[0], f"/vms/machines/{i}/screen"); check(b"RFB 003" in r, f"its screen {r[-60:]}"); s, r = b("GET", f"/vms/machines/{i}/use"); check(s == 200 and r["memory_bytes"] > 0, f"what it uses {s} {r}")
         s, r = b("POST", f"/vms/machines/{i}/end"); ok = st("try " + k, "stopped"); check(s == 200 and ok, f"and it's switched off {s} {r}"); s, r = b("DELETE", f"/vms/machines/{i}?disks=1"); check(s == 200, f"and removed {s} {r}")
     if brief:
         check(again() and runs(), "after a restart of the server, machines can run again"); r = v("systemctl --failed --no-legend; " + FAULTS); check(not r, "nothing failed " + r); p.v.off(); return
