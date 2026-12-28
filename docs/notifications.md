@@ -49,7 +49,7 @@ While the pages are open, new messages appear in a corner. "Pop-ups" says where 
 - **Mail:** look into the spam folder. A wrong password is usually the normal one instead of an app password.
 - **Telegram:** you have to write to the bot first. Bots can't begin.
 - **No internet:** messages stay behind the bell. For a proxy, see [Network](network.md).
-- Tools, Look for problems warns if no way is set up at all.
+- Tools, Audit warns if no way is set up at all.
 
 ## For your own programs
 

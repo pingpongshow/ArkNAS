@@ -208,7 +208,7 @@ func problems(a answers, now time.Time) []Finding {
 		add("backup:old", "warn", fmt.Sprintf("The last good backup is %d days old", a.stale), "", "Look why nothing has run since then", "/backup", "")
 	}
 	if a.ways == 0 {
-		add("server:ways", "tip", "Nobody is told when something goes wrong", "Problems are only shown on these pages. A failed disk may stay unnoticed for weeks.", "Choose a way to be told, such as e-mail or your phone", "/settings/notices", "")
+		add("server:ways", "tip", "Notifications are not configured", "", "", "/settings/notices", "")
 	}
 	if a.ssh {
 		add("server:ssh", "tip", "SSH lets people in with a password", "Passwords can be guessed. Keys can't.", "Add a key, and then switch the password off", "/settings/access", "")
@@ -367,14 +367,14 @@ func (s *Server) weekly(ctx context.Context, now time.Time) {
 		if len(fresh) == 0 {
 			return
 		}
-		l, title := notify.Note, "The weekly look found something"
+		l, title := notify.Note, "The weekly audit found something"
 		for _, p := range fresh {
 			if p.Level == "bad" || p.Level == "warn" {
 				l = notify.Warning
 			}
 		}
 		if l == notify.Note { // only tips: the page has them
-			log.Printf("the weekly look found %d tips", len(fresh))
+			log.Printf("the weekly audit found %d tips", len(fresh))
 			return
 		}
 		t := []string{}

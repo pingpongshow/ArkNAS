@@ -64,7 +64,7 @@ Users have a tab of their own at the top; Theme can move it into Settings. The m
 | Page | What it's for |
 |---|---|
 | Update OS | New versions, going back, and installing from a file |
-| Look for problems | Checks the server and says what to do. Changes nothing |
+| Audit | Checks the server and says what to do. Changes nothing |
 | Hardware | Processor, memory, board, drives, network cards, USB, GPU and sensors |
 | System devices | PCI and USB devices by IOMMU group; reserve them for virtual machines (VFIO) |
 | System drivers | Drivers by device, their options, and "Don't load it". The search also finds parts of the kernel that run no device. The TV drivers for RTL2832 sticks are off, so that radio apps can use such a stick |
