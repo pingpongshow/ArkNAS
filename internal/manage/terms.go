@@ -18,7 +18,7 @@ import (
 
 // TermsNow is the number of the text under "Terms and warnings". It only grows when the text
 // changes in what it says. Then a notice asks to read it again.
-const TermsNow = 1
+const TermsNow = 2
 
 // Terms is who has read them, and when.
 type Terms struct {

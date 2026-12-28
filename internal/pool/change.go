@@ -756,6 +756,11 @@ func (m *Manager) Tick() (news []string, err error) {
 		return nil, nil
 	}
 	defer m.change.Unlock()
+	defer func() {
+		if len(news) > 0 {
+			err = errors.Join(err, m.happened(news))
+		}
+	}()
 	if m.stale() { // the list has to be right before anything is judged by it
 		if err = m.look(); err != nil {
 			return nil, err

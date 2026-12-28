@@ -79,7 +79,7 @@ type Restored struct {
 const WithoutHeader = "X-Without"
 
 // These describe which disks are where. They only fit to the present disks.
-var layout = []string{"array", "pools.toml"}
+var layout = []string{"array", "pools.toml", "pools-past.json"}
 
 // Restoredfile has the date of the backup whose layout is in use, until storage was started with it.
 const Restoredfile = "restored"

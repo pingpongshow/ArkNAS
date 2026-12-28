@@ -1,8 +1,10 @@
 import type { Page } from "./main";
 import { useEffect, useState } from "preact/hooks";
 import { ago, bytes, call, capital, degrees, sentence, span, useGet, when, lasting, spell } from "./api";
-import { ArrayTable, type Do, PoolTable, type Turn, useTotal, useTraffic, type Wish } from "./drives";
-import { Checks, Operation } from "./operation";
+import { ArrayTable, type Do, guarded, kinds, poolState, PoolTable, type Turn, useTotal, useTraffic, type Wish } from "./drives";
+import { Operation } from "./operation";
+import { arrayActs, ArrayChanges, Fact, OneStorage, poolActs, PoolChanges, Used } from "./onestorage";
+import { stateOf } from "./main";
 import { ZFSPart } from "./zfs";
 import type * as T from "./types";
 import { Card, Check, Choice, type Choosable, Dialog, Field, Link, Meter, Note, Select, Tag, Text, useDo, Wrong } from "./ui";
@@ -33,8 +35,37 @@ export function Main({ me, path, array, pools, again }: Page) {
     can("key change") && ds.some(s => s.encrypted) && ["Change the passphrase …", () => show({ kind: "key change" })],
     can("lock") && ds.some(s => s.encrypted) && ["Lock the encrypted disks", () => plan({ title: "Lock the encrypted disks", ask: { command: "lock" } })],
   ];
+  const boxes = <>
+    {wish && <Plan {...wish} close={() => plan(undefined)} done={done} />}
+    {box === "pool" && <NewPool close={() => open("")} plan={w => { open(""); plan(w); }} />}
+    {box === "array" && <NewArray array={array} close={() => open("")} plan={w => { open(""); plan(w); }} />}
+    {box === "unlock" && <Unlock ways={unlock.data?.ways ?? []} close={() => open("")} done={done} />}
+    {look && <DriveBox turn={turn} d={drives.data?.find(x => x.id === look.id) ?? look} close={() => at(undefined)} change={change} plan={w => { at(undefined); plan(w); }} />}
+    {form && <Form {...form} close={() => show(undefined)} plan={w => { show(undefined); plan(w); }} />}
+  </>;
+  const one = path[0] ?? "", ways = { d: health, plan, look: at, show, change, turn, flow, total };
+  if (one === "array" && array.slots.length) {
+    const parity = array.slots.length - ds.length, sum = (k: "room_bytes" | "used_bytes") => ds.reduce((n, s) => n + (s[k] ?? 0), 0), last = array.last_check, [kind, text] = stateOf(array, pools);
+    return <><Wrong error={spin.error} /><OneStorage key="array" under="/main/array" path={path} name="Array" acts={change ? arrayActs(array, can, plan, show, () => open("array")) : []} changes={<ArrayChanges array={array} />}
+      facts={<><Fact name="State"><span class={kind}>{text}</span></Fact><Fact name="Protection">{capital(guarded(parity))}</Fact><Fact name="Space used"><Used used={sum("used_bytes")} all={sum("room_bytes")} /></Fact><Fact name="Disks">{ds.length} for files, {parity} for parity</Fact><Fact name="Encryption">{ds.some(s => s.encrypted) ? ds.every(s => s.encrypted) ? "On" : "On some disks" : "Off"}</Fact>
+        <Fact name="Parity last checked">{!last ? "Never" : <>{when(last.ended || last.began)}<div class={last.errors ? "bad" : "good"}>{last.errors ? `${last.errors} errors` : "no errors"}</div></>}</Fact></>}
+      table={<ArrayTable {...ways} alone array={array} pools={pools} can={can} right={[button, []]} />} />{boxes}</>;
+  }
+  if (one.startsWith("pool:")) {
+    const p = pools?.find(x => x.name === one.slice(5));
+    if (!pools) return <p class="soft">Looking at the drives …</p>;
+    if (p) {
+      const [kind, text] = poolState[p.state] ?? ["", p.state], s = p.scrub?.ended ? p.scrub : undefined, under = "/main/pool:" + encodeURIComponent(p.name);
+      return <><Wrong error={spin.error} /><OneStorage key={p.name} under={under} path={path} name={p.name} acts={change ? poolActs(p, plan, show) : []} changes={<PoolChanges pool={p} />}
+        facts={<><Fact name="State"><span class={kind}>{capital(text)}</span>{p.work && <div class="soft">{sentence(p.work)}{p.work_percent !== undefined && ` ${p.work_percent}%`}</div>}</Fact><Fact name="Protection">{capital(p.profile && p.filesystem !== "xfs" ? kinds[p.profile] ?? p.profile : "no protection")}</Fact><Fact name="Space used"><Used used={p.used_bytes} all={p.bytes} /></Fact><Fact name="Filesystem">{({ zfs: "ZFS", btrfs: "Btrfs", xfs: "XFS" } as Record<string, string>)[p.filesystem] ?? p.filesystem}</Fact><Fact name="Encryption">{p.encrypted ? "On" : "Off"}</Fact>
+          <Fact name="Folder">{p.mounted ? me.role === "admin" ? <Link to={"/tools/files#" + p.mounted}><span class="mono">{p.mounted}</span></Link> : <span class="mono">{p.mounted}</span> : "–"}</Fact><Fact name="Opens with the server">{p.open_at_start ? "Yes" : "No"}</Fact>
+          {p.filesystem !== "xfs" && <Fact name="Files last checked">{!s ? "Never" : <>{when(s.ended)}<div class={s.lost ? "bad" : "good"}>{s.lost ? `${s.lost} damaged` : s.fixed_bytes ? `${bytes(s.fixed_bytes)} repaired` : "all right"}</div></>}</Fact>}</>}
+        table={<PoolTable {...ways} alone pools={[p]} right={button} make={() => open("pool")} />} />{boxes}</>;
+    }
+  }
   return <>
     <h1 class="unseen">Storage</h1>
+    {(one === "array" || one.startsWith("pool:")) && <Note kind="warn">This storage isn't there any more.</Note>}
     <Alerts array={array} again={done} change={change} />
     <Wrong error={spin.error} />
     {Object.keys(stay).length > 0 && <Note>{Object.entries(stay).map(([id, why]) => <div key={id}><strong>{label(id)}</strong> stays awake: {sentence(why)}</div>)}<p><button class="quiet" onClick={() => kept({})}>All right</button></p></Note>}
@@ -52,14 +83,8 @@ export function Main({ me, path, array, pools, again }: Page) {
     <Unready change={change} />
     <Guests change={change} me={me} plan={plan} pool={() => open("pool")} />
     <BootDrives change={me.can.includes("system:change")} />
-    <Checks />
     {(change || me.can.includes("shares:change") || me.can.includes("system:change")) && <Operation me={me} array={array} pools={pools} can={can} plan={plan} turn={turn} spinning={spin.busy} mover={mover} discs={discs} more={more} />}
-    {wish && <Plan {...wish} close={() => plan(undefined)} done={done} />}
-    {box === "pool" && <NewPool close={() => open("")} plan={w => { open(""); plan(w); }} />}
-    {box === "array" && <NewArray array={array} close={() => open("")} plan={w => { open(""); plan(w); }} />}
-    {box === "unlock" && <Unlock ways={unlock.data?.ways ?? []} close={() => open("")} done={done} />}
-    {look && <DriveBox turn={turn} d={drives.data?.find(x => x.id === look.id) ?? look} close={() => at(undefined)} change={change} plan={w => { at(undefined); plan(w); }} />}
-    {form && <Form {...form} close={() => show(undefined)} plan={w => { show(undefined); plan(w); }} />}
+    {boxes}
   </>;
 }
 

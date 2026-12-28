@@ -260,6 +260,7 @@ type pending struct {
 	key   luks.Secret
 	steps []step
 	basis string
+	pool  string
 }
 
 // Manager carries out changes of pools, one at a time.
@@ -270,6 +271,8 @@ type Manager struct {
 	Learn func(luks.Secret) error
 	// Limit tells ZFS how much of the memory it may use. It may be nil.
 	Limit func(percent int)
+	// Past keeps what was done with the pools. It may be nil.
+	Past *Past
 
 	change   sync.Mutex // held while something changes
 	mu       sync.Mutex // guards the rest
@@ -595,7 +598,7 @@ func (m *Manager) Plan(c Command, a Args) (*Plan, error) {
 	if _, err := rand.Read(t[:]); err != nil {
 		return nil, err
 	}
-	p := &pending{key: d.key, steps: d.steps, basis: m.basis(), Plan: Plan{Token: "pool-" + hex.EncodeToString(t[:]), Command: c,
+	p := &pending{key: d.key, steps: d.steps, basis: m.basis(), pool: a.Name, Plan: Plan{Token: "pool-" + hex.EncodeToString(t[:]), Command: c,
 		Erases: d.erases, Risks: d.risks, Estimate: d.estimate, Expires: m.Now().Add(PlanLife)}}
 	for _, s := range d.steps {
 		p.Steps = append(p.Steps, s.text)
@@ -644,7 +647,7 @@ func (m *Manager) Planned(token string) (Command, error) {
 }
 
 // Confirm carries out a plan. A token works once.
-func (m *Manager) Confirm(token string) error {
+func (m *Manager) Confirm(token string) (err error) {
 	if !m.take() {
 		return ErrBusy
 	}
@@ -664,6 +667,8 @@ func (m *Manager) Confirm(token string) error {
 		return ErrMoved
 	}
 	defer func() { m.mu.Lock(); m.busy = ""; m.mu.Unlock() }()
+	ended := m.begun(p)
+	defer func() { ended(err) }()
 	for i, s := range p.steps {
 		if err := s.do(); err != nil {
 			return errors.Join(fmt.Errorf("step %d (%s): %w", i+1, s.text, err), m.look())

@@ -7,7 +7,7 @@ import { Icon } from "./icons";
 import { choice, named } from "./look";
 import { stateOf } from "./main";
 import type * as T from "./types";
-import { Card, Choosable, Menu, Meter, Note, Tag } from "./ui";
+import { Card, Choosable, Link, Menu, Meter, Note, Tag } from "./ui";
 import { word } from "./words";
 
 export type Wish = { ask: T.Ask; title: string; yes?: string };
@@ -55,15 +55,15 @@ type Line = { key: string; name: string; dot: string; title: string; id: string;
 const Fold = ({ off, turn, what }: { off: boolean; turn: () => void; what: string }) => <button type="button" class="link fold" aria-expanded={!off} aria-label={off ? `Show the drives of ${what}` : `Hide the drives of ${what}`} title={off ? "Show the drives" : "Hide the drives"} onClick={turn}><Icon name={off ? "right" : "down"} size={16} thick={2.4} /></button>;
 
 /** One array or pool: itself, its drives, and what they are together. */
-function Group({ name, what, dot, about, notes, fs, size, used, menu, lines, sum, flow, total, look }: {
-  name: string; what: string; dot: string; about: ComponentChildren; notes?: ComponentChildren; fs?: string; size?: number; used?: number; menu: Choosable[]; lines: Line[]; sum: string; flow: Traffic; total: boolean; look: (d: T.Drive) => void;
+function Group({ name, to, what, dot, about, notes, fs, size, used, menu, lines, sum, flow, total, look }: {
+  name: string; to?: string; what: string; dot: string; about: ComponentChildren; notes?: ComponentChildren; fs?: string; size?: number; used?: number; menu: Choosable[]; lines: Line[]; sum: string; flow: Traffic; total: boolean; look: (d: T.Drive) => void;
 }) {
   const key = "folded " + name, [off, fold] = useState(() => kept(key) === "1"), turn = () => { fold(!off); keep(key, off ? "" : "1"); };
   const rate = (x: { now?: Flow; all?: Flow }) => total ? x.all : x.now, show = (n?: number) => n === undefined ? "–" : total ? bytes(n) : `${bytes(n)}/s`;
   const warm = lines.flatMap(l => l.d?.celsius !== undefined && l.d.power !== "asleep" ? [l.d.celsius] : []), flows = lines.map(l => rate(flow(l.device))), add = (k: keyof Flow) => flows.some(Boolean) ? flows.reduce((n, f) => n + (f?.[k] ?? 0), 0) : undefined, wrong = lines.reduce((n, l) => n + l.errors, 0);
   const together = <><td class="n">{warm.length ? degrees(warm.reduce((a, b) => a + b, 0) / warm.length) : "–"}</td><td class="n">{show(add("read"))}</td><td class="n">{show(add("written"))}</td><td class={"n " + (wrong ? "bad" : "")}>{wrong}</td></>;
   return <tbody class="group">
-    <tr class="whole"><td class="name"><Fold off={off} turn={turn} what={what} /><span class={"dot " + dot} /><strong>{name}</strong></td><td class="ident"><Icon name="disks" size={16} />{about}</td>
+    <tr class="whole"><td class="name"><Fold off={off} turn={turn} what={what} /><span class={"dot " + dot} />{to ? <Link to={to}><strong>{name}</strong></Link> : <strong>{name}</strong>}</td><td class="ident"><Icon name="disks" size={16} />{about}</td>
       {off ? together : <><td /><td /><td /><td /></>}<td class="fs">{fs}</td><td class="n">{!!size && bytes(size)}</td><Space used={used} all={size} what={what} /><td class="act"><Menu dots label={`Actions for ${what}`} items={menu} /></td></tr>
     {notes && <tr class="notes"><td colSpan={11}>{notes}</td></tr>}
     {!off && lines.map(l => <tr key={l.key}><td class="name in"><span class={"dot " + l.dot} title={l.title} />{l.d ? <button type="button" class="link" onClick={() => look(l.d!)}>{l.name}</button> : l.name}</td>
@@ -82,9 +82,9 @@ export function useTotal(): [boolean, preact.JSX.Element] {
   return [total, <button type="button" class="quiet" title={text} aria-label={text} aria-pressed={total} onClick={() => { set(!total); keep("traffic", total ? "" : "total"); }}><Icon name={total ? "sum" : "speed"} /></button>];
 }
 
-const guarded = (n: number) => n > 1 ? "two drives may fail" : n ? "one drive may fail" : "no protection";
+export const guarded = (n: number) => n > 1 ? "two drives may fail" : n ? "one drive may fail" : "no protection";
 
-export function ArrayTable({ array, pools, d, can, plan, look, show, change, turn, flow, total, right }: { array: T.Array; pools?: T.Pool[]; d: (id?: string) => T.Drive | undefined; can: (c: string) => boolean; plan: Do; look: (d: T.Drive) => void; show: Open; change: boolean; turn: Turn; flow: Traffic; total: boolean; right: [ComponentChildren, Choosable[]] }) {
+export function ArrayTable({ array, pools, d, can, plan, look, show, change, turn, flow, total, right, alone }: { alone?: boolean; array: T.Array; pools?: T.Pool[]; d: (id?: string) => T.Drive | undefined; can: (c: string) => boolean; plan: Do; look: (d: T.Drive) => void; show: Open; change: boolean; turn: Turn; flow: Traffic; total: boolean; right: [ComponentChildren, Choosable[]] }) {
   const data = array.slots.filter(s => !s.parity), all = data.reduce((n, s) => n + (s.room_bytes ?? 0), 0), used = data.reduce((n, s) => n + (s.used_bytes ?? 0), 0);
   const lines = [...array.slots.filter(s => s.parity), ...data].map((s): Line => {
     const x = d(s.disk), ask = (command: string, title: string, yes?: string): Choosable => can(command) && [title, () => plan({ title: `${title.replace(" …", "")}: ${s.name}`, yes, ask: { command, slot: s.name } })];
@@ -109,21 +109,21 @@ export function ArrayTable({ array, pools, d, can, plan, look, show, change, tur
     };
   });
   const [kind, text] = stateOf(array, pools);
-  return <Card flat title="Array" right={<>{array.work && <span class="row small"><span>{capital(array.work.what)}</span><Meter part={array.work.percent} label={array.work.what} /><span class="num">{array.work.percent}%</span>{!!array.work.errors && <Tag kind="bad">{array.work.errors} errors</Tag>}</span>}{right[0]}</>}>
-    <Table total={total}><Group name="Array" what="the array" dot={kind} about={<>{text} <span class="soft">({guarded(array.slots.length - data.length)})</span></>} size={all} used={used} menu={right[1]} lines={lines} sum={`Array of ${lines.length} devices`} flow={flow} total={total} look={look} /></Table></Card>;
+  return <Card flat title={alone ? "Disks" : "Array"} right={<>{array.work && <span class="row small"><span>{capital(array.work.what)}</span><Meter part={array.work.percent} label={array.work.what} /><span class="num">{array.work.percent}%</span>{!!array.work.errors && <Tag kind="bad">{array.work.errors} errors</Tag>}</span>}{right[0]}</>}>
+    <Table total={total}><Group name="Array" to={alone ? undefined : "/main/array"} what="the array" dot={kind} about={<>{text} <span class="soft">({guarded(array.slots.length - data.length)})</span></>} size={all} used={used} menu={right[1]} lines={lines} sum={`Array of ${lines.length} devices`} flow={flow} total={total} look={look} /></Table></Card>;
 }
 
-const poolState: Record<string, [string, string]> = { open: ["good", word("open")], closed: ["", word("closed")], locked: ["warn", word("locked")], unusable: ["bad", "can't be opened"] };
-const kinds: Record<string, string> = { single: "no protection", raid0: "no protection", raid1: word("two copies"), raid1c3: "three copies", raid1c4: "four copies", raid10: "two copies, striped", mirror: "mirror", raidz1: "one drive may fail", raidz2: "two drives may fail", raidz3: "three drives may fail" };
+export const poolState: Record<string, [string, string]> = { open: ["good", word("open")], closed: ["", word("closed")], locked: ["warn", word("locked")], unusable: ["bad", "can't be opened"] };
+export const kinds: Record<string, string> = { single: "no protection", raid0: "no protection", raid1: word("two copies"), raid1c3: "three copies", raid1c4: "four copies", raid10: "two copies, striped", mirror: "mirror", raidz1: "one drive may fail", raidz2: "two drives may fail", raidz3: "three drives may fail" };
 
-export function PoolTable({ pools, d, plan, look, show, change, turn, flow, total, right, make }: { pools: T.Pool[]; d: (id?: string) => T.Drive | undefined; plan: Do; look: (d: T.Drive) => void; show: Open; change: boolean; turn: Turn; flow: Traffic; total: boolean; right: ComponentChildren; make: () => void }) {
+export function PoolTable({ pools, d, plan, look, show, change, turn, flow, total, right, make, alone }: { alone?: boolean; pools: T.Pool[]; d: (id?: string) => T.Drive | undefined; plan: Do; look: (d: T.Drive) => void; show: Open; change: boolean; turn: Turn; flow: Traffic; total: boolean; right: ComponentChildren; make: () => void }) {
   if (!pools.length) return !change ? null : <Card title="Pools"><p>A pool is for fast drives, such as SSDs, or for drives that should work together.</p><button type="button" onClick={make}>Make a pool</button></Card>;
-  return <Card flat title="Pools" right={<>{change && <button type="button" class="quiet" onClick={make}>Make a pool</button>}{right}</>}><Table total={total}>{pools.map(p => {
+  return <Card flat title={alone ? "Drives" : "Pools"} right={<>{change && !alone && <button type="button" class="quiet" onClick={make}>Make a pool</button>}{right}</>}><Table total={total}>{pools.map(p => {
     const [kind, text] = poolState[p.state] ?? ["", p.state], open = p.state === "open", many = p.filesystem !== "xfs", done = p.scrub?.ended ? p.scrub : undefined;
     const ask = (command: string, title: string, yes?: string): Choosable => [title, () => plan({ title: `${title.replace(" …", "")}: ${p.name}`, yes, ask: { command, pool: p.name } })];
     const bad = [p.trouble, p.why, ...p.problems].filter(Boolean) as string[];
     const checked = done && <span class="soft">Files last checked {when(done.ended)}: {done.lost ? <span class="bad">{done.lost} damaged</span> : done.fixed_bytes ? `${bytes(done.fixed_bytes)} repaired` : "all right"}</span>;
-    return <Group key={p.name + p.uuid} name={p.name} what={p.name} dot={p.degraded || p.health === "failed" ? "bad" : kind} fs={p.filesystem} size={p.bytes} used={p.used_bytes} flow={flow} total={total} look={look} sum={`Pool of ${p.drives.length} devices`}
+    return <Group key={p.name + p.uuid} name={p.name} to={alone || !p.name ? undefined : "/main/pool:" + encodeURIComponent(p.name)} what={p.name} dot={p.degraded || p.health === "failed" ? "bad" : kind} fs={p.filesystem} size={p.bytes} used={p.used_bytes} flow={flow} total={total} look={look} sum={`Pool of ${p.drives.length} devices`}
       about={<>{text} <span class="soft">({p.profile && many ? kinds[p.profile] ?? p.profile : "no protection"}{p.encrypted ? ", encrypted" : ""})</span> {p.health && !/^online$/i.test(p.health) && <Tag kind="bad">{p.health.toLowerCase()}</Tag>}
         {p.work || p.scrub_percent !== undefined ? <span class="row small progress">{p.work ?? "Checking files"}<Meter part={p.work_percent ?? p.scrub_percent ?? 0} label="Progress" /><span class="num">{p.work_percent ?? p.scrub_percent}%</span></span> : checked}
         {change && !open && p.known && <button type="button" onClick={() => plan({ title: `Open the pool ${p.name}`, yes: "Open", ask: { command: "pool open", pool: p.name, degraded: p.missing.length > 0 || undefined } })}>Open</button>}

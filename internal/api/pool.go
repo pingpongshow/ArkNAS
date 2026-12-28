@@ -11,6 +11,13 @@ import (
 	"arrayinspect/internal/pool"
 )
 
+func (s *Server) poolJournal(http.ResponseWriter, *http.Request) (any, error) {
+	if s.Pools == nil {
+		return []pool.Event{}, nil
+	}
+	return append([]pool.Event{}, s.Pools.Past.All()...), nil
+}
+
 func (s *Server) pools(http.ResponseWriter, *http.Request) (any, error) {
 	out := []Pool{}
 	if s.Pools == nil {

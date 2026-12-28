@@ -3693,6 +3693,16 @@ export interface PoolDrive {
   role?: string;
 }
 
+export interface PoolEvent {
+  command?: string;
+  ended?: string;
+  error?: string;
+  pool: string;
+  steps?: string[];
+  text?: string;
+  time: string;
+}
+
 export interface PoolScrub {
   began: string;
   by?: string;

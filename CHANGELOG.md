@@ -1,7 +1,10 @@
 # Changes
 
-## Next version
+## 1.4.0
 
+- **The array and each pool have a page of their own.** Click the name on Main. "Overview" shows its state, protection, space, encryption and drives, "Options" everything you can do with it, and "Changes" what was done and whether it worked. That is new for pools, and listed from this version on. "Changes to storage" under Tools and the parity checks on Main have moved there. For programs, `GET /pools/journal` and `arknas pool journal` are new.
+- **Terms and warnings** has three additions: files behind a lost passphrase are gone for good, reaching the server from the internet is at your own risk, and GitHub sees the server's internet address when it looks for new versions. Administrators are asked to confirm the text once more.
+- **Credits** lists more of the programs that ArkNAS is built on.
 - **Containers made without ArkNAS**, such as those of your own Compose file, also start once Nvidia's driver has arrived. After an update with a new kernel, they could stay off until somebody started them. Those that you ended, or that don't start by themselves, stay off.
 - **Docker page:** a container that was made again without ArkNAS, under the name of one from here, was listed twice, once as "not made yet". Removing that second one would have removed the container that runs. Now it's there once, and says that its settings here aren't used.
 - **Pages that were open during an update** went on with the former version until somebody reloaded them. They now do that by themselves. If something was typed on the page, they only offer it.

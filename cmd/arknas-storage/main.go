@@ -162,6 +162,7 @@ func serve(config, run, at, socket, file string, save []string, every time.Durat
 		}
 		return used, nil
 	}, FindDrive: func(q string) (*pool.Blank, error) { return newcomer(y, q) }})
+	pools.Past = &pool.Past{File: filepath.Join(config, "pools-past.json"), Persist: y.Persist}
 	y.Pooled = pools.Owner
 	vaults := locked{e, y, pools}
 	keys := unlock.New(&unlock.Linux{File: filepath.Join(config, "unlock.toml"), Run: filepath.Join(run, "private"), Persist: y.Persist}, vaults)

@@ -17,7 +17,9 @@ You are root there. Commands such as `rm` ask nothing and can't be undone.
 | Command | Shows |
 |---|---|
 | `arknas array status` | The array, its disks and what it's doing |
+| `arknas array journal` | Every change to the array and its steps |
 | `arknas pool list` | The pools |
+| `arknas pool journal` | What was done with the pools, and when |
 | `arknas disk list` | Drives that aren't in the array. It wakes sleeping ones |
 | `arknas disk health` | The health of every drive |
 | `arknas share list` | Every share and where its files are |

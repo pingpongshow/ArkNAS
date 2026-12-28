@@ -36,6 +36,7 @@ See what is there
   ready FOLDER             Whether programs may use a folder below /mnt now. An error means no
   parity history           Earlier parity checks
   array journal            Every change and its steps
+  pool journal [NAME]      What was done with the pools, and when
   diagnostics              A report for someone who helps, without private details
 
 Change something. Each command first shows what it would do, and asks.
@@ -267,7 +268,7 @@ func parse(a []string) (string, *options, error) {
 			return "", nil, err
 		}
 	}
-	known := []string{"array watch", "array journal", "disk list", "disk health", "disk accept", "pool list", "ready", "parity history", "diagnostics", "header backup", "key list", "key add", "key remove", "key lock", "key open", "key sticks", "settings", "settings set", "share list", "share set", "share rename", "share remove", "share import", "mover start", "mover stop", "mover status", "user list", "user add", "user set", "user password", "user remove", "user import", "user second remove", "server settings", "server settings set", "server certificate", "server certificate set", "server certificate remove", "server backup", "server restore", "help"}
+	known := []string{"array watch", "array journal", "pool journal", "disk list", "disk health", "disk accept", "pool list", "ready", "parity history", "diagnostics", "header backup", "key list", "key add", "key remove", "key lock", "key open", "key sticks", "settings", "settings set", "share list", "share set", "share rename", "share remove", "share import", "mover start", "mover stop", "mover status", "user list", "user add", "user set", "user password", "user remove", "user import", "user second remove", "server settings", "server settings set", "server certificate", "server certificate set", "server certificate remove", "server backup", "server restore", "help"}
 	for _, c := range append(array.Commands(), array.CmdStatus) {
 		known = append(known, string(c))
 	}
@@ -354,6 +355,22 @@ func Run(c *api.Client, a []string, in io.Reader, out io.Writer) error {
 					what += " step " + strconv.Itoa(r.Step)
 				}
 				fmt.Fprintf(out, "%s  %-5d %s  %s\n", when(r.Time), r.Op, what, r.Text)
+			}
+		})
+	case "pool journal":
+		var v []pool.Event
+		return show("/pools/journal", &v, func() {
+			for _, e := range v {
+				if len(o.rest) > 0 && e.Pool != o.rest[0] {
+					continue
+				}
+				fmt.Fprintf(out, "%s  %-12s %s%s\n", when(e.Time), e.Pool, e.Command, e.Text)
+				for _, s := range e.Steps {
+					fmt.Fprintln(out, "    "+s)
+				}
+				if e.Error != "" {
+					fmt.Fprintln(out, "    failed: "+e.Error)
+				}
 			}
 		})
 	case "disk list":

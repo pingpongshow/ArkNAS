@@ -4,6 +4,12 @@
 
 All drives are on the page Main. Every change first shows what it will do and what it would erase. Nothing happens until you confirm.
 
+Click the array or the name of a pool to open its page:
+
+- **Overview:** its state, protection, space and encryption, when it was last checked, and its drives.
+- **Options:** everything you can do with it, each with a short explanation. The menu (⋯) on Main has the same.
+- **Changes:** the last 100 changes, with their steps and whether they worked. For pools, they are listed from ArkNAS 1.4.0 on. The array's parity checks are there too.
+
 ## Array or pool?
 
 | | Array | Pool |
@@ -153,7 +159,7 @@ It is for the disks of the array, which are separate file systems under one shar
 
 ## Where each drive is
 
-Tools, Drive bays: "Draw the bays of your case …", then put each drive in its bay. "Flash the drive LED" shows you a drive before you pull it. A note per bay can hold, for example, the warranty. Tools, Changes to storage lists the last 100 changes to the array and its disks, with their steps and whether they worked. Changes to pools aren't in it.
+Tools, Drive bays: "Draw the bays of your case …", then put each drive in its bay. "Flash the drive LED" shows you a drive before you pull it. A note per bay can hold, for example, the warranty.
 
 ## Other drives
 

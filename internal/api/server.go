@@ -131,6 +131,7 @@ func init() { // not a literal, because the last one refers back to it
 		route("GET", "/drives/{id}/readings", "Everything a drive said about itself the last time it was asked. It never wakes a sleeping drive.", nil, Readings{}, "", (*Server).readings),
 		route("POST", "/drives/{id}/accept", "Takes the drive's present numbers of bad sectors and transfer errors as normal. Only new ones raise an alert then.", nil, []Drive{}, "", (*Server).accept),
 		route("GET", "/pools", "The pools, and drives that look like a part of one. Plans for them are made like those for the array, with commands such as \"pool open\".", nil, []Pool{}, "", (*Server).pools),
+		route("GET", "/pools/journal", "What was done with each pool, and what happened to it, oldest first. The last 100 of each pool are kept.", nil, []pool.Event{}, "", (*Server).poolJournal),
 		route("GET", "/shares", "Every share: those with settings, and every folder on a pool or disk.", nil, Shares{}, "", (*Server).shares),
 		route("PUT", "/shares/{name}", "Changes a share's settings, or makes a new share. Files that are there already stay where they are.", share.Share{}, Shares{}, "", (*Server).setShare),
 		route("PUT", "/shares", "Changes the settings of several shares that are there already: all of them, or none if one can't be changed.", Several{}, Shares{}, "", (*Server).setShares),

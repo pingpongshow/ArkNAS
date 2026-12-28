@@ -8,7 +8,7 @@ import type { Page } from "./main";
 import { Restarting } from "./power";
 import { useTrial } from "./trial";
 import type * as T from "./types";
-import { Card, Check, Dialog, Field, go, Link, Note, Sure, Tag, Text, useDo, Wrong } from "./ui";
+import { Card, Check, Dialog, Field, go, Note, Sure, Tag, Text, useDo, Wrong } from "./ui";
 
 /** Tells the bar on top to look again at once. */
 const changed = () => dispatchEvent(new Event("ending"));

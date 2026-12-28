@@ -222,7 +222,7 @@ func pass(group string, reads, changes string) {
 }
 
 func init() {
-	pass("storage", "/drives/{id}/readings /array /array/events /array/operations /array/operations/{id} /array/checks /array/journal /array/settings /disks /disks/unready /drives /pools /unlock /unlock/sticks /guests",
+	pass("storage", "/drives/{id}/readings /array /array/events /array/operations /array/operations/{id} /array/checks /array/journal /array/settings /disks /disks/unready /drives /pools /pools/journal /unlock /unlock/sticks /guests",
 		// The headers and the report aren't for everybody who may look.
 		"GET:/array/header/{slot} GET:/pools/header/{drive} GET:/array/diagnostics POST:/array/plans POST:/array/plans/{token} POST:/drives/{id}/accept POST:/drives/spin "+
 			"POST:/unlock POST:/unlock/ways POST:/unlock/helper DELETE:/unlock/ways/{name} PUT:/unlock/ways/{name}/lock PUT:/array/settings "+
