@@ -7,7 +7,7 @@
 - **Pages that were open during an update** went on with the former version until somebody reloaded them. They now do that by themselves. If something was typed on the page, they only offer it.
 - **Plugins, Available** is shorter: only plugins, no longer the way to Apps. **Docker, Backup** has a shorter introduction.
 - **Resets ask once more:** before all settings are reset or everything is erased, a window asks for confirmation, after the server's name and your password.
-- **Shorter pages:** Config, Boot drive, Drive bays, Move to a new drive, and Plugins. Files and Notices have no sign under Tools any more, as they're at the top right of every page. The search still finds them.
+- **Shorter pages:** Config, Boot drive, Drive bays, Move to a new drive, Hardware, and Plugins. Files and Notices have no sign under Tools any more, as they're at the top right of every page. The search still finds them.
 - **Processes:** the bars are as long as the numbers say. Until now the busiest row filled its bar, also with a few percent.
 - **System drivers** is shorter. Parts of the kernel that run no device are only shown when you look for them, and the TV drivers for radio sticks can no longer be switched on there.
 - **The plugin Site watch** is no longer offered.

@@ -17,11 +17,9 @@ export function Hardware({ me }: Page) {
   if (!x) return a.error ? <Wrong error={a.error} /> : <p class="soft">Looking …</p>;
   const cards = v?.devices.filter(d => d.sort === "graphics" && /vga|3d|display/i.test(d.class ?? "")) ?? [], disks = (v?.disks ?? []).filter(d => !d.boot && d.bytes > 0), hub = v?.usb.filter(u => !u.hub && !u.root) ?? [];
   const controllers = (v?.devices ?? []).filter(d => d.sort === "drives" || d.disks.length > 0 && d.sort !== "usb"), drive = (n: string) => drives.data?.find(d => d.device.replace("/dev/", "") === n);
-  const parts = [x.cpu.cores === 1 ? word("1 core") : word(`${x.cpu.cores} cores`), word(`${gib(m!.bytes)} of memory`), cards.length === 1 ? word("one graphics card") : cards.length > 1 ? word(`${cards.length} graphics cards`) : "", disks.length === 1 ? word("one drive") : disks.length ? word(`${disks.length} drives`) : ""].filter(Boolean);
   const temp = heat("processor"), rows = (l: [string, preact.ComponentChildren][]) => <dl class="facts">{l.filter(y => y[1]).map(([k, t]) => <><dt>{k}</dt><dd>{t}</dd></>)}</dl>;
   const below = m!.modules.filter(y => y.rated_speed && y.speed && y.rated_speed > y.speed), slots = (m!.slots ?? 0) > m!.modules.length ? m!.slots! - m!.modules.length : 0, frees = m!.free_slots ?? [];
   return <><Wrong error={g.error} />
-    <p class="lead">{[x.maker, x.model].filter(Boolean).length ? <strong>{[x.maker, x.model].filter(Boolean).join(" ")}</strong> : <strong>{x.virtual || x.board.model ? x.board.model || word("A computer") : word("A computer")}</strong>} with {parts.slice(0, -1).join(", ")}{parts.length > 1 ? ` ${word("and")} ` : ""}{parts[parts.length - 1]}.</p>
     <div class="gearCards">
       <Card title="Computer" icon="server">{rows([[word("Model"), [x.maker, x.model].filter(Boolean).join(" ")], [word("Board"), [x.board.maker, x.board.model].filter(Boolean).join(" ") + (x.board.version ? `, ${x.board.version}` : "")], ["BIOS", [x.bios.maker, x.bios.version, x.bios.date].filter(Boolean).join(", ")], [word("Giving devices to machines"), x.iommu ? word("It can") : word("Switched off in the BIOS, or the board can't (IOMMU)")]])}
         {x.board.serial && <details><summary>Serial number</summary><p class="mono">{x.board.serial}</p></details>}</Card>
