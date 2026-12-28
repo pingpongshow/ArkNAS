@@ -67,8 +67,8 @@ Users have a tab of their own at the top; Theme can move it into Settings. The m
 | Look for problems | Checks the server and says what to do. Changes nothing |
 | Hardware | Processor, memory, board, drives, network cards, USB, GPU and sensors |
 | System devices | PCI and USB devices by IOMMU group; reserve them for virtual machines (VFIO) |
-| System drivers | Kernel modules, their options, and "Don't load it". The TV drivers for RTL2832 sticks are off as usual, for radio apps; they can be loaded again |
-| Processes | What runs, and what uses the processor and memory |
+| System drivers | Drivers by device, their options, and "Don't load it". The search also finds parts of the kernel that run no device. The TV drivers for RTL2832 sticks are off, so that radio apps can use such a stick |
+| Processes | What runs, and what uses the processor, memory, drives and network. 100 % of the processor is one core, so a program that uses several can have more |
 | Log viewer | The system log, by kind: kernel and drives, network, Docker, containers, machines, errors |
 | Notices | All notifications, the open ones and the archive |
 | Scripts | Your own scripts, when they run, and their last runs. See [Scripts and schedules](scripts.md) |

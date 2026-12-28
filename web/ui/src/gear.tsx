@@ -4,7 +4,7 @@ import { Icon } from "./icons";
 import type * as T from "./types";
 import { word } from "./words";
 
-export const kinds: [string, string, string][] = [["graphics", "card", word("Graphics and sound")], ["network", "tree", word("Network")], ["drives", "disks", word("Controllers for drives")], ["usb", "link", "USB"], ["board", "board", word("Parts of the board")]];
+export const kinds: [string, string, string][] = [["graphics", "card", word("Graphics and sound")], ["network", "tree", word("Network")], ["drives", "disks", word("Controllers for drives")], ["usb", "link", "USB"], ["board", "board", word("Motherboard")]];
 
 const generation: [number, string][] = [[2.5, "1"], [5, "2"], [8, "3"], [16, "4"], [32, "5"], [64, "6"]];
 /** Such as "PCIe 4 with 16 lanes". */
