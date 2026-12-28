@@ -153,7 +153,7 @@ It is for the disks of the array, which are separate file systems under one shar
 
 ## Where each drive is
 
-Tools, Drive bays: "Draw the bays of your case …", then put each drive in its bay. "Flash the drive LED" shows you a drive before you pull it. A note per bay can hold, for example, the warranty. Tools, Changes to storage lists every change to the array and pools, step by step.
+Tools, Drive bays: "Draw the bays of your case …", then put each drive in its bay. "Flash the drive LED" shows you a drive before you pull it. A note per bay can hold, for example, the warranty. Tools, Changes to storage lists the last 100 changes to the array and its disks, with their steps and whether they worked. Changes to pools aren't in it.
 
 ## Other drives
 

@@ -11,7 +11,6 @@ import { MachineSettings } from "./vms";
 import { Access } from "./access";
 import { DynamicDNS } from "./ddns";
 import { PublicAddresses } from "./public";
-import { HistorySettings } from "./history";
 import { SystemFolder } from "./sysfolder";
 import { UserSettings } from "./usersettings";
 import { Console } from "./console";
@@ -72,7 +71,6 @@ const pages: Record<string, (p: Page) => ComponentChildren> = {
   names: p => <LocalNames {...p} />,
   ddns: p => <DynamicDNS {...p} />,
   public: p => <PublicAddresses {...p} />,
-  history: p => <HistorySettings {...p} />,
   system: p => <SystemFolder {...p} />,
   home: p => <HomeSettings {...p} />,
   keys: p => <Keys {...p} />,

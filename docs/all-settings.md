@@ -20,7 +20,6 @@ You don't have to change any of this to begin. The usual values are good for mos
 | Docker | Where its files are, limits, networks, updates, Compose |
 | Virtual machines | Their folders, what happens at shutdown, drivers for Windows |
 | Schedules | All that runs by itself, in one list, with the next 24 hours. See [Scripts and schedules](scripts.md) |
-| History | How much of the dashboard's history was written, and "Delete the history …" |
 | System folder | Where ArkNAS keeps what it makes and adds to itself: drivers, the history, the drives' health, and the logs. Choose the pool it's on, also in the setup assistant; what ArkNAS keeps in it moves along. Without a choice, one on an array disk moves to a pool by itself once there is one |
 | Boot options | Own options for the kernel, and the start menu |
 | CPU pinning | Which container or machine may use which part of the processor |
@@ -78,7 +77,7 @@ Users have a tab of their own at the top; Theme can move it into Settings. The m
 | Drive bays | Draw the bays of your case, put each drive in its place, and flash a drive's LED |
 | Move between disks | Empty an array disk, or gather a folder on one disk. Shows what would be moved first |
 | Move to a new drive | Move a pool to another drive, to replace an old one or to have more room. Its name and folder stay |
-| Changes to storage | Every change to the array and pools, step by step |
+| Changes to storage | Changes to the array and its disks, step by step. Pools aren't in it |
 | Setup assistant | Name, network, storage, shares, notifications and Docker for a new server, one after the other |
 | Coming from Unraid | Take over an Unraid server, trial mode, and the way back |
 | Boot drive | A spare stick that is kept the same, or an internal drive to start from |

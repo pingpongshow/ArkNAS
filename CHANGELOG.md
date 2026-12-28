@@ -13,6 +13,7 @@
 - **Look for problems** is now called **Audit**, and is shorter: "Check now", "Automatically check weekly", and what it found.
 - **Update OS** finds new versions in ArkNAS's releases on GitHub without an address being set, and shows the current version, the new one and the change log. The list "Versions on this server" is gone; the version before is still there to go back to. For programs, `GET /system/update/log` is new.
 - **VPN:** "My devices" says so when Tailscale is running too, because you usually need only one of the two. Both still work side by side.
+- **The page History** under Settings is gone. The history itself stays: the clock on the dashboard's tiles opens it. `DELETE /history` still empties it.
 - **The plugin Site watch** is no longer offered.
 - **Seven new guides** under Tools, Guides: Files, Connect to your shares, Notifications, Network, UPS, Scripts and schedules, and The command line. The others are brought up to date, with new pictures on GitHub.
 

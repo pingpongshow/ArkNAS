@@ -1,9 +1,8 @@
-// How values went over time: charts for the tiles of the dashboard, and where they are kept.
-import type { Page } from "./main";
+// How values went over time: charts for the tiles of the dashboard, and for a drive.
 import { useState } from "preact/hooks";
-import { bytes, call, day, degrees, hour, number, sentence, useGet } from "./api";
+import { bytes, day, degrees, hour, number, sentence, useGet } from "./api";
 import type * as T from "./types";
-import { Card, Dialog, Link, Sides, Sure, useDo, Wrong } from "./ui";
+import { Dialog, Sides, Wrong } from "./ui";
 import { word } from "./words";
 
 export type Unit = "%" | "°C" | "W" | "B" | "B/s";
@@ -36,21 +35,6 @@ function Chart({ graph, lines, span }: { graph: Graph; lines: Record<string, T.H
     <svg class="chart big" viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label={`${graph.title}, ${show(low, graph.unit)} to ${show(top, graph.unit)}`}><line x1="0" x2="600" y1={y((low + top) / 2)} y2={y((low + top) / 2)} class="mid" />{all.map((s, i) => <path key={s.k} class={"c" + i} d={path(s.l)} />)}</svg>
     <div class="row small soft axis"><span>{at(from)}</span><span>{show(top, graph.unit)} at the top</span><span>{at(to)}</span></div>
     <table class="small"><tbody>{all.map((s, i) => { const v = (s.l.values as (number | null)[]).filter((n): n is number => n !== null); return v.length > 0 && <tr key={s.k}><td><span class={"line-key c" + i} />{s.name}</td><td class="num">{word("now")} {show(v[v.length - 1]!, graph.unit)}</td><td class="num">{word("average")} {show(v.reduce((a, b) => a + b, 0) / v.length, graph.unit)}</td><td class="num">{word("highest")} {show(Math.max(...v), graph.unit)}</td></tr>; })}</tbody></table></div>;
-}
-
-/** Settings, History: which pool keeps it. */
-export function HistorySettings({ me }: Page) {
-  const g = useGet<T.GraphsView>("/history/settings", 30), d = useDo(), [gone, drop] = useState(false), change = me.role === "admin" && me.can.includes("system:change");
-  if (!g.data) return <Wrong error={g.error} />;
-  const v = g.data;
-  return <><Card title="History" icon="history"><div class="stack">
-    <p>The dashboard keeps how the processor, memory, power, network and pools did: each minute for a day, each 5 minutes for a month, and each hour for a year. Open it with the clock on a tile.</p>
-    <p class="soft small">It's kept in the <Link to="/settings/system">system folder</Link>, not on the boot stick. It's written every 15 minutes, a few bytes, and not while the drives there sleep.</p>
-    <dl class="facts small"><dt>Folder</dt><dd class="mono">{v.folder || "–"}</dd><dt>Values</dt><dd>{number(v.state.series)}</dd><dt>Written since the start</dt><dd>{bytes(v.state.written_bytes)}</dd></dl>
-    {v.state.why && <p class="small warn">{sentence(v.state.why)}</p>}
-    <Wrong error={d.error} />
-    {change && <div class="row"><button type="button" class="danger" onClick={() => drop(true)}>Delete the history …</button></div>}</div></Card>
-    {gone && <Sure title="Delete the history?" yes="Delete it" danger close={() => drop(false)} go={async () => { g.set(await call<T.GraphsView>("DELETE", "/history")); drop(false); }}><p>All values that were kept are deleted, also their files. New ones are measured from now on.</p></Sure>}</>;
 }
 
 /** A small chart of values at times that are far apart, such as one a day. */
