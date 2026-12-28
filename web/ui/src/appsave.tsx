@@ -20,7 +20,7 @@ export function Saves({ me }: Page) {
   const save = () => d.go(async () => { v.set(await call<T.AppsaveView>("PUT", "/docker/backup", { ...x, skip: x.skip?.map(s => s.trim()).filter(s => s) })); set({}); mark(true); });
   return <>
     <div class="head"><h1>Backup of containers</h1><div class="right">{change && <button class="main" disabled={d.busy || !!now || !v.data.settings.to} onClick={() => d.go(async () => { await call("POST", "/docker/backup"); tasks.again(); })}>Back up now</button>}</div></div>
-    <p class="soft">Backs up container settings and databases. Each container is stopped only while its folders are read.</p>
+    <p class="soft">Backs up container settings and databases.</p>
     <Wrong error={d.error ?? v.error} />
     {now && <Card title={now.kind === "docker restore" ? "Bringing back" : "Making a backup"} right={change && <button onClick={() => d.go(async () => { await call("DELETE", "/tasks/" + now.id); tasks.again(); })}>Cancel</button>}><p>{now.text || "Waiting …"}</p>{!!now.total_bytes && <Meter part={100 * (now.done_bytes ?? 0) / now.total_bytes} label="Done" />}</Card>}
     {!now && bad?.state === "failed" && <Note kind="bad">It couldn't be brought back. {sentence(bad.error ?? "")}</Note>}

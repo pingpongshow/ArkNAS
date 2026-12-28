@@ -677,6 +677,7 @@ func run() error {
 	if err := s.Extra.Load(); err != nil {
 		log.Print(err)
 	}
+	boxes.Loaded = s.Extra.Loaded
 	boxes.Driver = s.Extra.Coming // containers with a card wait for it at the start
 	// Tailscale may be the only way to the server, so it's there in safe mode too.
 	s.Tail = &extra.Manager{Name: extra.Tailscale, What: "the package with Tailscale", File: filepath.Join(config, "extra-tailscale.toml"), Persist: persist, Run: "/run/arknas/extra", Trust: s.Update.Trust, From: extra.From(s.Update.From), Client: &http.Client{Timeout: time.Hour}, Log: func(s string) { log.Print(s) },

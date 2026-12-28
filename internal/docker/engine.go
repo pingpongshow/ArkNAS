@@ -170,6 +170,7 @@ type Inner struct {
 	}
 	HostConfig struct {
 		PidsLimit      *int64
+		RestartPolicy  struct{ Name string }
 		Runtime        string
 		DeviceRequests []DeviceRequest
 		Devices        []HostDevice

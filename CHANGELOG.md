@@ -1,5 +1,12 @@
 # Changes
 
+## Next version
+
+- **Containers made without ArkNAS**, such as those of your own Compose file, also start once Nvidia's driver has arrived. After an update with a new kernel, they could stay off until somebody started them. Those that you ended, or that don't start by themselves, stay off.
+- **Docker page:** a container that was made again without ArkNAS, under the name of one from here, was listed twice, once as "not made yet". Removing that second one would have removed the container that runs. Now it's there once, and says that its settings here aren't used.
+- **Pages that were open during an update** went on with the former version until somebody reloaded them. They now do that by themselves. If something was typed on the page, they only offer it.
+- **Plugins, Available** is shorter: only plugins, no longer the way to Apps. **Docker, Backup** has a shorter introduction.
+
 ## 1.3.0
 
 - **Kernel 6.18.71** instead of 6.18.67, with its security and driver fixes. The array driver and ZFS 2.4.5 are built for it. If this server uses Nvidia's driver, it needs the package for this kernel.

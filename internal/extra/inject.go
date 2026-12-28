@@ -131,11 +131,15 @@ func choose(want string, all []Node, uuids map[string]string) ([]Node, error) {
 	return out, nil
 }
 
+// NotLoaded begins the reason why a container with a card can't start without the driver. Docker
+// keeps it with the container.
+const NotLoaded = "the Nvidia driver isn't loaded"
+
 // Inject gives a container the devices, libraries and programs. top is where the package is.
 func Inject(c map[string]any, bundle, top, want string, all []Node, uuids map[string]string) error {
 	b, err := os.ReadFile(filepath.Join(top, "inject.json"))
 	if err != nil {
-		return errors.New("the Nvidia driver isn't loaded. Install its package on the page Plugins")
+		return errors.New(NotLoaded + ". Install its package on the page Plugins")
 	}
 	var l List
 	if err := json.Unmarshal(b, &l); err != nil {

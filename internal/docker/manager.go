@@ -192,6 +192,8 @@ type Manager struct {
 	Home    func() []string // the server's addresses at home, for name servers
 	// Driver says whether the driver for Nvidia cards is installed but not loaded yet.
 	Driver func() bool
+	// Loaded says whether that driver works now.
+	Loaded func() bool
 	// NoCard says that the computer has no Nvidia card. Containers that need one aren't started.
 	NoCard func() bool
 	// Every is how long to wait before asking for updates again. 0 is never.
@@ -231,6 +233,7 @@ type Manager struct {
 	abort    context.CancelFunc   // ends what a regular look at everything does just now
 	wake     chan bool
 	run      string             // the run of Docker that was looked at last
+	seen     map[string]bool    // containers that late looked at since the driver is there; only follow uses it
 	quit     map[string]bool    // apps that were ended by somebody, or by Docker because it ended itself
 	icons    map[string]bool    // pictures that somebody chose, by the name of the container
 	pictures map[string]Picture // where they were the last time that somebody looked
@@ -775,6 +778,7 @@ func (m *Manager) follow(ctx context.Context) error {
 			}
 		}
 	}
+	m.late(ctx, bs)
 	m.mu.Lock()
 	if s := by[m.after].State; s != "running" && s != "restarting" { // it ended, so nobody waits for it
 		m.pause = time.Time{}

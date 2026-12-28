@@ -83,13 +83,12 @@ function Get({ me, reload }: Page) {
   // What fits to this computer comes first.
   const order = [...all].sort((a, b) => +!!(found[b.id]?.length) - +!!(found[a.id]?.length));
   return <><Subs now="get" /><Wrong error={x.d.error ?? x.g.error} />
-    <Card title="Ready to install" icon="cubes"><p class="soft">Made and signed for ArkNAS. Nothing of it is in the system until you install it.</p><ul class="pluggrid">{order.map(p => { const v = p.v, cards = found[p.id], busy = p.h.busy || v?.state === "working"; return <li key={p.id}><header><Icon name={p.icon} size={30} thick={1.4} /><h3><Link to={p.to}>{p.title}</Link></h3>{v?.package && <Tag kind="good">installed</Tag>}</header>
+    <Card title="Available plugins" icon="cubes"><ul class="pluggrid">{order.map(p => { const v = p.v, cards = found[p.id], busy = p.h.busy || v?.state === "working"; return <li key={p.id}><header><Icon name={p.icon} size={30} thick={1.4} /><h3><Link to={p.to}>{p.title}</Link></h3>{v?.package && <Tag kind="good">installed</Tag>}</header>
       <p>{p.about}</p>{cards && <p class={"small " + (cards.length ? "good" : "soft")}>{cards.length ? word(`For ${cards.join(", ")}`) : word("No such graphics card was found in this computer.")}</p>}
       {busy && <p class="small" role="status">It's being loaded. That can take some minutes …</p>}<Wrong error={p.h.error} />
       <footer>{v?.package ? <Link class="button" to={p.own ?? p.to}>Settings</Link> : x.change && v?.from ? <button type="button" class={cards?.length || !cards ? "main" : ""} disabled={busy} onClick={p.h.fetch}>Install<span class="unseen"> {p.title}</span></button> : null}{!v?.package && <Link class="button quiet" to={p.to}>{v && !v.from ? "From a file …" : "More about it"}</Link>}</footer></li>; })}</ul></Card>
     <Listed x={x} />
     <Card title="From others" icon="globe"><div class="stack"><p class="soft">Plugins run in their own container and only get what you allow.</p>{x.change && <div class="row"><button type="button" onClick={x.add}>Add by address …</button></div>}</div></Card>
-    <Card title="Programs" icon="box"><p class="soft">Programs such as Jellyfin or Nextcloud aren't plugins. They run as containers.</p><div class="cards"><Link class="choice" to="/apps"><Icon name="cubes" size={24} /><span><strong>Apps</strong><small>The programs that most people begin with, set up with a few clicks.</small></span></Link><Link class="choice later" to="/apps/community"><Icon name="clock" size={24} /><span><strong>Community Applications <Tag>later</Tag></strong><small>The great list of programs from the community. What works today, and what comes later.</small></span></Link></div></Card>
     {x.windows}</>;
 }
 

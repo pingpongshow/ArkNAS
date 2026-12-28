@@ -19,10 +19,11 @@ import (
 // Seen is a container as people see it.
 type Seen struct {
 	Name    string       `json:"name"`
-	App     bool         `json:"app"`             // it was made here, and can be changed here
-	Stack   string       `json:"stack,omitempty"` // the Compose group that it was made by
-	Group   string       `json:"group,omitempty"` // the group that somebody put it in
-	State   string       `json:"state"`           // "running", "paused", "stopped", "restarting", "waiting" or "missing"
+	App     bool         `json:"app"`               // it was made here, and can be changed here
+	Foreign bool         `json:"foreign,omitempty"` // there is a description here, but somebody made this container without it
+	Stack   string       `json:"stack,omitempty"`   // the Compose group that it was made by
+	Group   string       `json:"group,omitempty"`   // the group that somebody put it in
+	State   string       `json:"state"`             // "running", "paused", "stopped", "restarting", "waiting" or "missing"
 	Status  string       `json:"status,omitempty"`
 	Why     string       `json:"why,omitempty"` // it waits, or doesn't start
 	Image   string       `json:"image"`
@@ -142,9 +143,10 @@ func (m *Manager) Look(ctx context.Context, host string) (View, error) {
 		if strings.HasSuffix(n, newer) || strings.HasSuffix(n, older) {
 			continue
 		}
-		a, app := m.apps[n]
-		app = app && b.Labels[ours] == n
-		s := Seen{Name: n, App: app, Stack: b.Labels[project], Service: b.Labels[service], Status: b.Status, Image: b.Image, Network: b.HostConfig.NetworkMode, Ports: []PortSeen{}, Folders: []FolderSeen{}, Update: newerImage(b), Made: time.Unix(b.Created, 0), ID: b.ID[:min(12, len(b.ID))]}
+		a, known := m.apps[n]
+		app := known && b.Labels[ours] == n
+		seen[n] = known // a name is shown once: as the container that is there
+		s := Seen{Name: n, App: app, Foreign: known && !app, Stack: b.Labels[project], Service: b.Labels[service], Status: b.Status, Image: b.Image, Network: b.HostConfig.NetworkMode, Ports: []PortSeen{}, Folders: []FolderSeen{}, Update: newerImage(b), Made: time.Unix(b.Created, 0), ID: b.ID[:min(12, len(b.ID))]}
 		s.State = map[string]string{"running": "running", "paused": "paused", "restarting": "restarting"}[b.State]
 		s.State = cmp.Or(s.State, "stopped")
 		if x, ok := b.NetworkSettings.Networks[s.Network]; ok {
@@ -164,7 +166,6 @@ func (m *Manager) Look(ctx context.Context, host string) (View, error) {
 			m.about(&s, a, host)
 			s.Pages = pages(a.Pages, b.Labels, b.Image)
 			s.Changed = b.Labels[content] != a.Version()
-			seen[n] = true
 		} else { // others say these in labels, also in Compose files: ours, or those of Unraid
 			s.Pages = pages(Pages{}, b.Labels, b.Image)
 			o := App{Web: cmp.Or(b.Labels[WebLabel], b.Labels["net.unraid.docker.webui"]), Network: s.Network}

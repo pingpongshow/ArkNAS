@@ -13,7 +13,7 @@ Only what you install is there. A plugin gets its own page, and once it's remove
 
 Has the server no internet? Load the package on another computer, choose "From a file …" and give it to the server.
 
-## Ready to install
+## Available plugins
 
 | Plugin | What it's for | Good to know |
 |---|---|---|

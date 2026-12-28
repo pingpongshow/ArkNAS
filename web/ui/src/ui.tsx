@@ -148,7 +148,10 @@ export function Sure({ title, children, yes, danger, off, go, close }: Kids & { 
     <footer><button type="button" onClick={close}>Cancel</button><button class={danger ? "danger" : "main"} disabled={d.busy || off}>{yes}</button></footer></Dialog>;
 }
 
-const move = (path: string) => { history.pushState(null, "", path); dispatchEvent(new PopStateEvent("popstate")); scrollTo(0, 0); };
+let instead: ((path: string) => void) | undefined;
+/** Another way to open a page from now on, such as by loading everything anew. */
+export const onMove = (f: (path: string) => void) => { instead = f; };
+const move = (path: string) => { if (instead) return instead(path); history.pushState(null, "", path); dispatchEvent(new PopStateEvent("popstate")); scrollTo(0, 0); };
 export const go = (path: string) => { if (unsaved) unsaved.ask(path); else move(path); };
 
 /** The page with changes that aren't saved, if there is one. It's asked before another page is opened. */

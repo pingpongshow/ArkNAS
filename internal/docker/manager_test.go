@@ -59,6 +59,7 @@ type toyBox struct {
 	Labels                      map[string]string
 	Mounts                      []Mount
 	Code                        int
+	Error, Policy               string
 	Pids                        *int64
 	Nets                        map[string]string
 	Spec                        Spec // as it was made
@@ -129,7 +130,7 @@ func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 			for _, m := range b.Mounts {
 				ms = append(ms, map[string]any{"Type": m.Type, "Source": m.Source, "Destination": m.Target})
 			}
-			out = append(out, map[string]any{"Id": b.ID, "Names": []string{"/" + b.Name}, "State": b.State, "Image": b.Ref, "ImageID": b.Image, "Labels": b.Labels, "Mounts": ms, "Ports": b.Ports, "NetworkSettings": map[string]any{"Networks": nets(b.Nets)}})
+			out = append(out, map[string]any{"Id": b.ID, "Names": []string{"/" + b.Name}, "State": b.State, "Status": fmt.Sprintf("Exited (%d) 2 minutes ago", b.Code), "Image": b.Ref, "ImageID": b.Image, "Labels": b.Labels, "Mounts": ms, "Ports": b.Ports, "NetworkSettings": map[string]any{"Networks": nets(b.Nets)}})
 		}
 		send(out)
 	case p == "/containers/create":
@@ -185,7 +186,7 @@ func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 		}
 		switch what {
 		case "json":
-			send(map[string]any{"Id": b.ID, "Name": "/" + b.Name, "Image": b.Image, "State": map[string]any{"Status": b.State, "Running": b.State == "running", "ExitCode": b.Code, "StartedAt": b.Started}, "Config": map[string]any{"Labels": b.Labels, "Image": b.Ref, "Env": b.Spec.Env}, "HostConfig": map[string]any{"PidsLimit": b.Pids, "PortBindings": b.Spec.HostConfig.PortBindings, "Runtime": b.Spec.HostConfig.Runtime, "DeviceRequests": b.Spec.HostConfig.DeviceRequests, "Devices": b.Spec.HostConfig.Devices}})
+			send(map[string]any{"Id": b.ID, "Name": "/" + b.Name, "Image": b.Image, "State": map[string]any{"Status": b.State, "Running": b.State == "running", "ExitCode": b.Code, "Error": b.Error, "StartedAt": b.Started}, "Config": map[string]any{"Labels": b.Labels, "Image": b.Ref, "Env": b.Spec.Env}, "HostConfig": map[string]any{"RestartPolicy": map[string]string{"Name": b.Policy}, "PidsLimit": b.Pids, "PortBindings": b.Spec.HostConfig.PortBindings, "Runtime": b.Spec.HostConfig.Runtime, "DeviceRequests": b.Spec.HostConfig.DeviceRequests, "Devices": b.Spec.HostConfig.Devices}})
 		case "update":
 			var x struct{ PidsLimit int64 }
 			json.NewDecoder(q.Body).Decode(&x)
@@ -201,7 +202,7 @@ func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 				return
 			}
 			for _, o := range d.boxes {
-				if o != b && o.State == "running" && o.Labels[ours] == b.Labels[ours] {
+				if o != b && o.State == "running" && b.Labels[ours] != "" && o.Labels[ours] == b.Labels[ours] {
 					d.t.Errorf("two of %s run", b.Labels[ours])
 				}
 			}

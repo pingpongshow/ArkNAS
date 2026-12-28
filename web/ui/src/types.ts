@@ -1797,6 +1797,7 @@ export interface DockerSeen {
   comment?: string;
   fault?: string;
   folders: DockerFolderSeen[];
+  foreign?: boolean;
   from?: string;
   group?: string;
   guess?: boolean;

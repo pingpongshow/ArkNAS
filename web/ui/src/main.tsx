@@ -37,6 +37,7 @@ import { TrialBar } from "./trial";
 import { Power } from "./power";
 import { EndingBar } from "./config";
 import { SafeBar } from "./operation";
+import { NewerBar } from "./newer";
 import { Working } from "./plan";
 import { TopUse } from "./display";
 import { PopUps } from "./notify";
@@ -111,7 +112,7 @@ function Frame({ me, reload }: { me: T.Me; reload: () => void }) {
     <div class="bar tabbar"><div class="wrap"><Row of={mine.map(([k, n]) => [k, n])} at={parts[0] ?? ""} small={small} count={{ apps: look_.data?.length ?? 0 }} />
       <div class="quick">{[["search", "Search", () => look(true)] as Quick, ["leave", "Sign out", leave] as Quick, ...quick, ["alert", "Notifications", () => ring(true)] as Quick].map(q => <button key={q[0]} ref={q[0] === "search" ? glass : undefined} type="button" data-name={q[1]} data-phone={q[0] === "alert" || undefined} aria-label={q[1]} onClick={q[2]}><Icon name={q[0]} size={19} thick={2} /></button>)}</div>{seek && <Search me={me} tabs={mine.map(([k, n]) => [k, n])} close={back => { look(false); if (back) glass.current?.focus(); }} />}</div></div>
     {me.can.some(c => c.startsWith("system:")) && <><TrialBar me={me} /><EndingBar me={me} /></>}
-    <SafeBar me={me} />
+    <NewerBar /><SafeBar me={me} />
     <main class="wrap" id="content" tabIndex={-1}>
       <Wrong error={array.error} />
       {Body ? <Guard at={path}><Body {...page} key={tab![0]} /></Guard> : <Note kind="warn">There is no such page. <Link to="/">Go to the dashboard</Link></Note>}
