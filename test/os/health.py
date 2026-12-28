@@ -16,12 +16,12 @@ for i, f in enumerate(sorted(glob.glob(W + "/disks/*.img"))):
     args += ["-blockdev", f"driver=file,node-name=f{i},filename={f},cache.no-flush=on", "-blockdev", f"driver=raw,node-name=r{i},file=f{i}",
              "-device", f"ide-hd,drive=r{i},bus=c0.{i},serial=T03S{os.path.basename(f)[4:6]},id=disk{i}"]
 v = VM(new_stick("/out/arknas/arknas-stick.img", W + "/health.img"), name="health", mem=5120, extra=args)
-if not check(v.up(900), "starts"):
+if not check(v.up(900, alone=True), "starts"):
     print(v.console()[-3000:], open(f"{W}/health.err").read()); v.kill(); finish()
 sh(f"tar -C {d} -cf {W}/config.tar config")
 for a, b in ((W + "/config.tar", "/run/config.tar"), (OUT + "/array.test", "/run/array.test")):
     v.put(a, b)
-v.ssh("chmod +x /run/array.test; tar -C /run -xf /run/config.tar; mkdir /run/w; dmesg -C; rm -f /run/ask /run/answer", ok=True)
+v.ssh("mount -o remount,rw /mnt; chmod +x /run/array.test; tar -C /run -xf /run/config.tar; mkdir /run/w; dmesg -C; rm -f /run/ask /run/answer", ok=True)
 marked = {}
 over = threading.Event()
 
