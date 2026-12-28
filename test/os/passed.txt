@@ -35,7 +35,6 @@ storage-bundle a2f8664f24be 2026-12-14
 storage-online 335120eb6cae 2026-12-14
 storage-mover 9a28bf953276 2026-12-15
 storage-zfs 5291a8c3608d 2026-12-15
-health 05ce862bf3af 2026-12-15
 storage-spin c8e6e69b33d5 2026-12-15
 storage-leave 5fdb6bd2ddd9 2026-12-15
 storage-endure 1ce94d0a4b88 2026-12-15
@@ -107,3 +106,4 @@ storage-fetch 01ba9da972a2 2026-12-27
 storage-warm b4ed19eabef6 2026-12-27
 storage-order bc5b2456b911 2026-12-27
 storage-orderdisks bc5b2456b911 2026-12-27
+health f4f250fda306 2026-12-27
