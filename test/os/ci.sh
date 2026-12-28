@@ -19,4 +19,6 @@ else
 fi
 test/os/extras.sh "$1"
 K=; [ ! -e /dev/kvm ] || K="--device /dev/kvm"
+# GitHub's computers differ a lot, which explains many a test that took too long.
+[ ! -r /proc/cpuinfo ] || echo "Computer: $(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -1), $(grep -c '^processor' /proc/cpuinfo) cores"
 docker run --rm $K -v "$PWD/$O/out":/out:ro -v "$PWD/$O/old":/old:ro -v "$PWD/$O/arrays":/arrays:ro -v "${WORK:-$PWD/$O/work}":/work -v "$PWD/test/os":/t:ro -v "$PWD/internal":/src/internal:ro arknas-test python3 -B "/t/$S.py" "$@"
