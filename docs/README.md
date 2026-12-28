@@ -19,14 +19,21 @@ The same guides are built into the system, under Tools, Guides, so they can be r
 | Guide | What's in it |
 |---|---|
 | [Storage](storage.md) | Array, pools, shares, the mover, ZFS datasets and snapshots |
+| [Files](files.md) | Copy, search, unpack and edit files in the browser |
+| [Connect to your shares](network-shares.md) | From Windows, Mac, Linux and phones, Time Machine, and what helps if it fails |
 | [Unlock with TangE](tange.md) | A small ESP32 board that helps encrypted storage open at home |
 | [Apps and templates](apps.md) | Install programs, every container setting, templates and Compose |
 | [Virtual machines](vms.md) | Make, run and copy machines, and pass hardware to them |
 | [Plugins](plugins.md) | Nvidia driver, Intel and AMD graphics tools, Tailscale |
 | [Back up your files](backups.md) | Jobs to USB drives, other servers and clouds; getting files back |
 | [Reach your server from away](away.md) | WireGuard, Tailscale, or a public page behind a proxy |
+| [Network](network.md) | A fixed address, several cables, VLANs, Wi-Fi, a proxy |
 | [Accounts and security](security.md) | Roles, second factor, HTTPS, SSH, API keys, firewall |
 | [Local names](local-names.md) | Names such as `media.local` for programs, with Pi-hole or without |
+| [Notifications](notifications.md) | Mail, Telegram, ntfy, Discord and others, and what is told |
+| [UPS](ups.md) | A battery for power cuts, and when the server switches off |
+| [Scripts and schedules](scripts.md) | What runs by itself, and scripts of your own |
+| [The command line](command-line.md) | The command `arknas`, over SSH or in the browser |
 | [The settings, page by page](all-settings.md) | What each settings page is for |
 | [Updates](updates.md) | System updates on trial, going back, plugins and containers |
 
@@ -57,4 +64,6 @@ The same guides are built into the system, under Tools, Guides, so they can be r
 | ![ZFS](images/zfs.webp) | ![Coming from Unraid](images/takeover.webp) |
 | ![Settings](images/settings.webp) | ![Management access](images/access.webp) |
 | ![Tools](images/tools.webp) | ![Home page settings](images/home-settings.webp) |
+| ![Files](images/files.webp) | ![Notifications](images/notifications.webp) |
+| ![Network](images/network.webp) | ![Config](images/config.webp) |
 | ![The home page](images/home.webp) | ![The home page on a phone](images/phone-home.webp) |

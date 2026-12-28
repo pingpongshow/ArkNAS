@@ -45,13 +45,13 @@ Nothing about your server is sent. If you run your own address for updates (Tool
 
 ## From your lists
 
-Plugins in the lists under Apps, Sources are shown at Plugins, Available, "From your lists". Choose "Install …", read what it wants, and agree, or leave it. Updates come with the list, and you're asked again if a new version wants more.
+Plugins in the lists under Apps, Sources are shown at Plugins, Available, "From your lists". Without one, that part isn't there. Choose "Install …", read what it wants, and agree, or leave it. Updates come with the list, and you're asked again if a new version wants more.
 
-## From others
+## Plugin repos
 
 Somebody has written a plugin for ArkNAS and gave you the address of its description:
 
-1. Open Plugins, Available, and choose "Add by address …".
+1. Open Plugins, Available, and choose "Add by address …" under "Plugin repos".
 2. Read what it wants: folders, devices, the network, or control of the server.
 3. Agree, or leave it. It gets that and nothing else.
 

@@ -39,10 +39,13 @@ const allowed = (gs: Group[], me: T.Me) => gs.map(g => ({ ...g, places: g.places
 const inner: Place[] = [p("graphics", "GPU", "card", "")];
 export const placeOf = (gs: Group[], key?: string) => gs.flatMap(g => g.places).find(x => x.key === key) ?? (gs === tools ? inner.find(x => x.key === key) : undefined);
 
+/** Pages that have a sign at the top right on every page. The search still finds them. */
+const above = ["tools/files", "tools/notices"];
+
 export const Places = ({ of, under, me, title }: { of: Group[]; under: string; me: T.Me; title: string }) => <>
   <h1 class="unseen">{title}</h1>
   {allowed(of, me).map(g => <section key={g.name} class="card"><header><h2><Icon name={g.icon} />{g.name}</h2></header>
-    <ul class="places">{g.places.filter(x => x.key !== "tailscale" || me.role !== "admin").map(x => <li key={x.key}><Link to={`/${under}/${x.key}`}>{x.letter ?? <Icon name={x.icon} size={32} thick={1.4} />}<span>{x.name}</span></Link></li>)}</ul></section>)}
+    <ul class="places">{g.places.filter(x => (x.key !== "tailscale" || me.role !== "admin") && !above.includes(`${under}/${x.key}`)).map(x => <li key={x.key}><Link to={`/${under}/${x.key}`}>{x.letter ?? <Icon name={x.icon} size={32} thick={1.4} />}<span>{x.name}</span></Link></li>)}</ul></section>)}
 </>;
 
 /** The line above one page: where it is, and the way back. */

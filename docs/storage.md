@@ -103,6 +103,8 @@ A share is a folder that spans the array and pools. Shares, "Make a share":
 | Windows and Mac (SMB) | Off or on, Show it in the network, Who may use it, For Time Machine |
 | Linux and others (NFS) | Off, or which computers may read or write |
 
+How Windows, Macs, Linux and phones open a share is in [Connect to your shares](network-shares.md).
+
 **Mover:** moves files from a pool to the array (or back), every night by default. Settings, Disk settings sets the time and conditions.
 
 **Docker shares:** the folders of the containers (those in Docker's app folder, such as `/mnt/docker` or the `appdata` share) are on a page of their own: Shares, Docker. They work like every other share. Server Folders (`system`, and the virtual machines' folders) are listed separately below your shares.
@@ -151,7 +153,7 @@ It is for the disks of the array, which are separate file systems under one shar
 
 ## Where each drive is
 
-Tools, Drive bays: "Draw the bays of your case …", then put each drive in its bay. A drive can blink, so you find it before you pull it. A note per bay can hold, for example, the warranty. Tools, Changes to storage lists every change to the array and pools, step by step.
+Tools, Drive bays: "Draw the bays of your case …", then put each drive in its bay. "Flash the drive LED" shows you a drive before you pull it. A note per bay can hold, for example, the warranty. Tools, Changes to storage lists every change to the array and pools, step by step.
 
 ## Other drives
 

@@ -6,6 +6,10 @@
 - **Docker page:** a container that was made again without ArkNAS, under the name of one from here, was listed twice, once as "not made yet". Removing that second one would have removed the container that runs. Now it's there once, and says that its settings here aren't used.
 - **Pages that were open during an update** went on with the former version until somebody reloaded them. They now do that by themselves. If something was typed on the page, they only offer it.
 - **Plugins, Available** is shorter: only plugins, no longer the way to Apps. **Docker, Backup** has a shorter introduction.
+- **Resets ask once more:** before all settings are reset or everything is erased, a window asks for confirmation, after the server's name and your password.
+- **Shorter pages:** Config, Boot drive, Drive bays, Move to a new drive, and Plugins. Files and Notices have no sign under Tools any more, as they're at the top right of every page. The search still finds them.
+- **The plugin Site watch** is no longer offered.
+- **Seven new guides** under Tools, Guides: Files, Connect to your shares, Notifications, Network, UPS, Scripts and schedules, and The command line. The others are brought up to date, with new pictures on GitHub.
 
 ## 1.3.0
 

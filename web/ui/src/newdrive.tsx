@@ -21,12 +21,12 @@ export function NewDrive({ me, pools, again }: Page) {
   return <>
     {ask && <Plan {...ask} close={() => plan(undefined)} done={done} />}
     {!all.length ? <Card title="Move to a new drive"><p class="soft">There is no open pool.</p></Card> : <>
-      <Card title="Which pool"><div class="stack">
+      <Card title="Moving from"><div class="stack">
         {all.length > 1 && <Choice label="Pool" value={p!.name} set={n => { choose(n); pick([]); leave(""); }} of={all.map((x): [string, string, string] => [x.name, x.name, `${x.filesystem}${x.profile ? " " + x.profile : ""}, ${x.drives.length === 1 ? "1 drive" : `${x.drives.length} drives`}${x.used_bytes ? `, ${bytes(x.used_bytes)} used of ${bytes(x.bytes ?? 0)}` : ""}`])} />}
         <dl class="facts"><dt>Folder</dt><dd class="mono">/mnt/{p!.name}</dd><dt>Filesystem</dt><dd>{p!.filesystem}{p!.profile ? ` (${p!.profile})` : ""}{p!.encrypted ? ", encrypted" : ""}</dd>
           {!!p!.used_bytes && <><dt>Used</dt><dd>{bytes(p!.used_bytes)} of {bytes(p!.bytes ?? 0)}</dd></>}
           <dt>Drives</dt><dd>{p!.drives.map(d => <div key={d.id}><span class="mono small">{d.id}</span> {bytes(d.bytes)}{d.role && ` (${d.role})`}</div>)}</dd></dl></div></Card>
-      {p!.moving ? <Moving p={p!} change={change} plan={plan} /> : p!.work ? <Note>It's being changed already: {p!.work}.</Note> : <Card title="The new drive"><div class="stack">
+      {p!.moving ? <Moving p={p!} change={change} plan={plan} /> : p!.work ? <Note>It's being changed already: {p!.work}.</Note> : <Card title="Moving to"><div class="stack">
         {copy ? <p>Every file is copied to the new drive while the pool is used. When that has ended, you switch over when it suits you: containers and shares that use the pool stop for a few minutes, what changed is copied once more, and the pool opens from the new drive. Its name and folder stay the same. The old drive isn't changed.</p>
           : <p>The new drive takes the place of the old one while the pool is used. The old one stays connected until the end. A larger drive gives more room: at once for a pool with one drive, otherwise once all its drives are as large.</p>}
         {!copy && data.length > 1 && <Field label="The drive that leaves"><Select value={out?.id ?? ""} set={leave} of={data.map(d => [d.id, `${d.id} (${bytes(d.bytes)})`] as [string, string])} /></Field>}

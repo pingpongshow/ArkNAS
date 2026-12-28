@@ -1,10 +1,10 @@
 # The ArkNAS system image
 
-Builds a Debian 13 system with our own Linux 6.18, the NonRAID array driver and ZFS, on a USB stick that starts PCs in BIOS and UEFI mode. The whole system runs from memory. **It isn't ready for real servers.** It has only ever been tested with emulated drives.
+Builds a Debian 13 system with our own Linux 6.18, the NonRAID array driver and ZFS, on a USB stick that starts PCs in BIOS and UEFI mode. The whole system runs from memory. **It isn't ready for real servers.** It's tested in emulated PCs and runs on a first real server, but nobody outside the project has reviewed it yet.
 
 ## Build
 
-You need Docker, Go 1.25 and about 60 GB of disk space.
+You need Docker, Go 1.27 and about 60 GB of disk space.
 
 ```
 os/kernel/build.sh     # kernel, NonRAID and ZFS (30 minutes or more)

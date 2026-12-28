@@ -21,6 +21,13 @@ import vms from "../../../docs/vms.md";
 import security from "../../../docs/security.md";
 import updates from "../../../docs/updates.md";
 import names from "../../../docs/local-names.md";
+import files from "../../../docs/files.md";
+import netShares from "../../../docs/network-shares.md";
+import notes from "../../../docs/notifications.md";
+import net from "../../../docs/network.md";
+import ups from "../../../docs/ups.md";
+import scripts from "../../../docs/scripts.md";
+import line from "../../../docs/command-line.md";
 import { Icon } from "./icons";
 import { Card, Link } from "./ui";
 
@@ -34,6 +41,7 @@ const Show = ({ text }: { text: string }) => <>{text.trim().split(/\n\n+(?=(?:[^
   const ls = b.split("\n"), one = ls[0]!;
   if (one.startsWith("```")) return <pre class="over small">{ls.slice(1, -1).join("\n")}</pre>;
   if (one.startsWith("## ")) return <h3>{one.slice(3)}</h3>;
+  if (one.startsWith("### ")) return <h4>{one.slice(4)}</h4>;
   if (one.startsWith("# ") || one.startsWith("![")) return null; // pictures are for the guides on the web
   if (one.startsWith("- ")) return <ul>{ls.map(l => <li>{inside(l.slice(2))}</li>)}</ul>;
   if (/^\d+\. /.test(one)) return <ol>{ls.map(l => <li>{inside(l.replace(/^\d+\. /, ""))}</li>)}</ol>;
@@ -48,9 +56,16 @@ const all: [string, string, string, string][] = [
   ["trial", trial, "search", "On a PC with Windows, or on a server that you already use. And what to look at."],
   ["first-steps", first, "check", "Storage, shares, people, notifications and programs, one after the other."],
   ["storage", storage, "disk", "Array, pools, shares, the mover, ZFS datasets and snapshots."],
+  ["files", files, "folder", "Copy, search, unpack and edit files in the browser, and who may do what."],
+  ["network-shares", netShares, "windows", "Open the shares from Windows, Mac, Linux and phones, and what helps if it fails."],
+  ["notifications", notes, "message", "Messages by mail, Telegram, ntfy and others, and what is told."],
   ["tange", tange, "key", "A small ESP32 board that helps encrypted storage open at home."],
   ["vms", vms, "screens", "Make, run and copy virtual machines, and give them hardware."],
   ["security", security, "key", "Users and roles, second factor, HTTPS, SSH, API keys and the firewall."],
+  ["network", net, "tree", "A fixed address, several cables, VLANs, Wi-Fi and a proxy."],
+  ["ups", ups, "battery", "A battery for power cuts, and when the server switches off."],
+  ["scripts", scripts, "script", "What runs by itself, and scripts of your own."],
+  ["command-line", line, "lines", "The command arknas, over SSH or in the browser."],
   ["updates", updates, "history", "System updates on trial, going back, plugins and containers."],
   ["apps", apps, "cubes", "Install programs, every setting of a container, and how templates are written."],
   ["local-names", names, "out", "Names such as media.local for programs, and entering them in Pi-hole."],

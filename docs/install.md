@@ -20,7 +20,7 @@ ArkNAS starts from a USB stick and runs from memory. Your disks stay as they are
 1. Put the stick into the server and switch it on. If it starts something else, choose the stick in the menu for start drives. On most PCs, F8, F11 or F12 opens that menu.
 2. The server's screen shows its address.
 3. Open the address on another computer. It begins with http://: the pages aren't encrypted yet.
-4. Choose a name and a password of at least 8 characters. The minimum can be changed under Users. Do it soon: until there is an administrator, anybody in your network who opens the address could become one.
+4. Choose a name and a password of at least 8 characters. The minimum can be changed under Settings, User settings. Do it soon: until there is an administrator, anybody in your network who opens the address could become one.
 5. If other people use your network, turn on HTTPS under Settings, Management access. The certificate is self-signed, so browsers warn once, unless you add your own.
 
 Do you want https:// from the very first start? Make an empty file named `https.txt` in the folder `setup` on the stick. The screen then shows the certificate's fingerprint too, and the browser warns about the certificate. Go on anyway.

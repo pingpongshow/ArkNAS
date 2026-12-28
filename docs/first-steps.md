@@ -27,7 +27,7 @@ A share is a folder that others in your network see. Open Shares and choose "Mak
 2. Say where new files go: the array, or first to the fast pool and later, by the mover, to the array.
 3. Say who may read and write.
 
-On Windows, type `\\` and the server's name into the address line of the Explorer. On a Mac, choose "Connect to Server" in the Finder and type `smb://` and the name. From Linux it's SMB or NFS.
+On Windows, type `\\` and the server's name into the address line of the Explorer. On a Mac, choose "Connect to Server" in the Finder and type `smb://` and the name. From Linux it's SMB or NFS. More, and what helps if it fails, is in [Connect to your shares](network-shares.md).
 
 ## 3. People
 
@@ -43,7 +43,7 @@ At "These pages", say what each may do here:
 
 ## 4. Notifications
 
-Open Settings, Notifications, and choose where messages go: by mail, to your phone, or to a chat. **Send a test message.** A server that can't tell you about a broken disk can't help you with it.
+Open Settings, Notifications, and choose where messages go: by mail, to your phone, or to a chat. **Send a test message.** A server that can't tell you about a broken disk can't help you with it. How each service is set up is in [Notifications](notifications.md).
 
 ## 5. Programs
 

@@ -28,32 +28,29 @@ export function Config(p: Page & { only?: boolean }) {
   if (end === "reset" || end === "erase") return <End v={v} server={p.me.server ?? ""} erase={end === "erase"} me={p.me} again={g.again} />;
   if (p.only) return <><Note>Your files aren't in a config. Connect the disks that belong to it, and then use it.</Note><Use copy="" parts={v.parts} close={() => go("/tools/setup")} /></>;
   const last = v.last.at && +new Date(v.last.at) > 0 ? v.last.at : undefined;
-  return <><Note><strong>Config is how your server is set up:</strong> users, shares, network, containers, machines, and which disk is where. It isn't your files. <Link to="/backup">Those are backed up on the page Backup</Link></Note>
-    {v.undo && <Note kind="warn"><div class="evens"><span><strong>{sentence(v.undo.what)}</strong> This was done on {when(v.undo.made)}. Until {when(v.undo.until)} you can go back to how it was before.</span><button onClick={() => open("undo")}>Undo it …</button></div></Note>}
-    <Card title="Save" icon="archive" right={v.copies.on ? <Tag kind={v.last.error ? "bad" : "good"}>{v.last.error ? "the last copy didn't work" : "copied by itself"}</Tag> : <Tag>only by hand</Tag>}><div class="stack">
-      <div class="evens"><div><h3>To your computer</h3><p class="soft">One file with all settings. Keep it off the server, to restore onto a new stick.</p></div><button class="main" onClick={() => open("save")}>Download the config …</button></div>
+  return <>{v.undo && <Note kind="warn"><div class="evens"><span><strong>{sentence(v.undo.what)}</strong> This was done on {when(v.undo.made)}. Until {when(v.undo.until)} you can go back to how it was before.</span><button onClick={() => open("undo")}>Undo it …</button></div></Note>}
+    <Card title="Save" icon="archive" right={v.copies.on && <Tag kind={v.last.error ? "bad" : "good"}>{v.last.error ? "the last copy didn't work" : "copied by itself"}</Tag>}><div class="stack">
+      <div class="evens"><h3>Download</h3><button class="main" onClick={() => open("save")}>Download the config …</button></div>
       {v.stale && <Note>{v.copies.on ? "The newest copy is older than 30 days." : "No copy was made in the last 30 days."} It takes a minute.</Note>}
       <hr /><Copies v={v} set={g.set} last={last} /></div></Card>
     <Card title="Restore" icon="restart"><div class="stack">
-      <div class="evens"><div><h3>From a file</h3><p class="soft">First you see what is different, and nothing changes. The present config is kept for 30 days, so that you can go back.</p></div><button disabled={trial?.on} onClick={() => { pick(""); open("use"); }}>Use a file …</button></div>
+      <div class="evens"><h3>From a file</h3><button disabled={trial?.on} onClick={() => { pick(""); open("use"); }}>Choose the file</button></div>
       {trial?.on && <Note>This isn't possible during the trial.</Note>}
       {v.list.length > 0 && <><hr /><h3>From the copies on this server</h3><Saved list={v.list} off={trial?.on} use={n => { pick(n); open("use"); }} /></>}</div></Card>
-    <Card title="Reset and erase" icon="alert" wide><details class="danger"><summary>Show what can be reset</summary><div class="stack">
-      <p>Your files stay in each of these. Disks are never emptied here. That is done at each disk on the page Main.</p>
+    <Card title="Reset and erase" icon="alert" wide><details class="danger"><summary>Options</summary><div class="stack">
+      <p>None of these options erase drive content.</p>
       {trial?.on && <Note>This isn't possible during the trial. There, “Back to Unraid” is what you want.</Note>}
       <ul class="ends">
-        <li><div><h3>Reset one part</h3><p>Only the settings of that part are as after installing, such as network or notifications. It can be undone for 30 days.</p></div><button class="danger" disabled={trial?.on} onClick={() => open("part")}>Choose a part …</button></li>
-        <li><div><h3>Set up the array anew</h3><p>Resets the disk assignments. Files, settings and pools stay. Parity is rebuilt.</p></div><button onClick={() => go("/main")}>Open Main</button></li>
-        <li><div><h3>Reset all settings</h3><p>Removes users, share settings, network, containers, VMs, schedules and keys. Array and pools stay. Can be undone for 30 days.</p></div><button class="danger" disabled={trial?.on} onClick={() => go("/tools/config/reset")}>Go on …</button></li>
-        <li><div><h3>Erase everything</h3><p>All of that, and the layout too. The server starts as after installing. <strong>It can't be undone.</strong></p></div><button class="danger" disabled={trial?.on} onClick={() => go("/tools/config/erase")}>Go on …</button></li></ul></div></details></Card>
+        <li><div><h3>Partial reset</h3><p>Choose</p></div><button class="danger" disabled={trial?.on} onClick={() => open("part")}>Choose a part …</button></li>
+        <li><div><h3>Reset all settings</h3><p>Removes users, share settings, network, containers, VMs, schedules and keys. Array and pools stay. Can be undone for 30 days.</p></div><button class="danger" disabled={trial?.on} onClick={() => go("/tools/config/reset")}>Reset</button></li>
+        <li><div><h3>Erase everything</h3><p>Reset all settings. The server starts as after installing. <strong>It can't be undone.</strong></p></div><button class="danger" disabled={trial?.on} onClick={() => go("/tools/config/erase")}>Reset</button></li></ul></div></details></Card>
     {box === "save" && <Make close={() => { open(""); g.again(); }} />}{box === "use" && <Use copy={from} parts={v.parts} close={() => open("")} />}
     {box === "undo" && <Back u={v.undo!} close={() => open("")} />}{box === "part" && <Part v={v} me={p.me} close={() => open("")} />}</>;
 }
 
 function Copies({ v, set, last }: { v: T.ConfigView; set: (v: T.ConfigView) => void; last?: string }) {
   const [edit, open] = useState(false), c = v.copies, d = useDo();
-  return <div class="evens"><div><h3>By itself</h3>{c.on ? <p class="soft">After changes, at most once a day, to <span class="mono">{c.folder}</span>. The last {c.keep} are kept. They are encrypted.{last && ` The last one was made on ${when(last)}.`}</p>
-    : <p class="soft">The server can copy its config to a share or pool after each change, at most once a day. The copies are encrypted.</p>}<Wrong error={d.error} />{v.last.error && <Note kind="bad">{sentence(v.last.error)}</Note>}</div>
+  return <div class="evens"><div><h3>Save config to ArkNAS Drive</h3>{c.on && <p class="soft">After changes, at most once a day, to <span class="mono">{c.folder}</span>. The last {c.keep} are kept. They are encrypted.{last && ` The last one was made on ${when(last)}.`}</p>}<Wrong error={d.error} />{v.last.error && <Note kind="bad">{sentence(v.last.error)}</Note>}</div>
     <div class="row">{c.on && <button disabled={d.busy} onClick={() => d.go(async () => set(await call<T.ConfigView>("PUT", "/system/config/copies", { on: false })))}>Stop</button>}<button onClick={() => open(true)}>{c.on ? "Change …" : "Set it up …"}</button></div>
     {edit && <Copying c={c} close={() => open(false)} done={x => { set(x); open(false); }} />}</div>;
 }
@@ -150,7 +147,7 @@ const Stops = ({ of }: { of: string[] }) => of.length ? <Note kind="bad"><strong
 
 function Part({ v, close }: { v: T.ConfigView; me: T.Me; close: () => void }) {
   const [key, pick] = useState(""), r = useReset(), x = v.parts.find(p => p.key === key);
-  return <Dialog wide title="Reset one part" close={close} submit={() => r.send({ what: "part", part: key }).then(ok => ok && close())}><div class="stack"><Stops of={v.stops} /><Wrong error={r.error} />
+  return <Dialog wide title="Partial reset" close={close} submit={() => r.send({ what: "part", part: key }).then(ok => ok && close())}><div class="stack"><Stops of={v.stops} /><Wrong error={r.error} />
     <div class="ticks" role="radiogroup" aria-label="Part">{v.parts.filter(p => p.alone).map(p => <label class="check" key={p.key}><input type="radio" name="part" checked={key === p.key} onChange={() => pick(p.key)} /> {p.name}</label>)}</div>
     {x && <><Note kind="warn">{sentence(x.says ?? "")}</Note><p>Everything else stays as it is. The server restarts, and for 30 days you can undo this here.</p>{r.fields}</>}
     <footer><button type="button" onClick={close}>Cancel</button><button class="danger" disabled={!x || !r.ready || v.stops.length > 0}>{x ? `Reset: ${x.name}` : "Reset"}</button></footer></div></Dialog>;
@@ -158,13 +155,13 @@ function Part({ v, close }: { v: T.ConfigView; me: T.Me; close: () => void }) {
 
 /** The page before all settings are reset, or everything is erased. */
 function End({ v, erase, server, me, again }: { v: T.ConfigView; erase: boolean; server: string; me: T.Me; again: () => void }) {
-  const [saved, took] = useState(false), [unsaved, without] = useState(false), [box, open] = useState(false), [name, type] = useState(""), [given, give] = useState<string[]>([]), [keys, know] = useState<Record<string, string>>({}), [wait, count] = useState(10), r = useReset(), a = useGet<T.Array>(erase ? "/array" : null);
+  const [saved, took] = useState(false), [unsaved, without] = useState(false), [box, open] = useState(false), [sure, ask] = useState(false), [name, type] = useState(""), [given, give] = useState<string[]>([]), [keys, know] = useState<Record<string, string>>({}), [wait, count] = useState(10), r = useReset(), a = useGet<T.Array>(erase ? "/array" : null);
   const stops = erase ? v.stops_erase : v.stops, here = list(v.counts), right = name.trim().toLowerCase() === server.toLowerCase(), safe = saved || unsaved, open_ = erase && v.encrypted.every(n => keys[n] || given.includes(n)), able = !stops.length && safe && right && r.ready && (!erase || open_);
   useEffect(() => { scrollTo(0, 0); }, []);
   useEffect(() => { if (able && wait > 0) { const t = setTimeout(() => count(wait - 1), 1000); return () => clearTimeout(t); } }, [able, wait]);
   useEffect(() => { const t = setInterval(again, 10000); return () => clearInterval(t); }, []);
   const yes = erase ? `Erase the config of ${server}` : `Reset all settings of ${server}`;
-  return <form class="ending" onSubmit={e => { e.preventDefault(); if (able && !wait) r.send({ what: erase ? "everything" : "settings", name, unsaved: !saved, given_up: given, passphrases: Object.entries(keys).filter(([n]) => !given.includes(n)).map(([, k]) => k) }); }}>
+  return <><form class="ending" onSubmit={e => { e.preventDefault(); if (able && !wait) ask(true); }}>
     <Card title={erase ? "Erase everything" : "Reset all settings"} icon="alert"><div class="stack"><Stops of={stops} />
       <div class="fate"><section class="goes"><h3><Icon name="stop" size={17} /> Goes away</h3><ul>{here && <li><strong>{here}</strong>: their settings, not their files</li>}<li>Passwords, keys for programs, and the certificate</li><li>Network, sharing, firewall, VPN and notifications</li><li>Schedules, backup jobs and plugins</li>{erase && <><li><strong>Which disk is in which place,</strong> and what a rebuild needs to know</li>{v.encrypted.length > 0 && <li>Stored keys of encrypted disks</li>}<li>The copy of the config on the boot stick, and what could be undone</li></>}</ul></section>
         <section class="stays"><h3><Icon name="check" size={17} /> Stays</h3><ul><li><strong>All files on all disks</strong></li>{!erase && <li>The layout of array and pools</li>}<li>Copies of the config that you made</li><li>Folders of containers, and drives of virtual machines</li></ul></section></div>
@@ -178,8 +175,10 @@ function End({ v, erase, server, me, again }: { v: T.ConfigView; erase: boolean;
         <Field label="Name of this server" help={<>Type <strong>{server}</strong>.</>}><Text value={name} set={type} autocomplete="off" /></Field>{r.fields}
         <p class="soft">After that you have a minute to stop it, here or on any other open page.</p>
         <div class="row"><button type="button" onClick={() => go("/tools/config")}>Cancel</button><button class="danger" disabled={!able || wait > 0}>{yes}{able && wait > 0 ? ` (${wait})` : ""}</button></div></div></Card></>}
-    {stops.length > 0 && <div class="row"><button type="button" onClick={() => go("/tools/config")}>Back</button></div>}
-    {box && <Make close={() => open(false)} then={() => took(true)} />}</form>;
+    {stops.length > 0 && <div class="row"><button type="button" onClick={() => go("/tools/config")}>Back</button></div>}</form>
+    {box && <Make close={() => open(false)} then={() => took(true)} />}
+    {sure && <Sure title={erase ? `Erase everything on ${server}?` : `Reset all settings of ${server}?`} yes={yes} danger close={() => ask(false)} go={async () => { await r.send({ what: erase ? "everything" : "settings", name, unsaved: !saved, given_up: given, passphrases: Object.entries(keys).filter(([n]) => !given.includes(n)).map(([, k]) => k) }); }}>
+      <p>{erase ? "All settings and the layout of the array go away. It can't be undone." : "All settings are as after installing. You can undo it for 30 days."}</p><p>Files on the drives stay. The server restarts in one minute; until then you can stop it.</p></Sure>}</>;
 }
 
 /** On every page: something is reset in a moment, and can still be stopped. */

@@ -77,18 +77,23 @@ Choose a container on the page Docker, then "Edit" in its menu.
 
 ### Graphics cards
 
-Many programs of the list can use a graphics card. They ask for it when they're installed, with the
-card that works in this server chosen already, and it can be changed later: for a container under
-"Hardware", for a group under "Values". ArkNAS takes the image that belongs to the card and gives
-the container its devices, group and driver. NVIDIA cards need the NVIDIA plugin first.
+Many programs of the list can use a graphics card. They ask for it when they're installed, with the card that works in this server chosen already, and it can be changed later: for a container under "Hardware", for a group under "Values". ArkNAS takes the image that belongs to the card and gives the container its devices, group and driver. NVIDIA cards need the NVIDIA plugin first.
 
 - A program only gets the cards of the chosen maker, and all of them.
 - "None" works with the processor alone.
 - A program that was installed before ArkNAS 1.1.0 says "As it's set up now" until a card is chosen.
-- For a program that isn't from the list, the switches under "Hardware" give it a card. A Compose file
-  of your own says it itself.
+- For a program that isn't from the list, the switches under "Hardware" give it a card. A Compose file of your own says it itself.
 
 **"Privileged: full access to the server's hardware"** lets a program do everything that the server can. Few need that. The page warns you, as it does if a program gets Docker's socket or a folder of the system.
+
+### Containers made without ArkNAS
+
+Containers made with `docker run`, `docker compose` or another program are on the page Docker too. You can start, stop and remove them there, and read their log. Their settings are changed where they were made.
+
+- **They start with Docker** if they have a restart policy. If they need Nvidia's driver and it arrives later, such as after an update, ArkNAS starts them then.
+- **"Made again without ArkNAS. Its settings here aren't used."** A container has the name of one from here, but somebody made it anew outside of ArkNAS, for example with a script. The settings that ArkNAS still has don't count for it.
+- **"Remove …" removes both:** the container that runs, and the settings here. Its folders stay.
+- **To manage it here again:** remove it, then bring the settings back under Apps, Uninstalled. Compare its folders and ports first: the new one may have others.
 
 ### Pages of a Compose group's containers
 
@@ -207,4 +212,4 @@ A line on the left marks what went to stderr. That's often normal output, not an
 2. **A port is in use:** the form says so before it is saved; choose another one at the left. The list "Ports in use" in the form shows what is free.
 3. **It may not write:** compare the user that it runs as with the owner of the folder.
 4. **It began to fail after an update:** write the earlier version behind the image's name, such as `:1.4` instead of `:latest`. Bring back its folder from the backup too if its data has changed.
-5. **A radio app can't open its RTL-SDR stick** ("usb_claim_interface error -6"): the kernel's TV driver has the stick. ArkNAS keeps those drivers (`dvb_usb_rtl28xxu`, `rtl2832_sdr`, `rtl2832`, `rtl2830`) off, unless they were loaded again under Settings, System drivers, "Off as usual". Turn them off there, and plug the stick in again.
+5. **A radio app can't open its RTL-SDR stick** ("usb_claim_interface error -6"): the kernel's TV driver has the stick. ArkNAS keeps those drivers (`dvb_usb_rtl28xxu`, `rtl2832_sdr`, `rtl2832`, `rtl2830`) off, unless they were loaded again under Tools, System drivers, "Off as usual". Turn them off there, and plug the stick in again.

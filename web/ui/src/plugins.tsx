@@ -88,15 +88,15 @@ function Get({ me, reload }: Page) {
       {busy && <p class="small" role="status">It's being loaded. That can take some minutes …</p>}<Wrong error={p.h.error} />
       <footer>{v?.package ? <Link class="button" to={p.own ?? p.to}>Settings</Link> : x.change && v?.from ? <button type="button" class={cards?.length || !cards ? "main" : ""} disabled={busy} onClick={p.h.fetch}>Install<span class="unseen"> {p.title}</span></button> : null}{!v?.package && <Link class="button quiet" to={p.to}>{v && !v.from ? "From a file …" : "More about it"}</Link>}</footer></li>; })}</ul></Card>
     <Listed x={x} />
-    <Card title="From others" icon="globe"><div class="stack"><p class="soft">Plugins run in their own container and only get what you allow.</p>{x.change && <div class="row"><button type="button" onClick={x.add}>Add by address …</button></div>}</div></Card>
+    {x.change && <Card title="Plugin repos" icon="globe"><div class="row"><button type="button" onClick={x.add}>Add by address …</button></div></Card>}
     {x.windows}</>;
 }
 
-/** Plugins of the lists under Apps, Sources. */
+/** Plugins of the lists under Apps, Sources. Without one there is nothing to show. */
 function Listed({ x }: { x: ReturnType<typeof usePlugins> }) {
   const g = useGet<T.PluginListed[]>("/plugins/listed"), l = g.data;
+  if (!l?.length && !g.error && !x.error) return null;
   return <Card title="From your lists" icon="book"><p class="soft">From the lists of apps and plugins. Each runs in a container of its own and gets only what you agree to. <Link to="/apps/sources">The lists</Link></p><Wrong error={g.error ?? x.error} />
-    {l && !l.length && <p class="small soft">None of your lists has a plugin now.</p>}
     {!!l?.length && <ul class="pluggrid">{l.map(p => <li key={p.id}><header>{p.icon ? <img class="plugpic" src={`/api/v1/plugins/listed/${encodeURIComponent(p.id)}/icon`} alt="" width={30} height={30} /> : <Icon name="cubes" size={30} thick={1.4} />}<h3>{p.plugin.name}</h3>{p.have && <Tag kind="good">installed</Tag>}</header>
       <p>{p.plugin.about}</p><p class="small soft">{p.plugin.version} · by {p.plugin.author}</p>
       <footer>{p.have ? <Link class="button" to={"/plugins/" + p.plugin.id}>Settings</Link> : x.change ? <button type="button" class="main" disabled={x.busy} onClick={() => x.get(p.id)}>Install …<span class="unseen"> {p.plugin.name}</span></button> : null}{p.plugin.home && <a class="button quiet" href={p.plugin.home} target="_blank" rel="noreferrer">Its home page</a>}</footer></li>)}</ul>}</Card>;

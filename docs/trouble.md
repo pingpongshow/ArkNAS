@@ -57,7 +57,7 @@ A check only looks, unless you choose that it may correct.
 
 ## The power went out
 
-The server starts the array by itself and checks parity. Containers start as usual. Changes that were cut short are finished, or Main tells you what to decide. Under Settings, UPS, a battery connected by USB or through the network switches the server off in time.
+The server starts the array by itself and checks parity. Containers start as usual. Changes that were cut short are finished, or Main tells you what to decide. Under Settings, UPS, a battery connected by USB or through the network switches the server off in time: see [UPS](ups.md).
 
 ## The wrong disk is in a place
 

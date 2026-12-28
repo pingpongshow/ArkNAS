@@ -1,0 +1,53 @@
+# The plugin in the list that the check "sources" brings along.
+schema = 1
+id = "listed"
+name = "Listed"
+version = "1.0.0"
+author = "Test"
+about = "Looks every few minutes whether your web sites answer. Its tile on the dashboard shows each one, and you get a message when one stops answering, and when it's back."
+home = "https://example.org"
+image = "docker.io/curlimages/curl:8.24.0"
+tile = "Sites"
+memory_mb = 32
+command = """sh -c '
+api() { curl -s --unix-socket "$ARKNAS_API" -X "$1" -H "Content-Type: application/json" -d "$3" "http://server/api/v1/$2" >/dev/null; }
+down=" "
+while :; do
+  lines=""
+  for site in $(echo "$SITES" | tr -d "\\\\\\"" | tr ", " "  "); do
+    case $site in http://*|https://*) ;; *) site="https://$site" ;; esac
+    name=$(echo "$site" | sed -e "s|^[a-z]*://||" -e "s|/$||")
+    code=$(curl -s -o /dev/null -L --max-redirs 5 -m 20 -w "%{http_code}" "$site")
+    case $code in
+      2*|3*) lines="$lines{\\"name\\":\\"$name\\",\\"value\\":\\"answers\\",\\"kind\\":\\"good\\"},"
+        case "$down" in *" $site "*)
+          down=$(echo "$down" | sed "s| $site | |")
+          api POST plugin/notice "{\\"key\\":\\"back $name\\",\\"level\\":\\"note\\",\\"title\\":\\"$name answers again\\"}" ;;
+        esac ;;
+      *) lines="$lines{\\"name\\":\\"$name\\",\\"value\\":\\"no answer\\",\\"kind\\":\\"bad\\"},"
+        case "$down" in *" $site "*) ;; *)
+          down="$down$site "
+          api POST plugin/notice "{\\"key\\":\\"down $name\\",\\"level\\":\\"warning\\",\\"title\\":\\"$name does not answer\\",\\"text\\":\\"It asked it and got no answer within 20 seconds.\\"}" ;;
+        esac ;;
+    esac
+  done
+  [ -n "$lines" ] || lines="{\\"name\\":\\"Sites\\",\\"value\\":\\"none chosen\\"},"
+  api PUT plugin/tile "{\\"lines\\":[${lines%,}]}"
+  sleep $(( ${MINUTES:-5} * 60 ))
+done'"""
+
+[needs]
+network = true
+notices = true
+
+[[settings]]
+key = "SITES"
+title = "Web sites, with commas between them"
+kind = "text"
+usual = "https://example.org"
+
+[[settings]]
+key = "MINUTES"
+title = "Minutes between two looks"
+kind = "number"
+usual = "5"

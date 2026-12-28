@@ -6,7 +6,7 @@ Coming from Unraid? ArkNAS uses your drives **in place, without reformatting**. 
 
 No paid tiers, licence keys or drive limits.
 
-> **Not ready for production.** ArkNAS is tested in emulated PCs and on a first real computer, but nobody outside the project has reviewed it yet. Don't trust it with files you can't lose.
+> **Not ready for production.** ArkNAS is tested in emulated PCs and runs on a first real server, but nobody outside the project has reviewed it yet. Don't trust it with files you can't lose.
 
 ![The dashboard](docs/images/dashboard.webp)
 
@@ -44,7 +44,9 @@ The pictures show a demo server with invented names and files. More are in the [
 | [First steps](docs/first-steps.md) | [Virtual machines](docs/vms.md) | [Updates](docs/updates.md) |
 | [Move from Unraid](docs/from-unraid.md) | [Back up your files](docs/backups.md) | [Accounts and security](docs/security.md) |
 | [Go back to Unraid](docs/back-to-unraid.md) | [Reach it from away](docs/away.md) | [Every settings page](docs/all-settings.md) |
-| | [Plugins](docs/plugins.md) | [Unlock encrypted storage with TangE](docs/tange.md) |
+| [Network](docs/network.md) | [Plugins](docs/plugins.md) | [Unlock encrypted storage with TangE](docs/tange.md) |
+| [Connect to your shares](docs/network-shares.md) | [Files](docs/files.md) | [UPS](docs/ups.md) |
+| [Notifications](docs/notifications.md) | [Scripts and schedules](docs/scripts.md) | [The command line](docs/command-line.md) |
 
 The guides are also built into the system, under Tools, Guides. For developers: [write a plugin](docs/write-a-plugin.md), [add a program to the list](docs/add-an-app.md).
 
@@ -74,7 +76,7 @@ A small, read-only program that checks whether an Unraid server can move. It fin
 
 ## Build and test
 
-You need Go 1.25 or later and Docker. No spare disks needed.
+You need Go 1.27 or later and Docker. No spare disks needed.
 
 ```
 go test ./...      # unit tests
@@ -87,6 +89,6 @@ Building the whole system image and testing it in an emulated PC is described in
 
 ## Licence
 
-AGPL-3.0-or-later. See [LICENSE](LICENSE) and [CONTRIBUTING.md](CONTRIBUTING.md). The kernel, ZFS, Debian packages and other programs in the image keep their own licences; the page "About and credits" lists them. The array driver is [NonRAID](https://github.com/qvr/nonraid), and shares use [mergerfs](https://github.com/trapexit/mergerfs).
+AGPL-3.0-or-later. See [LICENSE](LICENSE) and [CONTRIBUTING.md](CONTRIBUTING.md). To report a security hole, see [SECURITY.md](SECURITY.md). The kernel, ZFS, Debian packages and other programs in the image keep their own licences; the page "About and credits" lists them. The array driver is [NonRAID](https://github.com/qvr/nonraid), and shares use [mergerfs](https://github.com/trapexit/mergerfs).
 
 Not affiliated with or endorsed by Lime Technology, the makers of Unraid.

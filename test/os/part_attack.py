@@ -296,6 +296,16 @@ def plain(g):
     check(v(FAULTS) == "", "no kernel faults"); h = health(v); check(h[:3] == ["0", "0", "0"] and len(h) == 3, f"no service crashed {h}"); p.v.off()
 
 
+def listed_():
+    """A list with one program and one plugin, as a file."""
+    import io, os, tarfile
+    f = io.BytesIO(); here = os.path.dirname(os.path.abspath(__file__)); name = "own-HEAD/"
+    with tarfile.open(__import__("vm").apps_file()) as a, tarfile.open(fileobj=f, mode="w:gz") as t:
+        app = next(m for m in a.getmembers() if m.name.endswith("/apps/komga.toml")); x = tarfile.TarInfo(name + "apps/komga.toml"); x.size = app.size; t.addfile(x, a.extractfile(app))
+        t.add(here + "/listed.toml", name + "plugins/listed.toml")
+    return f.getvalue()
+
+
 def sources(g):
     """Lists of apps and plugins: the project's own from the stick and from GitHub, others, files, switching off, and a plugin of a list."""
     use(g); p, v, b, pw = start_("sources", [("DRIVEA", 20000)]); must(p.do("pool create cache --disk DRIVEA --erase DRIVEA --fs btrfs")); show = lambda r: str(r)[:300]
@@ -303,12 +313,12 @@ def sources(g):
     b("PUT", "/docker/settings", {**b("GET", "/docker/settings")[1], "enabled": True, "pool": "cache"}, 90); check(poll(lambda: b("GET", "/docker")[1].get("state") == "running", 120), "Docker runs")
     plain = lambda x, **k: {**{n: x[n] for n in ("id", "title", "address", "off")}, **k}; one = lambda l, i: next((x for x in l if x["id"] == i), {})
     s, l = b("GET", "/docker/sources"); o = one(l, "arknas") if s == 200 else {}
-    check(o.get("usual") and o.get("here") and o.get("apps", 0) >= 30 and o.get("plugins", 0) >= 1 and not o.get("skipped"), f"the list from the stick is there {show(l)}")
+    check(o.get("usual") and o.get("here") and o.get("apps", 0) >= 30 and not o.get("skipped"), f"the list from the stick is there {show(l)}")
     s, x = b("GET", "/docker/store"); check(s == 200 and x["total"] >= 30 and x["lists"] == {"arknas": "ArkNAS"}, f"its programs are offered {s} {x.get('total')} {x.get('lists')}")
     s, l = b("POST", "/docker/sources/refresh", None, 150); o = one(l, "arknas"); check(s == 200 and o.get("looked") and not o.get("wrong") and o.get("apps", 0) >= 30, f"GitHub is asked for news {show(l)}")
     s, l = b("PUT", "/docker/sources", [plain(o), {"id": "copy", "title": "A copy", "address": "https://github.com/pingpongshow/arknas-apps/tree/main", "off": False}], 150); c = one(l, "copy")
     check(s == 200 and c.get("here") and c.get("apps") == o["apps"] and not c.get("wrong"), f"another list is added and fetched {show(c)}")
-    s, x = b("GET", "/docker/store?find=komga"); ids = sorted(a["id"] for a in x.get("apps", [])); check(ids == ["copy.komga", "komga"] and x["lists"].get("copy") == "A copy", f"both offer the same program, apart {ids}")
+    s, x = b("GET", "/docker/store?find=komga"); ids = sorted(a["id"] for a in x.get("apps", []) if a["id"].split(".")[-1] == "komga"); check(ids == ["copy.komga", "komga"] and x["lists"].get("copy") == "A copy", f"both offer the same program, apart {ids}")
     s, r = b("GET", "/docker/store/copy.komga"); a = (r or {}).get("app") or {}; check(s == 200 and a.get("name") == "komga" and a.get("from") == "copy/komga", f"made from the other list, it keeps its name {s} {show(a)}")
     r = v("curl -sk -m 10 -o /run/logo -w '%{http_code} %{content_type}' -b /dev/null https://localhost/api/v1/docker/store/copy.komga/logo"); check(r.startswith("401") or r.startswith("403"), "pictures need a sign-in " + r)
     s, h, r = b.raw("GET", "/docker/store/copy.komga/logo", None); check(s == 200 and r[:4] == b"\x89PNG", f"its picture {s}")
@@ -321,21 +331,23 @@ def sources(g):
     s, r = b("POST", "/docker/sources/gone/file", b"this is no list"); check(s == 400, f"a broken file is refused {s} {show(r)}")
     s, r = b("POST", "/docker/sources/nothing/file", open(__import__("vm").apps_file(), "rb").read(), 60); check(s == 400, f"a file for a list that doesn't exist is refused {s}")
     s, l = b("POST", "/docker/sources/gone/file", open(__import__("vm").apps_file(), "rb").read(), 60); x = one(l, "gone"); check(s == 200 and x.get("here") and x.get("apps", 0) >= 30, f"a file is taken without the internet {show(x)}")
-    s, l = b("PUT", "/docker/sources", [plain(o, off=True), plain(c)]); ids = sorted(a["id"] for a in b("GET", "/docker/store?find=komga")[1]["apps"])
+    s, l = b("PUT", "/docker/sources", [plain(o, off=True), plain(c)]); ids = sorted(a["id"] for a in b("GET", "/docker/store?find=komga")[1]["apps"] if a["id"].split(".")[-1] == "komga")
     check(s == 200 and ids == ["copy.komga"] and not one(l, "gone"), f"switched off, its programs aren't offered, and a removed one is gone {ids}")
     check(v("ls /var/cache/arknas/sources") .split() == ["arknas.tar.gz", "copy.tar.gz"], "only the files of known lists are kept " + v("ls /var/cache/arknas/sources"))
     check(not v("ls -d /etc/arknas/sources 2>/dev/null"), "the lists aren't among the settings, which go to the stick")
-    s, l = b("PUT", "/docker/sources", [plain(o)]); ids = sorted(a["id"] for a in b("GET", "/docker/store?find=komga")[1]["apps"]); check(s == 200 and ids == ["komga"], f"and on again {ids}")
-    s, l = b("GET", "/plugins/listed"); w = next((x for x in l if x["plugin"]["id"] == "site-watch"), None) if s == 200 else None; check(w and w["list"] == "arknas" and not w.get("have"), f"the list's plugin is offered {show(l)}")
-    s, f = b("POST", "/plugins/look", {"list": "site-watch"}); check(s == 200 and f["plugin"]["from"] == "list:arknas/site-watch" and f["plain"] and not f["grave"], f"it says what it wants {s} {show(f)}")
+    s, l = b("PUT", "/docker/sources", [plain(o)]); ids = sorted(a["id"] for a in b("GET", "/docker/store?find=komga")[1]["apps"] if a["id"].split(".")[-1] == "komga"); check(s == 200 and ids == ["komga"], f"and on again {ids}")
+    s, l = b("PUT", "/docker/sources", [plain(o), {"id": "own", "title": "Own", "address": "https://example.org/nothing.tar.gz", "off": False}], 150)
+    s, l = b("POST", "/docker/sources/own/file", listed_(), 60); x = one(l, "own"); check(s == 200 and x.get("here") and x.get("plugins") == 1, f"a list with a plugin is taken {show(x)}")
+    s, l = b("GET", "/plugins/listed"); w = next((x for x in l if x["plugin"]["id"] == "listed"), None) if s == 200 else None; check(w and w["list"] == "own" and not w.get("have"), f"the list's plugin is offered {show(l)}")
+    s, f = b("POST", "/plugins/look", {"list": "own.listed"}); check(s == 200 and f["plugin"]["from"] == "list:own/listed" and f["plain"] and not f["grave"], f"it says what it wants {s} {show(f)}")
     s, r = b("POST", "/plugins/look", {"list": "nothing"}); check(s == 404, f"one that isn't in a list {s}")
     s, r = b("PUT", "/plugins", {**f["plugin"], "values": {"SITES": "https://example.org, nothing.invalid", "MINUTES": "1"}}, 120)
-    check(s == 200 and poll(lambda: state_(b, "plugin-site-watch") == "running", 300, 3), f"it's installed and runs {s} {show(r)}")
-    tile = lambda: json.dumps((next((x for x in b("GET", "/plugins")[1] if x["plugin"]["id"] == "site-watch"), {}).get("tile") or {}))
+    check(s == 200 and poll(lambda: state_(b, "plugin-listed") == "running", 300, 3), f"it's installed and runs {s} {show(r)}")
+    tile = lambda: json.dumps((next((x for x in b("GET", "/plugins")[1] if x["plugin"]["id"] == "listed"), {}).get("tile") or {}))
     check(poll(lambda: '"example.org", "value": "answers", "kind": "good"' in tile() and '"nothing.invalid", "value": "no answer", "kind": "bad"' in tile(), 180, 5), "its tile shows which sites answer " + tile()[:300])
     check(poll(lambda: "nothing.invalid does not answer" in json.dumps(b("GET", "/notices")[1]), 60, 3), "and a message says which doesn't")
-    s, l = b("GET", "/plugins/listed"); w = next((x for x in l if x["plugin"]["id"] == "site-watch"), {}); check(w.get("have") == "1.0.0", f"it's shown as installed {show(w)}")
-    s, r = b("POST", "/plugins/check", None, 60); x = next((x for x in r if x["plugin"]["id"] == "site-watch"), {}) if s == 200 else {}; check(s == 200 and not x.get("wrong") and not x.get("newer"), f"its list says it's the newest {show(x)}")
+    s, l = b("GET", "/plugins/listed"); w = next((x for x in l if x["plugin"]["id"] == "listed"), {}); check(w.get("have") == "1.0.0", f"it's shown as installed {show(w)}")
+    s, r = b("POST", "/plugins/check", None, 60); x = next((x for x in r if x["plugin"]["id"] == "listed"), {}) if s == 200 else {}; check(s == 200 and not x.get("wrong") and not x.get("newer"), f"its list says it's the newest {show(x)}")
     v("systemctl restart arknas-manager"); time.sleep(5); poll(lambda: b("GET", "/docker/sources")[0] == 200, 120); s, l = b("GET", "/docker/sources")
     check(s == 200 and one(l, "arknas").get("here") and one(l, "arknas").get("apps") == o["apps"], f"after a restart the list is still there {show(l)}")
     check(v(FAULTS) == "", "no kernel faults"); h = health(v); check(h[:3] == ["0", "0", "0"], f"no service crashed {h}"); p.v.off()

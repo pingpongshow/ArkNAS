@@ -1,5 +1,7 @@
 # Keep and move the settings
 
+![Config](images/config.webp)
+
 The boot stick has all settings: users, shares, network, containers, machines, and which disk is in which place. Sticks break. With a copy of the settings you go on with a new one within minutes.
 
 Your files aren't part of it. They are on the disks, and the guide "Back up your files" is about them.
@@ -9,7 +11,7 @@ Your files aren't part of it. They are on the disks, and the guide "Back up your
 1. Open Tools, Config, and choose "Download the config …".
 2. Choose a password. The file has the keys and passwords of this server, so keep it apart from the server.
 
-The server can also copy its settings to a share or pool by itself, after changes and at most once a day. That helps if you change something by mistake. It doesn't help if the server can't start, so keep a file on another computer too.
+With "Save config to ArkNAS Drive" the server also copies its settings to a share or pool by itself, after changes and at most once a day. That helps if you change something by mistake. It doesn't help if the server can't start, so keep a file on another computer too.
 
 ## The stick is broken
 
@@ -36,4 +38,12 @@ A **spare stick** saves even that: under Tools, Boot drive, the server keeps a s
 
 ## Start over
 
-Under "Reset and erase" on the same page you can reset one part, all settings, or everything. Files on the disks stay in each case. The page says what can be undone, and for how long.
+Under "Reset and erase", "Options" on the same page:
+
+| Option | What it resets | Undo |
+|---|---|---|
+| Partial reset | One part, such as network or notifications | 30 days |
+| Reset all settings | Users, shares' settings, network, containers, machines, schedules and keys. Array and pools stay | 30 days |
+| Erase everything | All of that, and which disk is in which place | No |
+
+Files on the drives stay in each case. Before it starts, the page asks for the server's name and your password, and once more in a window. Then you have a minute to stop it. To set up only the array anew, use the array's menu on Main.
