@@ -89,7 +89,7 @@ export function Cards({ m }: { m: T.VmSeen }) {
 
 /** What is in the window of a machine's picture. */
 export function Screen({ id }: { id: string }) {
-  const box = useRef<HTMLDivElement>(null), con = useRef<RFB>(), v = useGet<T.VmView>("/vms", 5), [state, be] = useState<"" | "on" | "off">(""), [again, retry] = useState(0), [pass, ask] = useState(false), [word, type] = useState(""), m = v.data?.machines.find(q => q.id === id), d = useDo(), [paste, put] = useState<string>();
+  const box = useRef<HTMLDivElement>(null), con = useRef<RFB>(undefined), v = useGet<T.VmView>("/vms", 5), [state, be] = useState<"" | "on" | "off">(""), [again, retry] = useState(0), [pass, ask] = useState(false), [word, type] = useState(""), m = v.data?.machines.find(q => q.id === id), d = useDo(), [paste, put] = useState<string>();
   useEffect(() => { document.title = m?.name ?? "Screen"; }, [m?.name]);
   useEffect(() => {
     let end = false; be("");

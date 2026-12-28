@@ -1,7 +1,6 @@
 // A small editor for Compose files: numbers, colours, indents, search, and faults at their line.
 // What is typed goes into a usual text field above the colours, so that the browser's own undo,
 // spelling of other languages and screen readers work.
-import type { JSX } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { paint } from "./codepaint";
 import { Icon } from "./icons";
@@ -52,7 +51,7 @@ export function Code({ value, set, lang, label, faults = [], rows = 18, read, at
   /** Puts the other text in place of the one that was found, and goes on to the next. */
   const once = () => { const f = field.current!, q = find ?? ""; if (!q || other === undefined) return; const a = f.selectionStart; if (value.slice(a, f.selectionEnd).toLowerCase() === q.toLowerCase()) put(a, f.selectionEnd, other); };
   const every = () => { const q = find ?? ""; if (!q || other === undefined || !hits.length) return; const low = q.toLowerCase(); let out = "", i = 0; for (let j = value.toLowerCase().indexOf(low); j >= 0; j = value.toLowerCase().indexOf(low, i)) { out += value.slice(i, j) + other; i = j + q.length; } put(0, value.length, out + value.slice(i)); };
-  const keys = (e: JSX.TargetedKeyboardEvent<HTMLTextAreaElement>) => {
+  const keys = (e: KeyboardEvent & { currentTarget: HTMLTextAreaElement }) => {
     const f = e.currentTarget, a = f.selectionStart, b = f.selectionEnd, first = value.lastIndexOf("\n", a - 1) + 1;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" || swap && !read && (e.ctrlKey && e.key.toLowerCase() === "h" || e.metaKey && e.altKey && e.key.toLowerCase() === "f")) { e.preventDefault(); seek(value.slice(a, b).split("\n")[0] || (find ?? "")); if (swap && !read && (e.key.toLowerCase() === "h" || e.altKey)) change(other ?? ""); setTimeout(() => look.current?.select()); return; }
     if (read || e.ctrlKey || e.metaKey || e.altKey) return;

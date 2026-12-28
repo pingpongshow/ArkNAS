@@ -54,13 +54,12 @@ export function PackNotes({ v, next }: { v: T.ExtraView; next: string }) {
     {v.ahead && <Note kind={v.ahead.state === "failed" ? "warn" : ""}>{v.ahead.state === "ready" ? "The package for the system update is here already. It's used after the restart." : v.ahead.state === "working" ? "The package for the system update is being fetched. Wait with the restart." : <>A system update is ready, but the package for it isn't: {v.ahead.why}. Wait with the restart if you need it.</>}</Note>}</>;
 }
 
-/** Getting it from the address for updates, or from a file. */
+/** Getting it from the internet, or from a file. */
 export function PackGet({ p, first }: { p: Held; first: string }) {
   const v = p.v!;
   return <><div class="row">{v.from && <button type="button" class="main" disabled={p.busy || v.state === "working"} onClick={p.fetch}>{v.newer ? `Get ${v.newer}` : v.package ? "Get it anew" : first}</button>}
     <label class={"button" + (p.busy ? " off" : "")}>From a file …<input type="file" class="unseen" accept=".pkg" disabled={p.busy} onChange={e => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (f) p.send(f); }} /></label></div>
-    {p.busy && <p class="soft" role="status">{p.far > 0 && p.far < 100 ? `${Math.round(p.far)} percent was sent …` : "This takes a moment …"}</p>}
-    {!v.from && !v.package && <p class="small soft">No address for updates is set, so it can only come from a file.</p>}</>;
+    {p.busy && <p class="soft" role="status">{p.far > 0 && p.far < 100 ? `${Math.round(p.far)} percent was sent …` : "This takes a moment …"}</p>}</>;
 }
 
 /** Which version is used, in words. Only what fits is offered, the others on request. */

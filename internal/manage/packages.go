@@ -108,7 +108,7 @@ func packageRoutes() []Route {
 		all = append(all,
 			r("GET", p.path, what("Whether @ is installed, and which versions there are."), read, nil, extra.View{}, do(func(*extra.Manager, *http.Request) error { return nil })),
 			r("POST", p.path, what("Installs @ from a file that is sent as the request's body."), change, nil, extra.View{}, do(func(m *extra.Manager, q *http.Request) error { return m.Install(q.Body) })),
-			r("POST", p.path+"/fetch", what("Gets @ from the address for updates, in the version that was chosen, and installs it."), change, nil, extra.View{}, do(func(m *extra.Manager, q *http.Request) error {
+			r("POST", p.path+"/fetch", what("Gets @ from the internet, in the version that was chosen, and installs it."), change, nil, extra.View{}, do(func(m *extra.Manager, q *http.Request) error {
 				return m.Fetch(context.WithoutCancel(q.Context()))
 			})),
 			r("PUT", p.path, what("Chooses which versions of @ are fetched: empty for what is recommended, \"newest\", or one such as \"580.95.05\"."), change, PackageChoice{}, extra.View{}, do(func(m *extra.Manager, q *http.Request) error {

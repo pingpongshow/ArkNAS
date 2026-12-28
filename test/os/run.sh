@@ -97,6 +97,7 @@ covers() { case $1 in
   storage-leave) echo "internal/guard os/image/initramfs/init os/image/grub.cfg test/os/part_leave.py";;
   storage-zdisks) echo "internal/array/fs_linux.go internal/array/system_linux.go test/os/part_zdisks.py";;
   send)           echo "internal/backup/pool.go internal/backup/run.go test/os/send.py";; # test/os/send.sh test/os/backup.test first
+  storage-fetch) echo "internal/extra cmd/arknas-manager test/os/part_fetch.py";; # needs the internet, and the packages published
   storage-looks) echo "internal/docker/recipe.go internal/home internal/manage/home.go internal/manage/backdrop.go internal/manage/units.go internal/extra/formats.go os/graphics test/os/part_looks.py";;
   storage-icons) echo "internal/docker/pictures.go internal/manage/signs.go internal/appstore test/os/part_icons.py";;
   storage-links) echo "internal/mover test/os/part_links.py";;

@@ -14,8 +14,8 @@ const picture = (name: string) => `/users/${encodeURIComponent(name)}/picture`;
 
 /** Somebody's picture, or a sign with their first letter. */
 export const Face = ({ name, stamp, size = 28 }: { name: string; stamp?: string; size?: number }) => stamp
-  ? <img class="person" style={{ width: size, height: size }} alt="" src={`/api/v1${picture(name)}?${stamp}`} />
-  : <span class="person" style={{ width: size, height: size, fontSize: size * .46 }} aria-hidden="true">{name[0]?.toUpperCase()}</span>;
+  ? <img class="person" style={{ width: size + "px", height: size + "px" }} alt="" src={`/api/v1${picture(name)}?${stamp}`} />
+  : <span class="person" style={{ width: size + "px", height: size + "px", fontSize: size * .46 + "px" }} aria-hidden="true">{name[0]?.toUpperCase()}</span>;
 
 /** Makes a picture small in the browser, because phones take very large ones. The server draws it anew in any case. */
 async function small(f: File): Promise<Blob> {

@@ -279,3 +279,38 @@ echo "00000000:01:00.0, NVIDIA Example 4000, 99, 80, 1024, 16384, 120.5, 12, 180
 		t.Error(err)
 	}
 }
+
+func TestFrom(t *testing.T) {
+	own := ""
+	from := From(func() string { return own })
+	if from() != Usual {
+		t.Error(from())
+	}
+	if own = "http://attic/arknas"; from() != own {
+		t.Error("the owner's address doesn't count: ", from())
+	}
+}
+
+// Right after a start with a new kernel there may be no internet yet.
+func TestAgain(t *testing.T) {
+	code := http.StatusBadGateway
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(code) }))
+	defer web.Close()
+	for _, c := range []struct {
+		state string
+		code  int
+		wait  time.Duration
+	}{{"other", 502, 2 * time.Minute}, {"loaded", 502, time.Hour}, {"other", 404, 24 * time.Hour}} {
+		code = c.code
+		m := &Manager{Name: Nvidia, What: "the driver", Host: &pc{dir: t.TempDir()}, From: func() string { return web.URL }, Client: web.Client(), state: c.state, seen: &bundle.Package{}}
+		m.Refresh(context.Background())
+		for busy := true; busy; time.Sleep(time.Millisecond) {
+			m.mu.Lock()
+			busy = m.busy
+			m.mu.Unlock()
+		}
+		if left := 24*time.Hour - time.Since(m.asked); left > c.wait || left < c.wait-time.Minute {
+			t.Errorf("%s after %d: it looks again in %s", c.state, c.code, left)
+		}
+	}
+}

@@ -125,9 +125,10 @@ export function bunches(apps: T.DockerSeen[], stacks: T.DockerStackSeen[]): (T.D
   };
   for (const s of stacks) of(true, s.name);
   for (const a of apps) if (a.stack) of(true, a.stack).apps.push(a); else if (a.group) of(false, a.group).apps.push(a); else out.push(a);
-  const order = (x: T.DockerSeen | Bunch) => "key" in x ? x.stack?.order ?? Math.min(...x.apps.map(a => a.order)) : x.order;
-  return out.sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  return byName(out);
 }
+/** Lists are in alphabetical order, "app2" before "app10". Which container starts first is another matter. */
+export const byName = <X extends { name: string }>(l: X[]) => [...l].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }));
 /** The container that people open, which stands for all of them. */
 export const face = (b: Bunch) => b.apps.find(a => a.page && a.icon) ?? b.apps.find(a => a.page) ?? b.apps.find(a => a.icon) ?? b.apps[0];
 export const Faces = ({ of }: { of: Bunch }) => { const a = face(of); return a?.icon ? <Picture of={a} /> : <span class="app" aria-hidden="true">{of.name[0]?.toUpperCase()}</span>; };

@@ -13,7 +13,7 @@ export const list = (ts: number[]) => { const s = [...new Set(ts)].sort((a, b) =
 
 /** How busy each thread is, from 0 to 100, between the last two readings. */
 function useLoad() {
-  const g = useGet<T.System>("/system", 3), was = useRef<T.Busy[]>(), now = useRef<number[]>([]);
+  const g = useGet<T.System>("/system", 3), was = useRef<T.Busy[]>(undefined), now = useRef<number[]>([]);
   return useMemo(() => {
     const l = g.data?.cpu.load.slice(1), old = was.current;
     if (l && old && l.length === old.length) now.current = l.map((x, i) => { const all = x.total - old[i]!.total; return all > 0 ? 100 * (x.busy - old[i]!.busy) / all : now.current[i] ?? 0; });

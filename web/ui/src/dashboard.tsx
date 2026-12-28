@@ -43,7 +43,7 @@ export function Alerts({ array, again, change }: { array?: T.Array; again: () =>
 /** Works out how busy something was between two looks. */
 function useSystem() {
   const s = useGet<T.System>("/system", 2);
-  const last = useRef<T.System>();
+  const last = useRef<T.System>(undefined);
   const [two, set] = useState<[T.System, T.System]>();
   useEffect(() => { if (s.data) { if (last.current) set([last.current, s.data]); last.current = s.data; } }, [s.data]);
   return { now: s.data, two };

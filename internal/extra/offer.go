@@ -1,6 +1,7 @@
 package extra
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -108,6 +109,14 @@ func pick(l []Offer, choice string, cards []string) (Offer, error) {
 	return Offer{}, errors.New("there is no package for this version of ArkNAS yet")
 }
 
+// Usual is where ArkNAS's own packages are: the files of one release of a public project.
+const Usual = "https://github.com/pingpongshow/arknas-plugins/releases/download"
+
+// From is the owner's address for updates, or the usual one if none is set.
+func From(own func() string) func() string {
+	return func() string { return cmp.Or(own(), Usual) }
+}
+
 type settings struct {
 	Version string `toml:"version"` // "" for what is recommended
 	Auto    bool   `toml:"auto"`
@@ -152,7 +161,7 @@ func (m *Manager) Choose(version string, auto bool) error {
 	return m.Persist()
 }
 
-var errNothing = errors.New("there is no package for this version at the address for updates")
+var errNothing = errors.New("there is no package for this version of ArkNAS yet")
 
 func (m *Manager) get(ctx context.Context, file string) (*http.Response, error) {
 	from := m.From()
@@ -172,7 +181,7 @@ func (m *Manager) get(ctx context.Context, file string) (*http.Response, error) 
 		if r.StatusCode == http.StatusNotFound {
 			return nil, errNothing
 		}
-		return nil, fmt.Errorf("the address for updates answers %s", r.Status)
+		return nil, fmt.Errorf("the place with the packages answers %s", r.Status)
 	}
 	return r, nil
 }
@@ -189,7 +198,7 @@ func (m *Manager) offers(ctx context.Context, kernel string) ([]Offer, error) {
 	defer r.Body.Close()
 	var l []Offer
 	if err := json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&l); err != nil {
-		return nil, errors.New("the list of packages at the address for updates can't be read")
+		return nil, errors.New("the list of packages can't be read")
 	}
 	l = slices.DeleteFunc(l, func(o Offer) bool {
 		return !plainFile.MatchString(o.File) || !chosen.MatchString(o.Version) || o.Version == "" || o.Version == Newest

@@ -7,7 +7,7 @@ import { Saves } from "./appsave";
 import { Compose } from "./dockercompose";
 import { Edit, FromLine } from "./dockerform";
 import { Images, Networks } from "./dockerimages";
-import { at, bunches, type Bunch, Busy, face, Faces, group, howMany, Log, maker, outside, page, Picture, Removing, short, Subs, version, visit } from "./dockerparts";
+import { at, bunches, type Bunch, Busy, byName, face, Faces, group, howMany, Log, maker, outside, page, Picture, Removing, short, Subs, version, visit } from "./dockerparts";
 import { IconDialog } from "./dockericon";
 import type * as T from "./types";
 import { terminal } from "./terminal";
@@ -101,7 +101,7 @@ function List({ me }: Page) {
       <td data-label="Ports" class="mono small">{on ? <span class="soft">–</span> : <Ports few={3} l={b.apps.flatMap(o => o.ports.map(q => ({ o, q })))} />}</td><td data-label="Folders" class="small soft">{b.apps.length ? `of ${b.apps.length} containers` : "–"}</td>
       <td data-label="Load" class="small num"><Load cpu={l.length ? l.reduce((t, o) => t + o!.cpu_percent, 0) : undefined} memory={l.reduce((t, o) => t + o!.memory_bytes, 0)} name={b.name} /></td>
       <td data-label="Starts with the server" class="small">{s ? <input type="checkbox" aria-label={`${b.name} starts with the server`} checked={s.start} disabled={!change || d.busy} onChange={() => d.go(async () => { const o = await call<T.DockerStack>("GET", group(s.name)); await call("PUT", group(s.name), { ...o, start: !s.start, go: false }); v.again(); })} /> : mine.length ? <input type="checkbox" aria-label={`${b.name} starts with the server`} checked={starts === mine.length} ref={e => { if (e) e.indeterminate = starts > 0 && starts < mine.length; }} disabled={!change || d.busy} onChange={() => d.go(async () => { for (const o of mine) await call("PUT", at(o.name, "/start"), { start: starts < mine.length, order: o.order, wait_seconds: o.wait_seconds ?? 0 }); v.again(); })} /> : <span class="soft">–</span>}</td>
-    </tr>, ...(on ? b.apps.filter(o => !words.length || fits(o) || words.every(w => b.name.toLowerCase().includes(w))).map(o => row(o, true)) : [])];
+    </tr>, ...(on ? byName(b.apps).filter(o => !words.length || fits(o) || words.every(w => b.name.toLowerCase().includes(w))).map(o => row(o, true)) : [])];
   };
   // One after the other: groups, then containers. One that fails doesn't stop the others.
   const updateAll = () => d.go(async () => {

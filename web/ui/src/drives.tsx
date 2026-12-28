@@ -24,7 +24,7 @@ export type Traffic = (device?: string) => { now?: Flow; all?: Flow };
 
 /** What goes to and from each drive. The speed comes from two looks. */
 export function useTraffic(): Traffic {
-  const g = useGet<T.Traffic[]>("/drives/traffic", 2), last = useRef<[number, T.Traffic[]]>(), [two, set] = useState<{ time: number; was: T.Traffic[]; now: T.Traffic[] }>();
+  const g = useGet<T.Traffic[]>("/drives/traffic", 2), last = useRef<[number, T.Traffic[]]>(undefined), [two, set] = useState<{ time: number; was: T.Traffic[]; now: T.Traffic[] }>();
   useEffect(() => { if (g.data) { const t = performance.now(); if (last.current) set({ time: (t - last.current[0]) / 1000, was: last.current[1], now: g.data }); last.current = [t, g.data]; } }, [g.data]);
   return device => {
     const n = whole(device), x = g.data?.find(t => t.device === n), a = two?.was.find(t => t.device === n), b = two?.now.find(t => t.device === n);

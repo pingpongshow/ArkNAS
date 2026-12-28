@@ -29,7 +29,7 @@ const colours = () => { const s = getComputedStyle(document.documentElement), c 
 type State = { is: "opening" | "on" | "away" | "moved" | "ended" | "refused"; why?: string };
 
 export function TerminalWindow({ me, box }: { me: T.Me; box?: string }) {
-  const at = useRef<HTMLDivElement>(null), term = useRef<Xterm>(), fit = useRef<FitAddon>(), wire = useRef<WebSocket>(), [state, be] = useState<State>({ is: "opening" }), [run, again] = useState(0), [error, fail] = useState<Error>();
+  const at = useRef<HTMLDivElement>(null), term = useRef<Xterm>(undefined), fit = useRef<FitAddon>(undefined), wire = useRef<WebSocket>(undefined), [state, be] = useState<State>({ is: "opening" }), [run, again] = useState(0), [error, fail] = useState<Error>();
   const [size, resize] = useState(() => Math.min(32, Math.max(8, +(kept("terminal size") ?? 14) || 14))), [read, reader] = useState(() => kept("terminal reader") === "1");
   const key = "terminal " + (box ?? ""), name = box ?? me.server;
   useEffect(() => { document.title = `${name} · Terminal`; }, [name]);

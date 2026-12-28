@@ -672,21 +672,21 @@ func run() error {
 	if err := s.SDR.Start(); err != nil {
 		log.Print("TV drivers for RTL2832 sticks: ", err)
 	}
-	s.Extra = &extra.Manager{Name: extra.Nvidia, What: "the driver for graphics cards", Safe: s.IsSafe, File: filepath.Join(config, "extra.toml"), Persist: persist, Run: "/run/arknas/extra", Trust: s.Update.Trust, From: s.Update.From, Client: &http.Client{Timeout: time.Hour}, Log: func(s string) { log.Print(s) },
+	s.Extra = &extra.Manager{Name: extra.Nvidia, What: "the driver for graphics cards", Safe: s.IsSafe, File: filepath.Join(config, "extra.toml"), Persist: persist, Run: "/run/arknas/extra", Trust: s.Update.Trust, From: extra.From(s.Update.From), Client: &http.Client{Timeout: time.Hour}, Log: func(s string) { log.Print(s) },
 		Host: &extra.Linux{Run: "/run/arknas/extra", System: system.Folder}, Away: &extra.Away{Flag: filepath.Join(config, "nouveau-off"), Conf: "/run/modprobe.d/arknas-nouveau.conf", Sys: "/sys"}}
 	if err := s.Extra.Load(); err != nil {
 		log.Print(err)
 	}
 	boxes.Driver = s.Extra.Coming // containers with a card wait for it at the start
 	// Tailscale may be the only way to the server, so it's there in safe mode too.
-	s.Tail = &extra.Manager{Name: extra.Tailscale, What: "the package with Tailscale", File: filepath.Join(config, "extra-tailscale.toml"), Persist: persist, Run: "/run/arknas/extra", Trust: s.Update.Trust, From: s.Update.From, Client: &http.Client{Timeout: time.Hour}, Log: func(s string) { log.Print(s) },
+	s.Tail = &extra.Manager{Name: extra.Tailscale, What: "the package with Tailscale", File: filepath.Join(config, "extra-tailscale.toml"), Persist: persist, Run: "/run/arknas/extra", Trust: s.Update.Trust, From: extra.From(s.Update.From), Client: &http.Client{Timeout: time.Hour}, Log: func(s string) { log.Print(s) },
 		Host: &extra.Stick{Run: "/run/arknas/extra", Lock: "/run/arknas/settings.lock", Before: tails.Host.Stop}}
 	if err := s.Tail.Load(); err != nil {
 		log.Print(err)
 	}
 	// Programs for graphics of Intel and AMD. Nothing needs them to run, so they wait for the storage.
 	tools := func(name, what string) *extra.Manager {
-		m := &extra.Manager{Name: name, What: what, Safe: s.IsSafe, File: filepath.Join(config, "extra-"+name+".toml"), Persist: persist, Run: "/run/arknas/extra", Trust: s.Update.Trust, From: s.Update.From, Client: &http.Client{Timeout: time.Hour}, Log: func(s string) { log.Print(s) },
+		m := &extra.Manager{Name: name, What: what, Safe: s.IsSafe, File: filepath.Join(config, "extra-"+name+".toml"), Persist: persist, Run: "/run/arknas/extra", Trust: s.Update.Trust, From: extra.From(s.Update.From), Client: &http.Client{Timeout: time.Hour}, Log: func(s string) { log.Print(s) },
 			Host: &extra.Tools{Linux: extra.Linux{Run: "/run/arknas/extra", System: system.Folder}}}
 		if err := m.Load(); err != nil {
 			log.Print(err)

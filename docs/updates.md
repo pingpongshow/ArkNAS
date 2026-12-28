@@ -25,7 +25,7 @@ Settings carry a format number, so going back keeps working. While the other cop
 
 ## Plugins, packages and containers
 
-- **Plugins** (Nvidia driver, graphics tools, Tailscale): Plugins, "Look for updates". A driver package is built for exactly one kernel; the matching one is fetched before a system update starts.
+- **Plugins** (Nvidia driver, graphics tools, Tailscale): Plugins, "Look for updates". They come from [their own project](https://github.com/pingpongshow/arknas-plugins), so they can be newer than your ArkNAS. A driver package is built for exactly one kernel; the matching one is fetched before a system update starts.
 - **Containers:** Docker shows which have updates. Each container can update by itself (its "Start and updates" settings), with a minimum age for new versions. If a new version fails to start, the old one keeps running.
 - **App lists:** checked once a day; Apps, Sources.
 

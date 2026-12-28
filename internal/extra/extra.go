@@ -97,7 +97,7 @@ type View struct {
 	Package *bundle.Package `json:"package,omitempty"` // what is installed
 	State   string          `json:"state"`             // "none", "held" in safe mode, "waiting", "working", "loaded", "other" for another kernel, or "failed"
 	Why     string          `json:"why,omitempty"`
-	From    string          `json:"from"`             // the address for updates, or nothing
+	From    string          `json:"from"`             // where packages come from, or nothing
 	Choice  string          `json:"choice"`           // the versions that may be fetched: "" for any, or such as "580"
 	Auto    bool            `json:"auto"`             // a newer one is fetched by itself, and not only told
 	Offers  []Seen          `json:"offers"`           // newest first, as far as they are known
@@ -456,6 +456,13 @@ func (m *Manager) Refresh(ctx context.Context) {
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		m.busy = false
+		if err != nil && !errors.Is(err, errNothing) { // such as no internet yet, right after the start
+			again := time.Hour
+			if m.state == "other" {
+				again = 2 * time.Minute
+			}
+			m.asked = time.Now().Add(again - 24*time.Hour)
+		}
 		if err != nil && m.Log != nil {
 			m.Log(m.What + ": " + err.Error())
 		}

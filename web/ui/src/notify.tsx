@@ -127,7 +127,7 @@ const show = (s: { place: string; seconds: number }) => dispatchEvent(new Custom
 
 /** New messages in a corner of the page. The bell asks for them, and says what it gets. */
 export function PopUps() {
-  const [l, set] = useState<(Pop & { till: number })[]>([]), [place, put] = useState("top-right"), last = useRef<number>(), gone = (id: number) => set(o => o.filter(p => p.id !== id));
+  const [l, set] = useState<(Pop & { till: number })[]>([]), [place, put] = useState("top-right"), last = useRef<number>(undefined), gone = (id: number) => set(o => o.filter(p => p.id !== id));
   useEffect(() => {
     const pop = (ps: Pop[], seconds: number) => ps.length && set(o => [...o.filter(p => !ps.some(q => q.id === p.id)), ...ps.map(p => ({ ...p, till: Date.now() + seconds * 1000 }))].slice(-4));
     const f = (e: Event) => {

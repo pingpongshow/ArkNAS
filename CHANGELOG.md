@@ -1,5 +1,14 @@
 # Changes
 
+## 1.3.0
+
+- **Kernel 6.18.71** instead of 6.18.67, with its security and driver fixes. The array driver and ZFS 2.4.5 are built for it. If this server uses Nvidia's driver, it needs the package for this kernel.
+- **All of Debian's packages** are as of 27 December 2026, with security fixes for the programs behind VMs, shares and Wi-Fi among others.
+- **Updates for plugins:** Nvidia's driver, Tailscale, and the tools for Intel and AMD graphics are installed and updated from the internet on the page Plugins, without a file. After an update of ArkNAS with a new kernel, the matching Nvidia driver is fetched by itself. The packages are on GitHub, in [arknas-plugins](https://github.com/pingpongshow/arknas-plugins).
+- **Docker page:** containers and groups are in alphabetical order. The order in which they start with the server stays as it was set.
+- **Virtual machines:** starting one that is still shutting down is refused with a clear message. Until now, that could keep it from starting again after its storage was closed and opened.
+- Newer versions of what ArkNAS is built with: Go 1.27.5 and its libraries, and Preact 11 for the pages.
+
 ## 1.2.2
 
 - **Encrypting a ZFS mirror or RAID-Z pool** leaves it without its full protection for much less time. SSDs that can wipe themselves, and guarantee zeros afterwards, do that in minutes instead of being overwritten for hours. In a mirror of other drives, the free space with the old data is overwritten at the end, on all drives at once. A RAID-Z of other drives is still overwritten one drive after another, because small gaps with old data would stay otherwise. What an older version began goes on in the new way.

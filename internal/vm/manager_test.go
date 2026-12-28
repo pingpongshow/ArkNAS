@@ -272,6 +272,22 @@ func TestLife(t *testing.T) {
 	if s := see(); s.State != "stopping" {
 		t.Error(s)
 	}
+	// Starting it now is refused, and it still comes back with its storage.
+	if err := m.Do(x.ID, "start"); err == nil || !strings.Contains(err.Error(), "shutting down") {
+		t.Error(err)
+	}
+	if done, err = m.Leave([]string{"/mnt/user/domains"}); err != nil || d.states() != "uno stopped" {
+		t.Error(err, d.states())
+	}
+	done()
+	tick(t, m)
+	if s := see(); d.states() != "uno running" || s.State != "running" {
+		t.Error(d.states(), s)
+	}
+	if err := m.Do(x.ID, "start"); err == nil || !strings.Contains(err.Error(), "already") || see().Why != "" {
+		t.Error(err, see().Why)
+	}
+	m.Do(x.ID, "stop")
 	if m.Do(x.ID, "end"); d.states() != "uno stopped" {
 		t.Error(d.states())
 	}

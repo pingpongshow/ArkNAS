@@ -9,7 +9,7 @@ Only what you install is there. A plugin gets its own page, and once it's remove
 ## Install one
 
 1. Open Plugins, Available. What fits your computer comes first.
-2. Choose "Install". It's loaded from the address for updates, and its signature is checked.
+2. Choose "Install". It's loaded from [ArkNAS's packages on GitHub](https://github.com/pingpongshow/arknas-plugins), and its signature is checked.
 
 Has the server no internet? Load the package on another computer, choose "From a file …" and give it to the server.
 
@@ -34,6 +34,14 @@ A card that a virtual machine has for itself can't be used by containers.
 ### Where the driver is kept
 
 In the system folder, such as `/mnt/data/system/packages`; the driver's page shows it. ArkNAS loads it from there at every start. An administrator can choose the folder under Settings, System folder, and what is in it moves along. Until then a `system` folder at the top of a pool or array disk that is there already is used. A new one goes on the pool with Docker's files, else on the first pool by name, else on the first array disk. One on an array disk moves to a pool by itself once there is one, so that the disk and parity can sleep; what isn't ArkNAS's stays. The setup assistant asks for the pool. Nothing is chosen while a pool or disk is still closed. Its `README.txt` says what it is. The share `system` is never shared on the network, and only root may change it. Don't delete or rename it.
+
+## Updates
+
+ArkNAS looks once a day whether there are newer versions of the plugins you installed. "Look for updates" on the page Plugins does it at once, and "Update" installs one. A plugin's own page can load newer versions by itself.
+
+Nvidia's driver fits exactly one kernel. When you install a new version of ArkNAS with another kernel, the matching driver is fetched before the restart. If that didn't work, it's fetched after the restart, and containers with the card start then.
+
+Nothing about your server is sent. If you run your own address for updates (Tools, Update OS), plugins come from there too.
 
 ## From your lists
 

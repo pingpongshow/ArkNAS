@@ -32,7 +32,7 @@ export const Field = ({ label, help, children }: Kids & { label: string; help?: 
   <label class="field"><span>{label}</span>{children}{help && <small>{help}</small>}</label>;
 
 type Input = Omit<JSX.IntrinsicElements["input"], "onInput" | "value"> & { value: string | number; set: (s: string) => void };
-export const Text = ({ set, ...p }: Input) => <input type="text" spellcheck={false} autocapitalize="off" {...p} onInput={e => set(e.currentTarget.value)} />;
+export const Text = ({ set, ...p }: Input) => <input type="text" spellcheck={false} autocapitalize="off" {...p as object} onInput={e => set(e.currentTarget.value)} />;
 
 export const Check = ({ on, set, children, help, disabled }: Kids & { on: boolean; set: (b: boolean) => void; help?: ComponentChildren; disabled?: boolean }) =>
   <label class="check"><input type="checkbox" checked={on} disabled={disabled} onChange={e => set(e.currentTarget.checked)} /><span>{children}{help && <small>{help}</small>}</span></label>;

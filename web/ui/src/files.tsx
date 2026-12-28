@@ -192,9 +192,9 @@ const PlacesMenu = ({ at, go }: { at: string; go: (p: string) => void }) => { co
 
 /** One folder. */
 function Pane({ at, go, active, wake, alone, view, tick, act, picked, close }: { at: string; go: (p: string) => void; active: boolean; wake: () => void; alone: boolean; view: string; tick: number; act: Acts; picked: (l: T.FilesEntry[]) => void; close?: () => void }) {
-  const g = useGet<T.FilesView>("/files?path=" + q(at), 15), [chosen, choose] = useState<string[]>([]), [cursor, point] = useState<string>(), anchor = useRef<string>(), [by, sort] = useState<"name" | "bytes" | "time">("name"), [back, turn] = useState(false), [text, look] = useState(""), [all, hidden] = useState(false), [over, hover] = useState<string>(), [pop, menu] = useState<{ x: number; y: number }>(), [most, show] = useState(400);
+  const g = useGet<T.FilesView>("/files?path=" + q(at), 15), [chosen, choose] = useState<string[]>([]), [cursor, point] = useState<string>(), anchor = useRef<string>(undefined), [by, sort] = useState<"name" | "bytes" | "time">("name"), [back, turn] = useState(false), [text, look] = useState(""), [all, hidden] = useState(false), [over, hover] = useState<string>(), [pop, menu] = useState<{ x: number; y: number }>(), [most, show] = useState(400);
   const [ask, find] = useState(false), [hits, found] = useState<Hit[]>(), input = useRef<HTMLInputElement>(null), list = useRef<HTMLDivElement>(null), typed = useRef({ at: 0, s: "" }), [typing, type] = useState<boolean | "/">(false), [pattern, patterned] = useState(false);
-  const was = useRef(at), cameFrom = useRef<string>();
+  const was = useRef(at), cameFrom = useRef<string>(undefined);
   useEffect(() => { choose([]); point(undefined); look(""); find(false); found(undefined); show(400); anchor.current = undefined; cameFrom.current = soon ?? (was.current.startsWith(at + "/") ? was.current.slice(at.length + 1).split("/")[0] : undefined); soon = undefined; was.current = at; }, [at]);
   useEffect(() => { if (tick) g.again(); }, [tick]);
   const v = g.data?.path === at ? g.data : undefined, old = former(at), only = roots.includes(at), shares = at === "/mnt/user", loose = !only && !shares && !old, places = at.split("/").slice(1), user = (at + "/").startsWith("/mnt/user/");

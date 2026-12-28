@@ -43,6 +43,7 @@ def looks(g):
     b("PUT", "/users/ben", {"role": "share", "password": "another one", "own_password": pw}); o = Browser(p); o("POST", "/auth/login", {"name": "ben", "password": "another one"}); check(o("DELETE", "/home/background")[0] in (401, 403) and o("PUT", "/home/settings", {**h["settings"]})[0] in (401, 403), "only an administrator changes it")
 
     # The plugins for graphics
+    time.sleep(31)  # so long it may still think that there is no pool
     for n in ("intel", "amd"):
         f = sorted(glob.glob(f"{OUT}/packages/{n}-*.pkg"))[-1]; s, r = b("GET", f"/packages/{n}"); check(s == 200 and r["state"] == "none", f"{n}: nothing is there at first {s} {r}"); check("not installed" in v(f"{'intel_gpu_top' if n == 'intel' else 'radeontop'} 2>&1; true"), "and the terminal says so")
         s, r = pack_(p, b, n, f, True); check(s >= 400 and b("GET", f"/packages/{n}")[1]["state"] == "none", f"a damaged one is refused {s}")

@@ -696,6 +696,7 @@ func (m *Manager) begin(id string) error {
 		return err
 	}
 	delete(m.errs, id)
+	delete(m.ending, id)
 	m.live.Ran[id] = mark(m.all[id])
 	m.wants(id, true)
 	return nil
@@ -1022,6 +1023,14 @@ func (m *Manager) Do(id, what string) error {
 	case "start":
 		if why := m.places(t); why != "" {
 			return errors.New(why)
+		}
+		if m.runs(id) { // it isn't kept as a failure, or the machine wouldn't start again when its storage is back
+			m.mu.Lock()
+			defer m.mu.Unlock()
+			if !m.ending[id].IsZero() {
+				return errors.New("the machine is still shutting down")
+			}
+			return errors.New("the machine is on already")
 		}
 		return m.begin(id)
 	case "stop": // it may take a while, so nobody waits for it here
