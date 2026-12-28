@@ -3446,8 +3446,8 @@ def renew():
                 while left: d = x.read(min(left, 1 << 20)); left -= len(d); yield (d[:-4] + b"XXXX") if spoil and left < n // 2 <= left + len(d) else d
         try: k.request("POST", "/api/v1/system/update/file", body(), {"Content-Length": str(n), "Sec-Fetch-Site": "same-origin", "Cookie": "; ".join(f"{x.name}={x.value}" for x in b.jar)}); r = k.getresponse(); return r.status, json.loads(r.read() or b"null")
         except (OSError, http.client.HTTPException) as e: return 0, str(e)
-    x = view(); check(x["running"]["version"] and not x["from"] and not x.get("found") and x["confirmed"], f"the present version {x}"); first = x["running"]["build"]
-    check(b("POST", "/system/update/look")[0] == 409 and b("PUT", "/system/settings", {"updates": "ftp://x"})[0] >= 400, "without an address, or with a wrong one")
+    x = view(); check(x["running"]["version"] and x["github"] and not x.get("found") and x["confirmed"], f"the present version {x}"); first = x["running"]["build"]
+    check(b("PUT", "/system/settings", {"updates": "ftp://x"})[0] >= 400, "a wrong address is refused")
     v("head -c 5000000 /dev/urandom > /run/junk"); sh(f"head -c 5000000 /dev/urandom > {W}/junk"); s, r = send(W + "/junk"); check(s == 409 and not view().get("next"), f"something else is refused {s} {r}")
     s, r = send(good, os.path.getsize(good) // 3); check(s != 200 and not view().get("next"), f"a file that was cut off {s} {r}"); s, r = send(good, spoil=True); check(s != 200 and not view().get("next"), f"and a damaged one {s} {r}")
     t = time.time(); s, r = send(good); check(s == 200 and r["next"] and r["other"]["version"] == nv, f"a good one is installed in {time.time() - t:.0f} s {s} {r}")

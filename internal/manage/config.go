@@ -34,7 +34,8 @@ type Machine struct {
 	Hand bool `toml:"clock_by_hand,omitempty" json:"clock_by_hand"`
 	// Terminal offers administrators a command line in the pages.
 	Terminal bool `toml:"terminal" json:"terminal"`
-	// Updates is the folder in the internet, or at home, where new versions are.
+	// Updates is the folder in the internet, or at home, where new versions are. Empty is
+	// ArkNAS's releases on GitHub.
 	Updates string `toml:"updates,omitempty" json:"updates"`
 	// Says is what the owner calls this server, such as "In the cellar".
 	Says string `toml:"description,omitempty" json:"description"`

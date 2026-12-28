@@ -51,7 +51,8 @@ type Found struct {
 // View is everything about it.
 type View struct {
 	Copies
-	From    string    `json:"from"` // the address for updates, or nothing
+	From    string    `json:"from"`   // the address for updates, or nothing
+	GitHub  bool      `json:"github"` // it's ArkNAS's releases, and not the owner's own address
 	Found   *Found    `json:"found,omitempty"`
 	Looked  time.Time `json:"looked,omitzero"`
 	Why     string    `json:"why,omitempty"` // it didn't work the last time
@@ -72,8 +73,10 @@ type Manager struct {
 	Trust  func() (bundle.Trust, error)
 	From   func() string // the address for updates
 	Client *http.Client
-	Now    func() time.Time
-	Done   func() // an update was written to the stick
+	// Releases is the address that is a project's releases on GitHub, and LogAt has their notes.
+	Releases, LogAt string
+	Now             func() time.Time
+	Done            func() // an update was written to the stick
 	// Works is called once after each start, when the running version is known to work, with
 	// its build. Update files that are no longer needed can go then.
 	Works func(build int64)
@@ -85,6 +88,7 @@ type Manager struct {
 
 	mu     sync.Mutex
 	at     string // where found comes from
+	file   string // the update file there
 	found  *Found
 	looked time.Time
 	tried  time.Time
@@ -97,6 +101,10 @@ type Manager struct {
 	last   Copies    // as they were last read, also before the present work
 	lastAt time.Time // when they were read; the zero time is never, or not since a change
 	turn   int       // counts the changes, so that a read from before one isn't taken
+
+	logs  sync.Mutex // for the change log
+	log   []Release
+	logAt time.Time
 }
 
 // held is how long the copies as read are taken without reading the stick again. Only this
@@ -146,7 +154,7 @@ func (m *Manager) Changed() {
 
 func (m *Manager) View(ctx context.Context) (View, error) {
 	m.mu.Lock()
-	v := View{From: m.From(), Looked: m.looked, Why: m.why, Busy: m.busy}
+	v := View{From: m.From(), GitHub: m.Releases != "" && m.From() == m.Releases, Looked: m.looked, Why: m.why, Busy: m.busy}
 	if m.at == v.From {
 		v.Found = m.found
 	}
@@ -224,39 +232,46 @@ func (m *Manager) get(ctx context.Context, from, name string) (*http.Response, e
 	return r, nil
 }
 
-// look reads which version is offered. Nothing about this server is sent.
-func (m *Manager) look(ctx context.Context, from string) (*Found, error) {
+func found(x *bundle.Manifest) *Found {
+	f := &Found{Copy: Of(x)}
+	for _, y := range x.Files {
+		f.Bytes += y.Size
+	}
+	return f
+}
+
+// look reads which version is offered, and which file it is. Nothing about this server is sent.
+func (m *Manager) look(ctx context.Context, from string) (*Found, string, error) {
 	if from == "" {
-		return nil, errors.New("there is no address for updates yet")
+		return nil, "", errors.New("there is no address for updates yet")
 	}
 	ctx, stop := context.WithTimeout(ctx, 30*time.Second)
 	defer stop()
+	if from == m.Releases {
+		return m.newest(ctx, from)
+	}
 	var part [2][]byte
 	for i, n := range []string{bundle.ManifestName, bundle.SigName} {
 		r, err := m.get(ctx, from, n)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		b, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
 		r.Body.Close()
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		part[i] = b
 	}
 	t, err := m.Trust()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	x, err := bundle.Verify(part[0], part[1], t)
 	if err != nil {
-		return nil, fmt.Errorf("what is at the address for updates can't be trusted: %w", err)
+		return nil, "", fmt.Errorf("what is at the address for updates can't be trusted: %w", err)
 	}
-	f := &Found{Copy: Of(x)}
-	for _, y := range x.Files {
-		f.Bytes += y.Size
-	}
-	return f, nil
+	return found(x), fmt.Sprintf("arknas-%s-%d.update", url.PathEscape(x.Version), x.Build), nil
 }
 
 // Look asks for a new version now.
@@ -265,11 +280,11 @@ func (m *Manager) Look(ctx context.Context) error {
 		return err
 	}
 	from := m.From()
-	f, err := m.look(ctx, from)
+	f, file, err := m.look(ctx, from)
 	m.mu.Lock()
 	m.tried = m.now()
 	if err == nil {
-		m.found, m.at, m.looked = f, from, m.now()
+		m.found, m.file, m.at, m.looked = f, file, from, m.now()
 	}
 	m.mu.Unlock()
 	return m.end(err)
@@ -350,14 +365,14 @@ func (m *Manager) Fetch(ctx context.Context) error {
 		return err
 	}
 	m.mu.Lock()
-	f, at := m.found, m.at
+	f, file, at := m.found, m.file, m.at
 	m.mu.Unlock()
 	if f == nil || at != m.From() {
 		return m.end(errors.New("look for a new version first"))
 	}
 	go func() {
 		m.end(func() error {
-			r, err := m.get(ctx, at, fmt.Sprintf("arknas-%s-%d.update", url.PathEscape(f.Version), f.Build))
+			r, err := m.get(ctx, at, file)
 			if err != nil {
 				return err
 			}

@@ -118,6 +118,10 @@ func updateRoutes() []Route {
 			return s.updates(q.Context())
 		}),
 		r("POST", "/system/update/look", "Looks for a newer version at the address for updates. Nothing about this server is sent there.", commander, nil, update.View{}, then(func(s *Server, q *http.Request) error { return s.Update.Look(q.Context()) })),
+		r("GET", "/system/update/log", "What is new in the last versions, newest first, as ArkNAS's releases on GitHub say it. With an address of your own it's empty.", Right{Group: "system"}, nil, []update.Release{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
+			l, err := s.Update.Log(q.Context())
+			return l, refuse(err)
+		}),
 		r("POST", "/system/update/install", "Loads the version that was found and writes it over the older copy on the stick. It's tried at the next restart.", commander, nil, update.View{},
 			// It goes on when the page is closed.
 			then(func(s *Server, q *http.Request) error { return s.Update.Fetch(context.WithoutCancel(q.Context())) })),

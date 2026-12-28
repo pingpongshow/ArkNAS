@@ -13,6 +13,7 @@ import (
 	"arrayinspect/internal/python"
 	"arrayinspect/internal/tune"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -449,7 +450,7 @@ func run() error {
 		log.Print(err)
 	}
 	s.Home = page
-	s.Update = &update.Manager{Book: filepath.Join(config, "updates.json"), Persist: persist, Settings: func() ([]byte, error) { return settings.Pack(config) }, Client: &http.Client{Timeout: 3 * time.Hour}, From: func() string { x, _ := book.Load(); return x.Updates },
+	s.Update = &update.Manager{Book: filepath.Join(config, "updates.json"), Persist: persist, Settings: func() ([]byte, error) { return settings.Pack(config) }, Client: &http.Client{Timeout: 3 * time.Hour}, Releases: update.Usual, LogAt: update.UsualLog, From: func() string { x, _ := book.Load(); return cmp.Or(x.Updates, update.Usual) },
 		Trust: func() (t bundle.Trust, err error) {
 			b, err := os.ReadFile("/usr/share/arknas/trust.json")
 			if err == nil {

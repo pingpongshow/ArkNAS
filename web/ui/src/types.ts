@@ -4982,6 +4982,12 @@ export interface UpdatePast {
   why?: string;
 }
 
+export interface UpdateRelease {
+  at: string;
+  text: string;
+  version: string;
+}
+
 export interface UpdateRestart {
   at: string;
 }
@@ -4993,6 +4999,7 @@ export interface UpdateView {
   failed?: boolean;
   found?: UpdateFound;
   from: string;
+  github: boolean;
   kept?: string;
   looked?: string;
   next?: boolean;
