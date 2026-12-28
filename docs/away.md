@@ -19,6 +19,8 @@ Never open the ports of the server's own pages, SSH or the shares in your router
 
 The page can check whether your home has an address that is reached from outside. If it doesn't, take Tailscale.
 
+The VPN and Tailscale can run at the same time, but you usually need only one of the two. The page says so while Tailscale is running.
+
 **Dynamic DNS:** most home lines get another public address now and then. Settings, Dynamic DNS keeps a name such as `home.duckdns.org` pointing at it, with DuckDNS, Cloudflare, No-IP, Dynu, deSEC or any provider that uses the dyndns2 way. Every 5 minutes the server asks several public services (ipify, icanhazip, Amazon, ident.me) for the address, and takes it when two agree; only a change is passed on, and every name also once a week so that free names don't expire. Tokens stay on the server and are never shown again. If a name can't be updated three times in a row, a notification says so. Once a name works, the VPN page offers it as "Address of your home, seen from outside".
 
 Every device gets a key of its own. If a phone is lost, remove only this one.

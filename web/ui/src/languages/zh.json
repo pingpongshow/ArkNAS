@@ -4257,6 +4257,7 @@
  "Tailscale": "Tailscale",
  "Tailscale connects this server with your phone and computers from anywhere, with nothing opened in your router. You need an account with the company Tailscale, or a server of your own with Headscale. The built-in {0} does much the same without a company in between, but needs one UDP port open in your router.": "Tailscale 可以让本服务器与您的手机和计算机从任何地方连接，无需在路由器上开放任何端口。您需要 Tailscale 公司的账户，或自己的 Headscale 服务器。内置的 {0} 功能基本相同，中间没有公司参与，但需要在路由器上开放一个 UDP 端口。",
  "Tailscale host name": "Tailscale 主机名",
+ "Tailscale is running. You usually need only one of the two.": "Tailscale 正在运行。通常两者只需其一。",
  "Tailscale is switched off, so there is nothing to say yet.": "Tailscale 已关闭，因此暂无信息。",
  "Tailscale isn't installed": "未安装 Tailscale",
  "Tailscale isn't installed.": "未安装 Tailscale。",

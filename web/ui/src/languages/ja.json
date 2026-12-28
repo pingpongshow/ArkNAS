@@ -4257,6 +4257,7 @@
  "Tailscale": "Tailscale",
  "Tailscale connects this server with your phone and computers from anywhere, with nothing opened in your router. You need an account with the company Tailscale, or a server of your own with Headscale. The built-in {0} does much the same without a company in between, but needs one UDP port open in your router.": "Tailscaleは、ルーターのポートを開けずに、どこからでもこのサーバーとスマートフォンやコンピューターを接続します。Tailscale社のアカウントか、Headscaleを使った自前のサーバーが必要です。内蔵の{0}は企業を介さずにほぼ同じことができますが、ルーターでUDPポートを1つ開ける必要があります。",
  "Tailscale host name": "Tailscaleのホスト名",
+ "Tailscale is running. You usually need only one of the two.": "Tailscale が動作しています。通常はどちらか一方で十分です。",
  "Tailscale is switched off, so there is nothing to say yet.": "Tailscaleはオフのため、まだ表示する情報はありません。",
  "Tailscale isn't installed": "Tailscaleはインストールされていません",
  "Tailscale isn't installed.": "Tailscaleはインストールされていません。",

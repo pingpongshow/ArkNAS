@@ -4257,6 +4257,7 @@
  "Tailscale": "Tailscale",
  "Tailscale connects this server with your phone and computers from anywhere, with nothing opened in your router. You need an account with the company Tailscale, or a server of your own with Headscale. The built-in {0} does much the same without a company in between, but needs one UDP port open in your router.": "Tailscale collega questo server al telefono e ai computer da ovunque, senza aprire nulla nel router. Ti serve un account presso l'azienda Tailscale, o un tuo server con Headscale. La {0} integrata fa più o meno lo stesso senza un'azienda di mezzo, ma richiede una porta UDP aperta nel router.",
  "Tailscale host name": "Nome host Tailscale",
+ "Tailscale is running. You usually need only one of the two.": "Tailscale è attivo. Di solito ne basta uno dei due.",
  "Tailscale is switched off, so there is nothing to say yet.": "Tailscale è disattivato, quindi non c'è ancora nulla da dire.",
  "Tailscale isn't installed": "Tailscale non è installato",
  "Tailscale isn't installed.": "Tailscale non è installato.",

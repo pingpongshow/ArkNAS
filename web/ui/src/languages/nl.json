@@ -4257,6 +4257,7 @@
  "Tailscale": "Tailscale",
  "Tailscale connects this server with your phone and computers from anywhere, with nothing opened in your router. You need an account with the company Tailscale, or a server of your own with Headscale. The built-in {0} does much the same without a company in between, but needs one UDP port open in your router.": "Tailscale verbindt deze server overal vandaan met je telefoon en computers, zonder dat er iets in je router open hoeft. Je hebt een account nodig bij het bedrijf Tailscale, of een eigen server met Headscale. De ingebouwde {0} doet grotendeels hetzelfde zonder bedrijf ertussen, maar heeft één open UDP-poort in je router nodig.",
  "Tailscale host name": "Tailscale-hostnaam",
+ "Tailscale is running. You usually need only one of the two.": "Tailscale is actief. Meestal hebt u maar één van de twee nodig.",
  "Tailscale is switched off, so there is nothing to say yet.": "Tailscale is uitgeschakeld, dus er is nog niets te melden.",
  "Tailscale isn't installed": "Tailscale is niet geïnstalleerd",
  "Tailscale isn't installed.": "Tailscale is niet geïnstalleerd.",

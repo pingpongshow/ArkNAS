@@ -38,8 +38,14 @@ export function VpnSettings({ me, path }: Page) {
     <Tabs label="Parts of the VPN" under={under} of={[["", "My devices"], ["home", "Another Server"], ["provider", "Through a provider"]]} at={tab} set={go} />
     {v.why && <Note kind="bad">{sentence(v.why)}</Note>}
     {v.trying_until && tab !== "provider" && <Note kind="warn">The server's new way to the internet waits for your answer. <button type="button" onClick={() => go("provider")}>See it</button></Note>}
-    {tab === "" ? <Mine {...p} /> : tab === "home" ? <Homes {...p} to={go} /> : <Providers {...p} me={me} />}
+    {tab === "" ? <>{me.tailscale && <Both />}<Mine {...p} /></> : tab === "home" ? <Homes {...p} to={go} /> : <Providers {...p} me={me} />}
   </>;
+}
+
+/** The two work side by side, but most people need only one of them. */
+function Both() {
+  const t = useGet<T.TailnetView>("/tailscale", 15).data;
+  return t?.state === "connected" ? <Note>Tailscale is running. You usually need only one of the two.</Note> : null;
 }
 interface Part { v: T.VPNSeen; change: boolean; again: () => void; set: (v: T.VPNSeen) => void }
 

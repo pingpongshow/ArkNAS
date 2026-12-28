@@ -12,6 +12,7 @@
 - **System drivers** is shorter. Parts of the kernel that run no device are only shown when you look for them, and the TV drivers for radio sticks can no longer be switched on there.
 - **Look for problems** is now called **Audit**, and is shorter: "Check now", "Automatically check weekly", and what it found.
 - **Update OS** finds new versions in ArkNAS's releases on GitHub without an address being set, and shows the current version, the new one and the change log. The list "Versions on this server" is gone; the version before is still there to go back to. For programs, `GET /system/update/log` is new.
+- **VPN:** "My devices" says so when Tailscale is running too, because you usually need only one of the two. Both still work side by side.
 - **The plugin Site watch** is no longer offered.
 - **Seven new guides** under Tools, Guides: Files, Connect to your shares, Notifications, Network, UPS, Scripts and schedules, and The command line. The others are brought up to date, with new pictures on GitHub.
 
