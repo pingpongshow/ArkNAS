@@ -176,7 +176,7 @@ func TestRealArray(t *testing.T) {
 	locked(t, true)
 	if m := mounts(); len(m) > 0 {
 		for at := range m {
-			if strings.HasPrefix(at, "/mnt/disk") {
+			if strings.HasPrefix(at, "/mnt/disk") && !strings.HasPrefix(at, "/mnt/disks") { // that one is for drives of guests
 				t.Error("still mounted: ", at)
 			}
 		}
