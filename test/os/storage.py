@@ -3264,9 +3264,15 @@ def inside():
     check(poll(lambda: v("ls /etc/arknas/former-start 2>/dev/null; true") == "", 400, 5), "the stick learns that its settings are old"); s, r = b("GET", "/system/start/drives", wait=60); check("INNER" not in [q["serial"] for q in r], "the drive itself isn't offered")
     b("PUT", "/shares/Inner", {"name": "Inner", "placement": {"primary": "pool:fast"}}); time.sleep(8); v("sync"); p.v.off()
     p.out = True; p.on(); sign(); check(see()["inside"] and any(q["name"] == "Inner" for q in b("GET", "/shares")[1]["shares"]), "it also starts without the stick, and keeps settings")
+    # the pool with the system folder gets the log, so its drive isn't one of the others
+    logs = v("for d in /mnt/*/system; do [ -d $d ] && lsblk -nso NAME,TYPE $(findmnt -no SOURCE -T $d | head -1) 2>/dev/null; done | awk '$2==\"disk\"{print $1}'").replace("└─", "").split(); check(len(set(logs)) <= 1, f"the log is on one drive at most {logs}")
     me = see()["device"]; stat = lambda: {d: int(v(f"awk '{{print $1}}' /sys/block/{d}/stat")) for d in v("for d in /sys/block/sd*; do echo ${d##*/}; done").split()}
     def reads(do):  # which other drives are really read, when Linux remembers nothing of them
-        v("echo 3 > /proc/sys/vm/drop_caches"); n = stat(); do(); return {d: k - n[d] for d, k in stat().items() if d != me and k != n[d]}
+        T = "/sys/kernel/tracing"; v(f"mountpoint -q {T} || mount -t tracefs tracefs {T}; echo 1 > {T}/events/block/block_rq_issue/enable; echo 3 > /proc/sys/vm/drop_caches"); n = stat(); v(f"echo > {T}/trace"); do()
+        r = {d: k - n[d] for d, k in stat().items() if d != me and d not in logs and k != n[d]}; who = v(f"cat {T}/trace; echo 0 > {T}/events/block/block_rq_issue/enable")
+        for d in r:  # and who did it
+            at = v(f"cat /sys/block/{d}/dev").replace(":", ","); print(d, v(f"lsblk -no NAME,SERIAL,FSTYPE /dev/{d}"), *[l for l in who.splitlines() if f" {at} " in l][:12], sep="\n")
+        return r
     x = {"waiting": reads(lambda: time.sleep(16)), "saving": reads(lambda: v("touch /etc/arknas/x; sleep 20; rm /etc/arknas/x; sleep 20")), "asking": reads(see)}; check(not any(x.values()), f"neither saving settings nor the page reads other drives {x}"); p.v.off()
     p.firmware = "uefi"; p.first = ""; p.on(); sign(); check(see()["inside"] and see()["uefi"], "also with UEFI"); p.v.off()
     p.out = False; p.on(); sign(); x = see(); a = p.look(); check(not x["inside"] and a["state"] == "stopped" and "backup" in str(a["notices"]), f"back on the stick, it asks before it uses the old layout {x['inside']} {a['state']} {str(a['notices'])[:300]}")
