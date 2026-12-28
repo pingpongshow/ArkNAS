@@ -25,7 +25,7 @@ for d in dirs:
     if not check(v.up(900, alone=True), n + ": starts"):
         print(v.console()[-3000:]); v.kill(); continue
     sh(f"tar -C {d} -cf {W}/config.tar config")
-    for a, b in ((W + "/config.tar", "/run/config.tar"), (OUT + "/array.test", "/run/array.test"), (OUT + "/arknas-system", "/run/arknas-system")):
+    for a, b in ((W + "/config.tar", "/run/config.tar"), (OUT + "/array.test", "/run/array.test"), (OUT + "/bin/arknas-system", "/run/arknas-system")):
         v.put(a, b)
     want = json.load(open(d + "/expect.json"))
     v.ssh("chmod +x /run/array.test /run/arknas-system; tar -C /run -xf /run/config.tar; mkdir /run/w; dmesg -C", ok=True)

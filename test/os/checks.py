@@ -31,7 +31,7 @@ def part(name):
         print(v.console()[-3000:]); v.kill(); finish()
     # The system itself mustn't start the array and go on with the check before the test looks.
     sh(f"rm -rf {W}/cfg; mkdir {W}/cfg; cp -r {A}/config {W}/cfg/; sed -i 's/^startArray=.*/startArray=\"no\"/' {W}/cfg/config/disk.cfg; tar -C {W}/cfg -cf {W}/config.tar config")
-    for a, b in ((W + "/config.tar", "/run/config.tar"), (OUT + "/array.test", "/run/array.test"), (OUT + "/arknas-system", "/run/arknas-system")):
+    for a, b in ((W + "/config.tar", "/run/config.tar"), (OUT + "/array.test", "/run/array.test"), (OUT + "/bin/arknas-system", "/run/arknas-system")):
         v.put(a, b)
     r = v.ssh("systemctl is-system-running --wait >/dev/null; chmod +x /run/array.test /run/arknas-system; tar -C /run -xf /run/config.tar; mkdir -p /run/w; cd /run/w && "
               f"ARKNAS_PART={name} ARKNAS_PLACES='{json.dumps(sorted(bad))}' ARKNAS_REAL_ARRAY=/run/config setsid /run/array.test "
