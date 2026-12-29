@@ -38,7 +38,7 @@ export function Updates({ me }: Page) {
           {change && <div class="row"><button class="main" disabled={busy} onClick={() => go("install")}>Install</button></div>}</>
         : failed ? <><p>The server went back to {v.running.version} by itself{v.reason ? <>, because {v.reason.replace(/\.$/, "")}</> : ", because it didn't start up in time"}. Your files and settings weren't changed.</p><p class="soft small">Wait for another version.</p></>
         : facts}
-      {v.why && !work && <Note kind="warn">{sentence(v.why)}</Note>}
+      {v.why && !work && <Note kind="warn">{sentence(v.why)}{v.again && <> Next try: {when(v.again)}.</>}</Note>}
       {change && !work && !next && !trial && <div class="row">{v.from && !newer && <button class={failed ? "" : "main"} disabled={busy} onClick={() => go("look")}>Check now</button>}<button type="button" class="quiet" aria-expanded={more} onClick={() => open(!more)}>{more ? "Less" : "More"}</button></div>}
       {more && change && !work && !next && !trial && <div class="stack">{v.from && newer && <div class="row"><button type="button" disabled={busy} onClick={() => go("look")}>Check now</button></div>}<div class="row"><button type="button" disabled={busy} onClick={() => pick.current?.click()}>Install from a file …</button><span class="small soft">Only files that were signed by the makers of ArkNAS are accepted.</span></div></div>}
       <input ref={pick} type="file" accept=".update" hidden aria-label="Update file" onChange={e => file(e.currentTarget.files?.[0])} /></div></section>

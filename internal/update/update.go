@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -55,7 +56,8 @@ type View struct {
 	GitHub  bool      `json:"github"` // it's ArkNAS's releases, and not the owner's own address
 	Found   *Found    `json:"found,omitempty"`
 	Looked  time.Time `json:"looked,omitzero"`
-	Why     string    `json:"why,omitempty"` // it didn't work the last time
+	Why     string    `json:"why,omitempty"`  // it didn't work the last time
+	Again   time.Time `json:"again,omitzero"` // looking failed, and it's tried again then
 	Busy    string    `json:"busy,omitempty"`
 	Percent int       `json:"percent,omitempty"`
 
@@ -92,6 +94,8 @@ type Manager struct {
 	found  *Found
 	looked time.Time
 	tried  time.Time
+	missed int    // how often in a row looking failed
+	lost   string // and why
 	why    string
 	busy   string
 	done   int64
@@ -158,6 +162,9 @@ func (m *Manager) View(ctx context.Context) (View, error) {
 	if m.at == v.From {
 		v.Found = m.found
 	}
+	if next, on := m.next(); on && m.missed > 0 && m.why != "" && m.why == m.lost {
+		v.Again = next
+	}
 	if m.all > 0 {
 		v.Percent = int(min(100, m.done*100/m.all))
 	}
@@ -222,6 +229,10 @@ func (m *Manager) get(ctx context.Context, from, name string) (*http.Response, e
 		var u *url.Error
 		if errors.As(err, &u) {
 			err = u.Err
+		}
+		var d *net.DNSError
+		if errors.As(err, &d) { // also for a while after a start, if the name server is a container here
+			return nil, fmt.Errorf("the server can't look up %s. Check its internet connection and its DNS server", q.URL.Hostname())
 		}
 		return nil, fmt.Errorf("the address for updates can't be reached: %w", err)
 	}
@@ -347,7 +358,10 @@ func (m *Manager) Look(ctx context.Context) error {
 	f, file, err := m.look(ctx, from)
 	m.mu.Lock()
 	m.tried = m.now()
-	if err == nil {
+	if err != nil {
+		m.missed, m.lost = m.missed+1, err.Error()
+	} else {
+		m.missed = 0
 		m.found, m.file, m.at, m.looked = f, file, from, m.now()
 	}
 	m.mu.Unlock()
@@ -358,11 +372,22 @@ func (m *Manager) Look(ctx context.Context) error {
 func (m *Manager) Due() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	next, on := m.next()
+	return on && m.busy == "" && m.From() != "" && (m.at != "" && m.at != m.From() || m.now().After(next))
+}
+
+// next is when it looks again by itself, if it does. After a failure that is soon, and then
+// less and less often. The lock is held.
+func (m *Manager) next() (at time.Time, on bool) {
 	every := 24 * time.Hour
 	if m.Every != nil {
 		every = m.Every()
 	}
-	return every > 0 && m.busy == "" && m.From() != "" && (m.at != "" && m.at != m.From() || m.now().Sub(m.tried) > every)
+	wait := every
+	if m.missed > 0 {
+		wait = min(every, 5*time.Minute<<min(m.missed-1, 10))
+	}
+	return m.tried.Add(wait), every > 0
 }
 
 // Looks says whether it looks for new versions by itself, and when it did and will do that.
@@ -370,7 +395,7 @@ func (m *Manager) Looks() (on bool, last, next time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if on = m.From() != ""; on {
-		if next = m.tried.Add(24 * time.Hour); m.tried.IsZero() || next.Before(m.now()) {
+		if next, _ = m.next(); m.tried.IsZero() || next.Before(m.now()) {
 			next = m.now()
 		}
 	}

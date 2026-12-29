@@ -4976,6 +4976,7 @@ export interface UpdateRestart {
 }
 
 export interface UpdateView {
+  again?: string;
   away_seconds?: number;
   busy?: string;
   confirmed: boolean;

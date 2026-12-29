@@ -1,5 +1,9 @@
 # Changes
 
+## Next version
+
+- **Update OS: a failed check is repeated soon,** after 5 minutes and then less and less often, no longer only the next day. This matters after a restart if the server's DNS, such as Pi-hole, is a container on the server itself. The page says plainly that the name can't be looked up, and when the next try is.
+
 ## 1.4.2
 
 - **Update OS: a slow USB stick no longer breaks an update off.** The server waited so long for the stick that GitHub closed the connection, and the page said "Unexpected EOF". Now the stick is written in small steps, and a download that breaks off goes on where it was.
