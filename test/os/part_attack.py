@@ -55,8 +55,11 @@ def stranger(g):
         return r
     with cf.ThreadPoolExecutor(6) as ex:
         for r in ex.map(one, all_): free.update((m, q, s) for m, q, s, _ in r)
-    known = {"/auth/login", "/auth/setup", "/auth/forgotten", "/auth", "/auth/look", "/home", "/home/background", "/home/icon/{name}", "/network/keep"}  # the last one needs the key from the change itself
+    known = {"/auth/login", "/auth/setup", "/auth/forgotten", "/auth", "/auth/look", "/home", "/home/background", "/home/widgets", "/home/icon/{name}", "/network/keep"}  # the last one needs the key from the change itself
     print("open to strangers:", sorted(free)); odd = [x for x in free if x[1].replace("/api/v1", "") not in known and x[2] != 404]; check(len(all_) > 300, f"{len(all_)} requests were tried"); check(not odd, f"none of them answers a stranger, but for signing in {odd}")
+    # The home page is open on purpose. What it shows administrators isn't.
+    r = [t.ask("GET", base + "/home/widgets?admin=1", {}, h)[0] for h in ({}, {"Cookie": "arknas=" + "A" * 43}, {"Authorization": "Bearer " + "x" * 40})]; r += [w("GET", "/home/widgets?admin=1")[0] for w in who.values()]
+    check(all(x in (401, 403) for x in r), f"the administrators' widgets are refused to strangers and other users {r}")
     # 2. Those with few rights can't change anything.
     bad = []
     def few(x):
@@ -91,8 +94,11 @@ def stranger(g):
     # 5. Guessing.
     def timed(n):
         z = []
-        for _ in range(6): q = time.time(); Browser(p)("POST", "/auth/login", {"name": n, "password": "wrong" + str(random.random())}); z.append(time.time() - q)
-        return sorted(z)[2]
+        for _ in range(6):
+            # Signing in ends the delay for this address. Otherwise the answer would be that, at once and for every name.
+            Browser(p)("POST", "/auth/login", {"name": "anna", "password": pw}); q = time.time(); r = Browser(p)("POST", "/auth/login", {"name": n, "password": "wrong" + str(random.random())}); q = time.time() - q
+            if r[0] == 401: z.append(q)
+        check(len(z) >= 5, f"wrong passwords for {n} were really checked {len(z)}"); return sorted(z)[len(z) // 2] if z else 99
     a1, a2 = timed("anna"), timed("nobodyhere"); check(abs(a1 - a2) < .35 * max(a1, a2) + .15, f"the time doesn't tell whether a name exists: {a1:.2f} and {a2:.2f} s")
     n = [0, 0, 0]; end = time.time() + 45
     def guess(_):

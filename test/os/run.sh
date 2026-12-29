@@ -121,6 +121,7 @@ for n in ${*:-drives power-replay power-plug update-bios update-uefi arrays zfs 
   if [ -z "$ready" ]; then docker build -q -t arknas-test test/os >/dev/null; CGO_ENABLED=0 GOOS=linux go build -o out/os/cutcheck ./test/os/cutcheck; CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -c -o out/os/script.test ./internal/driver/script; CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -c -o out/os/array.test ./internal/array; CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -c -o out/os/pool.test ./internal/pool; ready=1; fi
   K=; [ ! -e /dev/kvm ] || K="--device /dev/kvm"
   s=${n%%-*}; a=; [ "$s" = "$n" ] || a=${n#*-}; echo "=== $n"
+  [ "$n" != update-services ] || a=bios-services # with NAME=good and NAME=broken BREAK=pages from os/image/build.sh
   # Its other parts are checks of their own.
   [ "$n" != storage ] || a="use stick pools changes broken care keys internal vault cuts"
   [ "$n" != send ] || a="first odd kills power locked marks keep brake full damage hands"
