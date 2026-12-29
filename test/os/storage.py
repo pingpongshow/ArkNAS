@@ -492,12 +492,14 @@ def broken(last=False):
 
 def care():
     """Scrubs, trims and fills pools."""
-    p = PC("03", "care", [(f"DRIVE{x}", 600) for x in "ABCDE"]); p.ssd = True; p.on()
+    p = PC("03", "care", [(f"DRIVE{x}", 600) for x in "ABCDEFG"]); p.ssd = True; p.on()
     v = lambda cmd, t=120: p.v.ssh(cmd, timeout=t)
     sh(f"tar -C {p.dir} -cf {W}/config.tar config"); p.v.put(W + "/config.tar", "/run/config.tar"); v("tar -C /run -xf /run/config.tar")
     must(p.do("settings set --check off --scrub never --trim never")); must(p.do("array import --from /run/config")); must(p.do("array start"))
     use = lambda *s: " ".join(f"--disk DRIVE{x} --erase DRIVE{x}" for x in s)
     must(p.do(f"pool create tankb {use('A', 'B')} --fs btrfs")); must(p.do(f"pool create tankz {use('C', 'D')} --fs zfs")); must(p.do(f"pool create solo {use('E')} --fs btrfs"))
+    v("printf 'the key of the pool' > /run/key")
+    for n, x, fs in (("safez", "F", "zfs"), ("safeb", "G", "btrfs")): must(p.do(f"pool create {n} {use(x)} --fs {fs} --encrypt --key-file /run/key"))
     look = lambda n: {x["name"]: x for x in json.loads(v("arknas pool list --json"))}[n]
     dev = lambda s: v(f"lsblk -ndo NAME,SERIAL | awk '$2==\"{s}\" {{print $1}}'")
 
@@ -517,12 +519,19 @@ def care():
 
     # TRIM. Each drive counts how much it was told is free.
     told = lambda s: int(v(f"cat /sys/block/{dev(s)}/stat").split()[13])
+    again = lambda n: (must(p.do(f"pool close {n}")), must(p.do(f"pool open {n} --key-file /run/key")))
+    v("for n in safez safeb; do head -c 40000000 /dev/urandom > /mnt/$n/f; done; sync"); must(p.do("settings set --trim-encrypted no"))
+    for n in ("safez", "safeb"): again(n); r = p.do(f"pool trim {n}"); check("off for encrypted" in str(r), f"{n}: isn't told if that is switched off {r}")
+    must(p.do("settings set --trim-encrypted yes")); r = p.do("pool trim safez"); check("next opening" in str(r), f"and it says that it has to be opened again {r}")
+    for n in ("safez", "safeb"): again(n)
     old = {s: told(s) for _, s in p.files}
+    v("rm /mnt/safez/f /mnt/safeb/f; sync")
+    for n in ("safez", "safeb"): must(p.do(f"pool trim {n}"))
     v("rm /mnt/tankb/f6 /mnt/tankz/f6 /mnt/disk1/care; sed -i '/f6$/d' /etc/arknas/sums/tankb /etc/arknas/sums/tankz; sync")
     for n in ("tankb", "tankz"): must(p.do(f"pool trim {n}"))
     v("fstrim -v /mnt/disk1 2>&1; sync"); time.sleep(8)
     new = {s: told(s) for _, s in p.files}; print(old, new)
-    check(all(new[f"DRIVE{x}"] > old[f"DRIVE{x}"] for x in "ABCD"), "pools are trimmed")
+    check(all(new[f"DRIVE{x}"] > old[f"DRIVE{x}"] for x in "ABCDFG"), "pools are trimmed, encrypted ones too")
     check(all(new[s] == 0 for _, s in p.files if s.startswith("T03")), "and no disk of the array ever was, not even on request")
 
     # Damage on one of two copies, then on the only one.

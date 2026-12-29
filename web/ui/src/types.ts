@@ -3697,6 +3697,7 @@ export interface PoolCare {
   full_percent: number;
   scrub_days: number;
   trim_days: number;
+  trim_not_encrypted: boolean;
   urgent_percent: number;
   zfs_memory_percent: number;
 }

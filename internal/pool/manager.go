@@ -139,6 +139,8 @@ type Host interface {
 	Fill(p *Pool, c *Change, key luks.Secret) error
 	Forget(p *Pool) error // resets the counts of errors
 	CanTrim(p *Pool) bool
+	Hide(on bool)                 // don't tell encrypted drives which space is free
+	Hidden(p *Pool) bool          // encryption keeps its SSDs from being told
 	Trim(p *Pool) error           // begins it
 	Rejoin(p *Pool) error         // uses a drive again that was away for a while, if that is safe
 	End(p *Pool, c *Change) error // what remains to be done when it's complete

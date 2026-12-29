@@ -55,7 +55,7 @@ What to do when a disk fails is in the guide "When something goes wrong".
 
 Later, in the pool's menu: "Add drives …", "Replace a drive …", "Remove a drive …", "Change its protection …", and a scrub, which finds silent corruption and repairs it from the second copy.
 
-Scrub (Btrfs and ZFS pools) and TRIM (pools on SSDs) also run by themselves: Settings, Disk settings, Pools, or Settings, Schedules. **Perform disk scrub** is every 30 days at first (never, every week, two weeks, 30 or 90 days). **Enable SSD TRIM** tells SSDs which space is free, every week at first (never, daily, weekly, every 30 days). **After** is the time from which both may begin, within three hours; 03:00 at first.
+Scrub (Btrfs and ZFS pools) and TRIM (pools on SSDs) also run by themselves: Settings, Disk settings, Pools, or Settings, Schedules. **Perform disk scrub** is every 30 days at first (never, every week, two weeks, 30 or 90 days). **Enable SSD TRIM** tells SSDs which space is free, every week at first (never, daily, weekly, every 30 days). **Also encrypted pools** is on at first: somebody who has the drive could then see how full it is, but no files. It counts from the next opening of a pool on, such as after a restart. **After** is the time from which both may begin, within three hours; 03:00 at first.
 
 Without an array, Main and the status line say "Pools started" or "Pools stopped", and there is no Start button: open or close each pool from its menu.
 

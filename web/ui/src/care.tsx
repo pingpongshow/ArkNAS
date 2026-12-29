@@ -59,7 +59,8 @@ export function MoverPart({ x, put }: Care) {
 }
 
 export const ScrubPart = ({ x, put }: Care) => <div class="two"><Field label="Perform disk scrub" help="Btrfs and ZFS pools. Finds and repairs silent corruption from a second copy."><Select value={String(x.pools.scrub_days)} set={v => put({ pools: { scrub_days: +v } })} of={[["0", word("never")], ["7", "every week"], ["14", "every two weeks"], ["30", "every 30 days"], ["90", "every 90 days"]]} /></Field><FromPart x={x} put={put} /></div>;
-export const TrimPart = ({ x, put }: Care) => <div class="two"><Field label="Enable SSD TRIM" help="It keeps them fast, and they last longer."><Select value={String(x.pools.trim_days)} set={v => put({ pools: { trim_days: +v } })} of={[["0", word("never")], ["1", "every day"], ["7", "every week"], ["30", "every 30 days"]]} /></Field><FromPart x={x} put={put} /></div>;
+export const TrimPart = ({ x, put }: Care) => <div class="stack"><div class="two"><Field label="Enable SSD TRIM" help="It keeps them fast, and they last longer."><Select value={String(x.pools.trim_days)} set={v => put({ pools: { trim_days: +v } })} of={[["0", word("never")], ["1", "every day"], ["7", "every week"], ["30", "every 30 days"]]} /></Field><FromPart x={x} put={put} /></div>
+  {x.pools.trim_days > 0 && <Check on={!x.pools.trim_not_encrypted} set={on => put({ pools: { trim_not_encrypted: !on } })} help="Somebody who has the drive could see how full it is, but no files. Counts from the next opening of a pool on.">Also encrypted pools</Check>}</div>;
 export const FromPart = ({ x, put }: Care) => <Field label="After" help="Both begin within three hours after this time."><Time value={x.pools.from} set={from => put({ pools: { from } })} /></Field>;
 
 export const TestPart = ({ x, put }: Care) => <div class="two">

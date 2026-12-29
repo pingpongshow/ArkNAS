@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { ago, bytes, call, capital, degrees, sentence, span, useGet, when, lasting, spell } from "./api";
 import { ArrayTable, type Do, guarded, kinds, poolState, PoolTable, type Turn, useTotal, useTraffic, type Wish } from "./drives";
 import { Operation } from "./operation";
-import { arrayActs, ArrayChanges, Fact, OneStorage, poolActs, PoolChanges, Used } from "./onestorage";
+import { arrayActs, ArrayChanges, Fact, OneStorage, poolActs, Used } from "./onestorage";
 import { stateOf } from "./main";
 import { ZFSPart } from "./zfs";
 import type * as T from "./types";
@@ -56,7 +56,7 @@ export function Main({ me, path, array, pools, again }: Page) {
     if (!pools) return <p class="soft">Looking at the drives …</p>;
     if (p) {
       const [kind, text] = poolState[p.state] ?? ["", p.state], s = p.scrub?.ended ? p.scrub : undefined, under = "/main/pool:" + encodeURIComponent(p.name);
-      return <><Wrong error={spin.error} /><OneStorage key={p.name} under={under} path={path} name={p.name} acts={change ? poolActs(p, plan, show) : []} changes={<PoolChanges pool={p} />}
+      return <><Wrong error={spin.error} /><OneStorage key={p.name} under={under} path={path} name={p.name} acts={change ? poolActs(p, plan, show) : []}
         facts={<><Fact name="State"><span class={kind}>{capital(text)}</span>{p.work && <div class="soft">{sentence(p.work)}{p.work_percent !== undefined && ` ${p.work_percent}%`}</div>}</Fact><Fact name="Protection">{capital(p.profile && p.filesystem !== "xfs" ? kinds[p.profile] ?? p.profile : "no protection")}</Fact><Fact name="Space used"><Used used={p.used_bytes} all={p.bytes} /></Fact><Fact name="Filesystem">{({ zfs: "ZFS", btrfs: "Btrfs", xfs: "XFS" } as Record<string, string>)[p.filesystem] ?? p.filesystem}</Fact><Fact name="Encryption">{p.encrypted ? "On" : "Off"}</Fact>
           <Fact name="Folder">{p.mounted ? me.role === "admin" ? <Link to={"/tools/files#" + p.mounted}><span class="mono">{p.mounted}</span></Link> : <span class="mono">{p.mounted}</span> : "–"}</Fact><Fact name="Opens with the server">{p.open_at_start ? "Yes" : "No"}</Fact>
           {p.filesystem !== "xfs" && <Fact name="Files last checked">{!s ? "Never" : <>{when(s.ended)}<div class={s.lost ? "bad" : "good"}>{s.lost ? `${s.lost} damaged` : s.fixed_bytes ? `${bytes(s.fixed_bytes)} repaired` : "all right"}</div></>}</Fact>}</>}

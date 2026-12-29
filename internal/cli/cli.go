@@ -119,7 +119,7 @@ Change something. Each command first shows what it would do, and asks.
   settings set [--autostart yes|no] [--writes usual|fast|awake] [--check off|week|month|quarter|year] [--weekday DAY]
       [--day N] [--month N] [--start HH:MM] [--stop-at HH:MM] [--correct yes|no]
       [--sleep MINUTES|never] [--short-test DAYS|never] [--long-test DAYS|never]
-      [--scrub DAYS|never] [--trim DAYS|never] [--pools-at HH:MM] [--full PERCENT]   For pools
+      [--scrub DAYS|never] [--trim DAYS|never] [--trim-encrypted yes|no] [--pools-at HH:MM] [--full PERCENT]   For pools
       [--share-include DISKS | --share-exclude DISKS]   The array's disks that shares may use
       [--mover-every hour|day|WEEKDAY|never] [--mover-at HH:MM]   When files are moved
       [--mover-above PERCENT] [--mover-older DAYS]   Only from pools that are fuller, and only older files
@@ -186,7 +186,7 @@ func parse(a []string) (string, *options, error) {
 		}
 		text := map[string]*string{"--disk": &o.Disk, "--from": &o.From, "--fs": &o.FS, "--erase": &o.Erase, "--slot": &o.Slot, "--old": &o.Old, "--profile": &o.Profile,
 			"--usb": &o.usb, "--helper": &o.helper, "--fingerprint": &o.print}
-		settings := []string{"--autostart", "--writes", "--check", "--weekday", "--day", "--month", "--start", "--stop-at", "--sleep", "--short-test", "--long-test", "--scrub", "--trim", "--pools-at", "--full", "--share-include", "--share-exclude", "--mover-every", "--mover-at", "--mover-above", "--mover-older", "--mover-during-check", "--mover-compare",
+		settings := []string{"--autostart", "--writes", "--check", "--weekday", "--day", "--month", "--start", "--stop-at", "--sleep", "--short-test", "--long-test", "--scrub", "--trim", "--trim-encrypted", "--pools-at", "--full", "--share-include", "--share-exclude", "--mover-every", "--mover-at", "--mover-above", "--mover-older", "--mover-during-check", "--mover-compare",
 			"--primary", "--secondary", "--mover", "--allocation", "--split", "--min-free", "--include", "--exclude", "--comment", "--role", "--shares",
 			"--smb", "--access", "--write", "--read", "--time-machine", "--time-machine-size", "--names", "--nfs", "--nfs-access", "--nfs-write", "--nfs-read", "--nfs-owners", "--nfs-root",
 			"--smb-service", "--workgroup", "--mac", "--discovery", "--nfs-service", "--nfs-3",
@@ -910,7 +910,7 @@ func settings(c *api.Client, set bool, o *options, out io.Writer) error {
 		for k, v := range o.set {
 			var err error
 			yes := v == "yes"
-			if (k == "--autostart" || k == "--correct" || k == "--mover-during-check" || k == "--mover-compare" || k == "--smb-service" || k == "--mac" || k == "--discovery" || k == "--nfs-service" || k == "--nfs-3") && !yes && v != "no" {
+			if (k == "--autostart" || k == "--correct" || k == "--trim-encrypted" || k == "--mover-during-check" || k == "--mover-compare" || k == "--smb-service" || k == "--mac" || k == "--discovery" || k == "--nfs-service" || k == "--nfs-3") && !yes && v != "no" {
 				return fmt.Errorf("%s is yes or no", k)
 			}
 			switch k {
@@ -940,6 +940,8 @@ func settings(c *api.Client, set bool, o *options, out io.Writer) error {
 				s.Pools.Scrub, err = number(v)
 			case "--trim":
 				s.Pools.Trim, err = number(v)
+			case "--trim-encrypted":
+				s.Pools.Hide = !yes
 			case "--pools-at":
 				s.Pools.From, err = api.Clock(v)
 			case "--full":

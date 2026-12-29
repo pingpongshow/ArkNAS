@@ -65,7 +65,7 @@ func (l *Linux) Erase(b *Blank, key luks.Secret) (d Device, err error) {
 		if opened(node) {
 			err = fmt.Errorf("%s is unlocked by something", node)
 		} else if err = luks.Run([]luks.Secret{key}, "luksFormat", "--type", "luks2", "--key-file", "KEY0", "/dev/"+node); err == nil {
-			err = luks.Run([]luks.Secret{key}, "open", "--type", "luks", "--key-file", "KEY0", "/dev/"+node, mapper(node))
+			err = l.unseal(node, key)
 		}
 	}
 	if err != nil {

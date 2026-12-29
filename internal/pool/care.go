@@ -19,12 +19,13 @@ const (
 
 // Care is how pools are looked after. 0 days means never.
 type Care struct {
-	Scrub  int `json:"scrub_days" toml:"scrub_days"`
-	Trim   int `json:"trim_days" toml:"trim_days"`
-	From   int `json:"from" toml:"from_minute"`                                // minutes after midnight, when work may begin by itself
-	Full   int `json:"full_percent" toml:"full_percent"`                       // from here on people are warned
-	Urgent int `json:"urgent_percent" toml:"urgent_percent"`                   // and from here on urgently
-	Memory int `json:"zfs_memory_percent" toml:"zfs_memory_percent,omitempty"` // most that ZFS keeps of files in memory. 0 is its own choice
+	Scrub  int  `json:"scrub_days" toml:"scrub_days"`
+	Trim   int  `json:"trim_days" toml:"trim_days"`
+	From   int  `json:"from" toml:"from_minute"`                                // minutes after midnight, when work may begin by itself
+	Full   int  `json:"full_percent" toml:"full_percent"`                       // from here on people are warned
+	Urgent int  `json:"urgent_percent" toml:"urgent_percent"`                   // and from here on urgently
+	Hide   bool `json:"trim_not_encrypted" toml:"trim_not_encrypted,omitempty"` // encrypted drives aren't told which space is free
+	Memory int  `json:"zfs_memory_percent" toml:"zfs_memory_percent,omitempty"` // most that ZFS keeps of files in memory. 0 is its own choice
 }
 
 // Usual is for people who chose nothing.
@@ -86,6 +87,7 @@ func (m *Manager) SetCare(c Care) {
 	m.mu.Lock()
 	m.care = c
 	m.mu.Unlock()
+	m.h.Hide(c.Hide)
 	if m.Limit != nil {
 		m.Limit(c.Memory)
 	}
@@ -217,10 +219,22 @@ func (m *Manager) planTrim(a Args) (*draft, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !m.h.CanTrim(p) {
+	if !m.h.CanTrim(p) && m.h.Hidden(p) {
+		return nil, &Refused{CmdTrim, p.Name + ": " + m.untold()}
+	} else if !m.h.CanTrim(p) {
 		return nil, &Refused{CmdTrim, p.Name + ": its drives don't support that, or don't need it"}
 	}
 	return &draft{steps: []step{{"Tell the SSDs of " + p.Name + " which space is free", func() error { return m.trim(p) }}}}, nil
+}
+
+// untold is why the SSDs of an encrypted pool aren't told which space is free.
+func (m *Manager) untold() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.care.Hide {
+		return "it's encrypted, and TRIM is off for encrypted pools"
+	}
+	return "it's encrypted, and TRIM works from its next opening on, such as after a restart"
 }
 
 func (m *Manager) trim(p *Pool) error {
@@ -320,6 +334,7 @@ type Upkeep struct {
 	Trims   bool // its drives can be told which space is free
 	TrimAt  time.Time
 	Trimmed time.Time // the last time
+	Untold  string    // why they aren't, although they could be
 }
 
 // Upkeeps says when that comes next. Pools that aren't open or have trouble wait.
@@ -366,6 +381,8 @@ func (m *Manager) Upkeeps() (out []Upkeep, err error) {
 		}
 		if u.Trims {
 			u.TrimAt = next(s.Trimmed, care.Trim)
+		} else if m.h.Hidden(&p.Pool) {
+			u.Untold = m.untold()
 		}
 		out = append(out, u)
 	}

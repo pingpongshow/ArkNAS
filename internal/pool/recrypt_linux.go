@@ -319,7 +319,7 @@ func (l *Linux) Renew(p *Pool, c *Change, key luks.Secret) error {
 	if err := luks.Run([]luks.Secret{key}, "luksFormat", "--type", "luks2", "--key-file", "KEY0", "/dev/"+d.Node); err != nil {
 		return err
 	}
-	if err := luks.Run([]luks.Secret{key}, "open", "--type", "luks", "--key-file", "KEY0", "/dev/"+d.Node, mapper(d.Node)); err != nil {
+	if err := l.unseal(d.Node, key); err != nil {
 		return err
 	}
 	how := "whole"

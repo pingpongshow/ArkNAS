@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -35,8 +36,9 @@ type Linux struct {
 	// FindDrive looks at a drive that could become part of a pool. It may be nil.
 	FindDrive func(serial string) (*Blank, error)
 
-	mu  sync.Mutex
-	zfs map[string]seen // the last detailed look at a ZFS pool
+	hides atomic.Bool // encrypted drives aren't told which space is free
+	mu    sync.Mutex
+	zfs   map[string]seen // the last detailed look at a ZFS pool
 	// When the old drive of a replacement was first seen staying without reason.
 	stays map[string]time.Time
 }
@@ -146,7 +148,7 @@ func (l *Linux) Unlock(p *Pool, key luks.Secret, ro bool) error {
 				return err
 			}
 		}
-		err := recrypt.Open("/dev/"+d.Node, mapper(d.Node), key, ro)
+		err := recrypt.Open("/dev/"+d.Node, mapper(d.Node), key, ro, !l.hides.Load())
 		if err != nil {
 			for _, n := range done {
 				err = errors.Join(err, luks.Run(nil, "close", mapper(n)))

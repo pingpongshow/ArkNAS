@@ -43,9 +43,10 @@ func Test(dev string, key luks.Secret) error {
 }
 
 // Open unlocks a device, also in the middle of a change. What was cut short is put in
-// order by that, unless ro is set.
-func Open(dev, name string, key luks.Secret, ro bool) error {
-	if err := open(dev, name, key, ro); err != nil || ro {
+// order by that, unless ro is set. With trim, the drive can be told which space is free. A
+// disk of the array must never be, because parity would no longer fit.
+func Open(dev, name string, key luks.Secret, ro, trim bool) error {
+	if err := open(dev, name, key, ro, trim); err != nil || ro {
 		return err
 	}
 	// That may have been the last slot. Work can end it as well, so this is no reason to fail.
@@ -53,11 +54,13 @@ func Open(dev, name string, key luks.Secret, ro bool) error {
 	return nil
 }
 
-func open(dev, name string, key luks.Secret, ro bool) error {
+func open(dev, name string, key luks.Secret, ro, trim bool) error {
 	return where(dev, func(h ...string) error {
 		a := []string{"open", "--type", "luks", "--key-file", "KEY0"}
 		if ro {
 			a = append(a, "--readonly")
+		} else if s, _, err := See(dev); trim && err == nil && !s.Moving { // in the middle of a change it waits for the next time
+			a = append(a, "--allow-discards")
 		}
 		a = append(append(a, h...), dev, name)
 		err := luks.Run([]luks.Secret{key}, a...)

@@ -99,6 +99,29 @@ func TestCare(t *testing.T) {
 	}
 	w.ssd = false
 	refuses(t, do(m, CmdTrim, a), "don't support")
+	untold := func(want string) {
+		t.Helper()
+		us, err := m.Upkeeps()
+		must(t, err)
+		if len(us) == 0 || us[0].Trims || us[0].Untold != want {
+			t.Errorf("%q: %+v", want, us)
+		}
+	}
+	untold("")
+	w.hidden = true // it's encrypted, and was opened by an older version
+	refuses(t, do(m, CmdTrim, a), "from its next opening on")
+	untold("it's encrypted, and TRIM works from its next opening on, such as after a restart")
+	care := Usual
+	care.Hide = true
+	m.SetCare(care)
+	if !w.hide {
+		t.Error("the drives are told all the same")
+	}
+	refuses(t, do(m, CmdTrim, a), "off for encrypted")
+	m.SetCare(Usual)
+	if w.hidden = false; w.hide {
+		t.Error("the drives still aren't told")
+	}
 
 	// Space.
 	m.SetCare(Usual)

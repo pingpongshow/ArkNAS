@@ -14,12 +14,12 @@ export type Act = false | undefined | [string, string, () => void, ("danger" | "
 export type Acts = [string, Act[]][];
 export const Fact = ({ name, children }: { name: string; children?: ComponentChildren }) => <div><dt>{name}</dt><dd>{children}</dd></div>;
 
-export function OneStorage({ under, path, name, facts, table, acts, changes, right }: { under: string; path: string[]; name: string; facts: ComponentChildren; table: ComponentChildren; acts: Acts; changes: ComponentChildren; right?: ComponentChildren }) {
-  const [tab, set] = useTab(under, path, ["options", "changes"]);
+export function OneStorage({ under, path, name, facts, table, acts, changes, right }: { under: string; path: string[]; name: string; facts: ComponentChildren; table: ComponentChildren; acts: Acts; changes?: ComponentChildren; right?: ComponentChildren }) {
+  const [tab, set] = useTab(under, path, changes ? ["options", "changes"] : ["options"]);
   const groups = acts.map(([t, l]) => [t, l.filter(Boolean) as Exclude<Act, false | undefined>[]] as const).filter(g => g[1].length);
   return <div class="one">
     <div class="head"><h1><Link to="/main" class="up">Main</Link> <Icon name="right" size={16} /> {name}</h1>{right && <div class="right">{right}</div>}</div>
-    <Tabs label={`Parts of ${name}`} under={under} of={[["", "Overview"], ...(groups.length ? [["options", "Options"]] as [string, string][] : []), ["changes", "Changes"]]} at={tab} set={set} />
+    <Tabs label={`Parts of ${name}`} under={under} of={[["", "Overview"], ...(groups.length ? [["options", "Options"]] as [string, string][] : []), ...(changes ? [["changes", "Changes"]] as [string, string][] : [])]} at={tab} set={set} />
     {tab === "" && <><Card title="Information" icon="info"><dl class="facts">{facts}</dl></Card>{table}</>}
     {tab === "options" && groups.map(([t, l]) => <Card key={t} title={t}><div class="does whole"><dl>{l.map(([n, says, go, kind]) => <div key={n}><dt><button type="button" class={kind ?? ""} onClick={go}>{n}</button></dt><dd>{says}</dd></div>)}</dl></div></Card>)}
     {tab === "changes" && changes}
@@ -53,12 +53,6 @@ export function ArrayChanges({ array }: { array: T.Array }) {
     return { key: String(es[0]!.op), time: es[0]!.time, what: c ? did[c] ?? capital(c) : capital(es[0]!.kind), how: is("failed", "stuck") ? "failed" : is("done", "settled") ? undefined : !i && array.busy ? "runs" : "cut", steps: es.filter(e => e.text && !["failed", "stuck", "doing"].includes(e.kind)).map(e => e.text!), wrong: wrong.join(". ") };
   });
   return <><Changes list={j.data && list} error={j.error} none={word("Nothing has been changed yet.")} /><Checks /></>;
-}
-
-export function PoolChanges({ pool }: { pool: T.Pool }) {
-  const j = useGet<T.PoolEvent[]>("/pools/journal", 10);
-  const list = j.data?.filter(e => e.pool === pool.name).reverse().map((e, i): Change => ({ key: e.time + i, time: e.time, what: e.command ? did[e.command] ?? capital(e.command) : sentence(e.text ?? ""), how: e.error ? "failed" : !e.command || e.ended ? undefined : pool.busy ? "runs" : "cut", steps: e.steps ?? [], wrong: e.error }));
-  return <Changes list={list} error={j.error} none={word("Nothing yet. Changes are listed from ArkNAS 1.4.0 on.")} />;
 }
 
 export const Used = ({ used, all }: { used?: number; all?: number }) => !all ? <>–</> : <>{bytes(used)} of {bytes(all)}<Meter part={(used ?? 0) / all * 100} kind={(used ?? 0) / all > .95 ? "bad" : (used ?? 0) / all > .9 ? "warn" : ""} label="Space used" /></>;

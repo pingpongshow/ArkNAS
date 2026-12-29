@@ -15,37 +15,38 @@ import (
 
 // toy is a computer with pools. Whatever changes a drive while it shouldn't is an error.
 type toy struct {
-	rejoined int
-	t        *testing.T
-	drives   []Drive
-	cfg      []unraidcfg.Pool
-	opened   map[string]string // folder by pool ID
-	looking  string
-	unlocked string // "", "ro" or "rw"
-	inner    fsprobe.Info
-	ours     bool
-	stored   []Saved
-	inUse    bool
-	stuck    int   // how often something still holds the drives after unmounting
-	broken   error // opening fails
-	full     error // the stick can't be written
-	damaged  error
-	plugged  int
-	log      []string
-	fuse     int            // calls until everything stops
-	in       map[int]uint64 // which drives have a label, and their numbers
-	files    map[int]bool   // which drives hold files
-	job      *job
-	profile  string
-	used     uint64
-	ill      Condition
-	keys     map[string][]string // by drive
-	vault    map[string]bool     // every drive is encrypted, and these partitions are unlocked
-	room     Room
-	pass     Pass
-	ssd      bool
-	dirty    bool // shows only when it's looked into
-	copying  int  // looks until the copying of a move has ended; -1 when it was stopped
+	rejoined     int
+	t            *testing.T
+	drives       []Drive
+	cfg          []unraidcfg.Pool
+	opened       map[string]string // folder by pool ID
+	looking      string
+	unlocked     string // "", "ro" or "rw"
+	inner        fsprobe.Info
+	ours         bool
+	stored       []Saved
+	inUse        bool
+	stuck        int   // how often something still holds the drives after unmounting
+	broken       error // opening fails
+	full         error // the stick can't be written
+	damaged      error
+	plugged      int
+	log          []string
+	fuse         int            // calls until everything stops
+	in           map[int]uint64 // which drives have a label, and their numbers
+	files        map[int]bool   // which drives hold files
+	job          *job
+	profile      string
+	used         uint64
+	ill          Condition
+	keys         map[string][]string // by drive
+	vault        map[string]bool     // every drive is encrypted, and these partitions are unlocked
+	room         Room
+	pass         Pass
+	ssd          bool
+	hide, hidden bool
+	dirty        bool // shows only when it's looked into
+	copying      int  // looks until the copying of a move has ended; -1 when it was stopped
 }
 
 const toyKey = "the right key"
@@ -120,6 +121,8 @@ func (w *toy) ScrubStop(*Pool) error {
 func (w *toy) Pass(*Pool) (Pass, error) { return w.pass, nil }
 func (w *toy) Forget(*Pool) error       { w.log = append(w.log, "forget"); return nil }
 func (w *toy) CanTrim(*Pool) bool       { return w.ssd }
+func (w *toy) Hide(on bool)             { w.hide = on }
+func (w *toy) Hidden(*Pool) bool        { return w.hidden }
 func (w *toy) Trim(*Pool) error         { w.log = append(w.log, "trim"); return nil }
 func (w *toy) Rejoin(*Pool) error       { w.rejoined++; return nil }
 func (w *toy) Watch(*Pool) Condition    { return w.ill }

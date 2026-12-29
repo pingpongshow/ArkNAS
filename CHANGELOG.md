@@ -7,6 +7,8 @@
 - **ZFS: the switch "Show Docker's own" is gone.** Docker looks after its datasets itself.
 - **ZFS: "Names of snapshots begin with" is now "Snapshot file prefix".**
 - **Drive information: clearer names:** "Drive runtime", "Transfer errors" and "Drive wear".
+- **TRIM works on encrypted pools.** Until now encryption kept it from the SSDs, although it was switched on. It works from the next opening of a pool on, such as after the restart into this version. Somebody who has a drive could then see how full it is, but no files; "Also encrypted pools" below "Enable SSD TRIM" switches it off.
+- **A pool's page no longer has the tab "Changes".**
 
 ## 1.4.2
 

@@ -156,7 +156,7 @@ func (y *System) open(slot int, k *seen, ro bool) error {
 	}
 	err := ErrLocked
 	for _, key := range y.Keys() {
-		if err = recrypt.Open(device(slot), mapped(slot), key, ro); err == nil {
+		if err = recrypt.Open(device(slot), mapped(slot), key, ro, false); err == nil {
 			y.unknow(slot)
 			if !unlocked(slot) {
 				return errors.New("Linux doesn't show the unlocked disk")

@@ -1,6 +1,8 @@
 package pool
 
 import (
+	"arrayinspect/internal/luks"
+	"arrayinspect/internal/recrypt"
 	"errors"
 	"os"
 	"os/exec"
@@ -130,9 +132,25 @@ func (l *Linux) Forget(p *Pool) error {
 	return err
 }
 
-// trims reports whether a device of a pool can be told about free space.
-func trims(d Device) bool {
-	name := filepath.Base(follow(d.path()))
+// unseal opens a drive that was just encrypted.
+func (l *Linux) unseal(node string, key luks.Secret) error {
+	return recrypt.Open("/dev/"+node, mapper(node), key, false, !l.hides.Load())
+}
+
+// Hide says whether encrypted drives, from their next opening on, aren't told which space is
+// free. Then nobody who has one can see how full it is.
+func (l *Linux) Hide(on bool) { l.hides.Store(on) }
+
+// Hidden reports whether encryption keeps SSDs from being told.
+func (l *Linux) Hidden(p *Pool) bool {
+	return slices.ContainsFunc(p.Devices, func(d Device) bool {
+		return d.Vault && d.Node != "" && !trims(d.path()) && trims("/dev/"+d.Node)
+	})
+}
+
+// trims reports whether a device can be told about free space.
+func trims(path string) bool {
+	name := filepath.Base(follow(path))
 	read := func(f string) string {
 		at := "/sys/class/block/" + name
 		if _, err := os.Stat(at + "/queue"); err != nil {
@@ -152,7 +170,7 @@ func (l *Linux) CanTrim(p *Pool) bool {
 	if err != nil || slices.ContainsFunc(p.Devices, func(d Device) bool { return t[d.Drive] }) {
 		return false
 	}
-	return slices.ContainsFunc(p.Devices, trims)
+	return slices.ContainsFunc(p.Devices, func(d Device) bool { return trims(d.path()) })
 }
 
 func (l *Linux) Trim(p *Pool) error {

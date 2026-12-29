@@ -142,9 +142,9 @@ func (s *Server) upkeep(http.ResponseWriter, *http.Request) (any, error) {
 				}
 				out = append(out, x)
 			}
-			if u.Trims {
+			if u.Trims || u.Untold != "" {
 				trims = true
-				x := Planned{Kind: "trim", Of: u.Name, On: set.Pools.Trim > 0, Days: set.Pools.Trim, Next: u.TrimAt, About: true, Needed: true}
+				x := Planned{Kind: "trim", Of: u.Name, On: set.Pools.Trim > 0, Days: set.Pools.Trim, Next: u.TrimAt, About: true, Needed: true, Why: u.Untold}
 				if !u.Trimmed.IsZero() {
 					x.Last = &LastRan{At: u.Trimmed, State: "done"}
 				}
