@@ -6,6 +6,7 @@
 - **ZFS: each dataset has a button "Settings"** before its limit, in place of the dots at the end of the row. The schedule of its snapshots is in it.
 - **ZFS: the switch "Show Docker's own" is gone.** Docker looks after its datasets itself.
 - **ZFS: "Names of snapshots begin with" is now "Snapshot file prefix".**
+- **Drive information: clearer names:** "Drive runtime", "Transfer errors" and "Drive wear".
 
 ## 1.4.2
 

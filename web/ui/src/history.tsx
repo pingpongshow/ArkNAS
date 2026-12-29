@@ -59,7 +59,7 @@ export function DriveHistory({ id, ssd }: { id: string; ssd: boolean }) {
       {v.notes.length > 0 && <ul class="small">{v.notes.map(n => <li key={n}>{sentence(n)}</li>)}</ul>}
       <table class="small"><thead><tr><th /><th class="n">{word("First")}</th><th class="n">{word("Now")}</th></tr></thead><tbody>{counts.filter(([, a, b]) => a >= 0 || b >= 0).map(([k, a, b]) => <tr key={k}><td>{names[k]}</td><td class="num">{a < 0 ? "–" : number(a)}</td><td class={"num" + (b > a && a >= 0 ? " bad" : "")}>{b < 0 ? "–" : number(b)}</td></tr>)}</tbody></table>
       <Trend title={word("Temperature")} unit="°C" points={series("celsius")} />
-      {ssd && <Trend title={word("Worn")} unit="%" points={series("wear")} />}
+      {ssd && <Trend title={word("Drive wear")} unit="%" points={series("wear")} />}
       {ssd && <Trend title={word("Spare blocks left")} unit="%" points={series("spare")} />}
       {v.points.some(p => p.test) && <table class="small"><tbody>{v.points.filter(p => p.test).slice(-5).reverse().map(p => <tr key={p.time}><td>{day(new Date(p.time))}</td><td>{p.test}</td></tr>)}</tbody></table>}
       {v.why && <p class="small soft">{sentence(v.why)}</p>}</>)}</details>;
