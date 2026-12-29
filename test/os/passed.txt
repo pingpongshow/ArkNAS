@@ -43,7 +43,6 @@ storage-maker c380dd5b6768 2026-12-15
 update-bios f7e1c9a5de4d 2026-12-15
 update-uefi f7e1c9a5de4d 2026-12-15
 storage-takeover ea145eb47366 2026-12-15
-storage-dockerparts c9e91fff4047 2026-12-16
 storage-zdisks 39458787a5ba 2026-12-20
 send 9068d882968f 2026-12-20
 storage-boxsave bdd143339a64 2026-12-20
@@ -69,7 +68,6 @@ failures b819ef109665 2026-12-27
 storage 8efd366e20e0 2026-12-27
 storage-vmmore 11cdb7854b08 2026-12-27
 storage-vms d5eb465b0528 2026-12-27
-storage-care df460831ad27 2026-12-27
 storage-network 6414d89012a9 2026-12-27
 storage-reach 0470fd73483c 2026-12-27
 storage-shares 6414d89012a9 2026-12-27
@@ -94,7 +92,6 @@ storage-names 344f2bd03c43 2026-12-28
 pools 922eca90cdd0 2026-12-28
 storage-adopted b4648158b71d 2026-12-28
 storage-order 734825305804 2026-12-28
-storage-docker f6286909e888 2026-12-28
 storage-plug 431264323d00 2026-12-28
 storage-bundle 5e27c6961cad 2026-12-28
 storage-sources 16c425f63394 2026-12-28
@@ -106,4 +103,7 @@ update-services 6706800636d1 2026-12-28
 storage-homes 92ac49f22ed6 2026-12-28
 storage-pages 1928366b5b6a 2026-12-28
 storage-stranger 54dccd5a8345 2026-12-28
-storage-renew b29164b7f4f2 2026-12-28
+storage-care b1324552f0da 2026-12-28
+storage-renew cd3a6f9e357d 2026-12-28
+storage-docker 266a0bb6efc8 2026-12-28
+storage-dockerparts c2066f433c73 2026-12-28
