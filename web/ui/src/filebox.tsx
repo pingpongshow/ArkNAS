@@ -67,7 +67,7 @@ export function Remove({ paths, close, done }: { paths: string[]; close: () => v
   useEffect(() => { d.go(async () => see(await call<T.FilesBefore>("POST", "/files/before", { from: paths }))); }, []);
   return <Dialog title={paths.length === 1 ? `Remove ${base(paths[0]!)}?` : `Remove these ${number(paths.length)} things?`} close={close} submit={() => d.go(async () => { await call("POST", "/files/jobs", { what: "remove", from: paths }); done(); close(); })}><div class="stack"><Wrong error={d.error} />
     {paths.length > 1 && <ul class="small">{paths.slice(0, 6).map(x => <li key={x}>{base(x)}</li>)}{paths.length > 6 && <li>and {number(paths.length - 6)} more</li>}</ul>}
-    <p>{v ? <>It's {total(v.size)}.</> : <span class="soft">Counting …</span>} Removed files are gone for good. There is no recycle bin.</p>{v && <Uses uses={v.uses} />}
+    <p>{v ? <>It's {total(v.size)}.</> : <span class="soft">Calculating …</span>} Removed files are gone for good. There is no recycle bin.</p>{v && <Uses uses={v.uses} />}
     <footer><button type="button" onClick={close}>Cancel</button><button class="danger" disabled={d.busy}>Remove for good</button></footer></div></Dialog>;
 }
 
@@ -115,7 +115,7 @@ export function Rights({ paths, entry, close, done }: { paths: string[]; entry?:
         <Field label="Group"><Select value={x.group ?? ""} set={group => y({ group })} of={who(n.data?.groups, entry?.group)} /></Field><Field label="may"><Select aria-label="What the group may do" value={x.ours ?? ""} set={ours => y({ ours })} of={[...asNow, ...can]} /></Field>
         <span class="field">Everybody else</span><Field label="may"><Select aria-label="What everybody else may do" value={x.others ?? ""} set={others => y({ others })} of={[...asNow, ...can]} /></Field></div>
       {folder && <Check on={inside} set={deep}>Also everything in {paths.length === 1 ? "this folder" : "these folders"}</Check>}</>}
-    <p class="small">{!v ? why ? "" : "Counting …" : own === "usual" || inside ? <>This is about {total(v.size)}.</> : `This is about ${things(paths)}.`}</p>{v && <Uses uses={v.uses} />}
+    <p class="small">{!v ? why ? "" : "Calculating …" : own === "usual" || inside ? <>This is about {total(v.size)}.</> : `This is about ${things(paths)}.`}</p>{v && <Uses uses={v.uses} />}
     <footer><button type="button" onClick={close}>Cancel</button><button class="main" disabled={d.busy || !v}>{own === "usual" ? "Repair" : "Change"}</button></footer></div></Dialog>;
 }
 

@@ -1,4 +1,5 @@
 {
+ "Calculating its size": "正在计算其大小",
  "1 new bad sector was replaced by the drive": "硬盘替换了 1 个新的坏扇区",
  "1 new error couldn't be corrected by the drive": "硬盘有 1 个新错误无法纠正",
  "1 new transfer error between the drive and the computer": "硬盘与计算机之间有 1 个新的传输错误",
@@ -148,7 +149,6 @@
  "Copying and comparing": "正在复制并比较",
  "Copying parity to {0} has failed: {1}. Nothing was lost, and the old parity disk is as it was. Run \"parity swap --stop\" to go back": "将校验复制到 {0} 失败：{1}。没有丢失任何内容，旧校验盘保持原样。运行“parity swap --stop”即可返回",
  "Copying the files of the volume {0}": "正在复制卷 {0} 的文件",
- "Counting its files": "正在统计其文件",
  "CyberPower with PowerPanel": "使用 PowerPanel 的 CyberPower",
  "CyberPower, older ones": "较旧的 CyberPower",
  "Delete or move files, or add a drive. Programs that keep their files there stop working when it's full": "删除或移走文件，或添加硬盘。在那里保存文件的程序在其满时会停止工作",

@@ -1,4 +1,5 @@
 {
+ "Calculating its size": "Obliczanie jego rozmiaru",
  "1 new bad sector was replaced by the drive": "1 nowy uszkodzony sektor został zastąpiony przez dysk",
  "1 new error couldn't be corrected by the drive": "1 nowy błąd nie mógł zostać skorygowany przez dysk",
  "1 new transfer error between the drive and the computer": "1 nowy błąd transmisji między dyskiem a komputerem",
@@ -148,7 +149,6 @@
  "Copying and comparing": "Kopiowanie i porównywanie",
  "Copying parity to {0} has failed: {1}. Nothing was lost, and the old parity disk is as it was. Run \"parity swap --stop\" to go back": "Kopiowanie parzystości na {0} nie powiodło się: {1}. Nic nie zostało utracone, a stary dysk parzystości jest bez zmian. Uruchom \"parity swap --stop\", aby wrócić",
  "Copying the files of the volume {0}": "Kopiowanie plików woluminu {0}",
- "Counting its files": "Liczenie jego plików",
  "CyberPower with PowerPanel": "CyberPower z PowerPanel",
  "CyberPower, older ones": "CyberPower, starsze modele",
  "Delete or move files, or add a drive. Programs that keep their files there stop working when it's full": "Usuń lub przenieś pliki albo dodaj dysk. Programy przechowujące tam pliki przestaną działać, gdy się zapełni",

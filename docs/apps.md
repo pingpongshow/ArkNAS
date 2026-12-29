@@ -110,7 +110,7 @@ A Compose group has no settings per container, so its containers' pages are set 
 | Container | That of another container, such as a VPN. Both have one address |
 | None | It can't reach anything, and can't be reached |
 
-You make networks under Docker, Networks. Images and volumes, beside it, shows what Docker keeps and what can be removed. The sizes at the top are shown at once from the last count; the server counts again in the background after 2 minutes, or after something was removed.
+You make networks under Docker, Networks. Images and volumes, beside it, shows what Docker keeps and what can be removed. The sizes at the top are shown at once from the last calculation; the server calculates them again in the background after 2 minutes, or after something was removed.
 
 ## Templates
 

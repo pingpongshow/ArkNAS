@@ -15,7 +15,7 @@ import { word } from "./words";
 const here = () => { try { return decodeURIComponent(location.hash.slice(1)) || "/mnt"; } catch { return "/mnt"; } };
 const leadTo = (p: string) => { location.hash = p.split("/").map(encodeURIComponent).join("/"); };
 const keep = (key: string, usual: string) => { try { return localStorage.getItem(key) ?? usual; } catch { return usual; } }, put = (key: string, v: string) => { try { localStorage.setItem(key, v); } catch { /* private window */ } };
-const does: Record<string, (x: string, to: string) => string> = { copy: (x, to) => `Copy ${x} to ${to}`, move: (x, to) => `Move ${x} to ${to}`, back: (x, to) => `Put ${x} back into ${to}`, remove: x => `Remove ${x}`, count: x => `Count ${x}`, look: x => `Look at the rights of ${x}`, repair: x => `Repair the rights of ${x}`, rights: x => `Change the rights of ${x}`, pack: (x, to) => `Pack ${x} into ${to}`, unpack: (x, to) => `Unpack ${x} to ${to}`, twins: x => `Look for files that are there twice in ${x}` };
+const does: Record<string, (x: string, to: string) => string> = { copy: (x, to) => `Copy ${x} to ${to}`, move: (x, to) => `Move ${x} to ${to}`, back: (x, to) => `Put ${x} back into ${to}`, remove: x => `Remove ${x}`, count: x => `Calculate the size of ${x}`, look: x => `Look at the rights of ${x}`, repair: x => `Repair the rights of ${x}`, rights: x => `Change the rights of ${x}`, pack: (x, to) => `Pack ${x} into ${to}`, unpack: (x, to) => `Unpack ${x} to ${to}`, twins: x => `Look for files that are there twice in ${x}` };
 const what = (j: T.FilesJob) => (does[j.undoes ? "back" : j.what] ?? (x => x))(j.from.length === 1 ? called(j.from[0]!) : `${j.from.length} things`, j.to ? brief(j.to) : "");
 const faces: [RegExp, string][] = [[picture, "screens"], [film, "screens"], [music, "wave"], [/\.(zip|rar|7z|tar|gz|tgz|xz|bz2|zst|tzst|txz|tbz2?|cab|cpio)$/i, "archive"], [/\.(iso|img|qcow2|raw)$/i, "disk"], [/\.pdf$/i, "book"]];
 const face = (e: T.FilesEntry, at: string) => e.kind === "folder" ? e.share ? at === "/mnt/user" ? "share" : "disk" : "folder" : e.kind === "link" ? "link" : faces.find(f => f[0].test(e.name))?.[1] ?? "note";
@@ -346,7 +346,7 @@ function About({ path, e, act, tick }: { path: string; e: T.FilesEntry; act: Act
   useEffect(() => { if (tick) g.again(); }, [tick]);
   if (place) return <><h3 class="wraps">{called(path)}</h3><p class="soft small">{path}</p></>;
   return <><div class="face"><Face e={{ ...e, name: base(path) }} at={above(path)} /></div><h3 class="wraps">{base(path)}</h3><Wrong error={g.error ?? d.error} />{v && <Uses uses={v.uses} />}
-    <dl class="facts"><Fact name="Size">{e.kind === "file" ? bytes(e.bytes) : e.kind !== "folder" ? "–" : size ? <Amount size={size} /> : <button type="button" class="link" disabled={d.busy} onClick={() => d.go(async () => see((await call<T.FilesBefore>("POST", "/files/before", { from: [path] })).size))}>{d.busy ? "Counting …" : "Count what is in it"}</button>}</Fact>
+    <dl class="facts"><Fact name="Size">{e.kind === "file" ? bytes(e.bytes) : e.kind !== "folder" ? "–" : size ? <Amount size={size} /> : <button type="button" class="link" disabled={d.busy} onClick={() => d.go(async () => see((await call<T.FilesBefore>("POST", "/files/before", { from: [path] })).size))}>{d.busy ? "Calculating …" : "Calculate"}</button>}</Fact>
       <Fact name="Changed">{when(x.time)}</Fact>{x.to && <Fact name="Leads to">{x.to}</Fact>}{v && v.on.length > 0 && <Fact name="On">{v.on.map(p => called("/mnt/" + p)).join(", ")}</Fact>}
       {v && <><Fact name="Owner">{x.owner}: {inWords(x.mode.slice(0, 3))}</Fact><Fact name="Group">{x.group}: {inWords(x.mode.slice(3, 6))}</Fact><Fact name="Others">{inWords(x.mode.slice(6, 9))}</Fact></>}{!old && <Reach path={path} />}</dl>
     {v && !old && x.kind !== "link" && <button type="button" onClick={() => act.open({ kind: "rights", of: [path], entry: x })}>Owner and rights …</button>}
@@ -355,7 +355,7 @@ function About({ path, e, act, tick }: { path: string; e: T.FilesEntry; act: Act
 
 function Several({ at, list }: { at: string; list: T.FilesEntry[] }) {
   const [size, see] = useState<T.FilesSize>(), d = useDo(), folders = list.some(e => e.kind === "folder");
-  return <><h3>{number(list.length)} chosen</h3><Wrong error={d.error} /><p>{size ? <Amount size={size} /> : <>{bytes(list.reduce((n, e) => n + (e.kind === "file" ? e.bytes : 0), 0))} in files{folders && <>, and what is in the folders. <button type="button" class="link" disabled={d.busy} onClick={() => d.go(async () => see((await call<T.FilesBefore>("POST", "/files/before", { from: list.map(e => join(at, e.name)) })).size))}>{d.busy ? "Counting …" : "Count it"}</button></>}</>}</p></>;
+  return <><h3>{number(list.length)} chosen</h3><Wrong error={d.error} /><p>{size ? <Amount size={size} /> : <>{bytes(list.reduce((n, e) => n + (e.kind === "file" ? e.bytes : 0), 0))} in files{folders && <>, and what is in the folders. <button type="button" class="link" disabled={d.busy} onClick={() => d.go(async () => see((await call<T.FilesBefore>("POST", "/files/before", { from: list.map(e => join(at, e.name)) })).size))}>{d.busy ? "Calculating …" : "Calculate"}</button></>}</>}</p></>;
 }
 
 /** The work in the background. It's asked for more often while something is going on. */

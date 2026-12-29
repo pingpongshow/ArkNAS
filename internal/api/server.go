@@ -140,7 +140,7 @@ func init() { // not a literal, because the last one refers back to it
 		route("POST", "/shares/{name}/rename", "Gives a share another name, with all its files.", NewName{}, Shares{}, "", (*Server).renameShare),
 		route("DELETE", "/shares/{name}", "Removes an empty share. It never deletes a file.", nil, Shares{}, "", (*Server).removeShare),
 		route("POST", "/shares/sizes", "Counts how much room shares take up, one after the other. It wakes sleeping disks. The sizes come with the list of shares.", Measuring{}, Shares{}, "", (*Server).measure),
-		route("POST", "/shares/sizes/stop", "Ends counting.", nil, Shares{}, "", (*Server).endMeasure),
+		route("POST", "/shares/sizes/stop", "Ends calculating the sizes.", nil, Shares{}, "", (*Server).endMeasure),
 		route("POST", "/shares/import", "Reads the share settings of an Unraid system, and says what becomes of them. Only with \"take\" are they saved. Shares that have settings already keep those.", Takeover{}, share.Offer{}, "", (*Server).importShares),
 		route("GET", "/users", "Everybody who may use shares over the network, or the server's pages.", nil, People{}, "", (*Server).users),
 		route("PUT", "/users", "Sets how many characters a password for the pages has at least. Shorter ones stay good until they're changed.", PeopleRules{}, People{}, "", (*Server).setPeopleRules),

@@ -198,7 +198,7 @@ func (m *Manager) Convert(ctx context.Context, dataset, folder string, step func
 	if err := m.quiet(from); err != nil {
 		return err
 	}
-	step("Counting its files", 0, 0)
+	step("Calculating its size", 0, 0)
 	_, size, err := mover.Weigh(ctx, from)
 	if err != nil {
 		return err

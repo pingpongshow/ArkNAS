@@ -1,4 +1,5 @@
 {
+ "Calculating its size": "De grootte wordt berekend",
  "1 new bad sector was replaced by the drive": "1 nieuwe slechte sector is door de schijf vervangen",
  "1 new error couldn't be corrected by the drive": "1 nieuwe fout die de schijf niet kon corrigeren",
  "1 new transfer error between the drive and the computer": "1 nieuwe overdrachtsfout tussen de schijf en de computer",
@@ -148,7 +149,6 @@
  "Copying and comparing": "Kopiëren en vergelijken",
  "Copying parity to {0} has failed: {1}. Nothing was lost, and the old parity disk is as it was. Run \"parity swap --stop\" to go back": "Het kopiëren van de pariteit naar {0} is mislukt: {1}. Er is niets verloren en de oude pariteitsschijf is zoals hij was. Voer \"parity swap --stop\" uit om terug te gaan",
  "Copying the files of the volume {0}": "De bestanden van volume {0} worden gekopieerd",
- "Counting its files": "De bestanden worden geteld",
  "CyberPower with PowerPanel": "CyberPower met PowerPanel",
  "CyberPower, older ones": "CyberPower, oudere modellen",
  "Delete or move files, or add a drive. Programs that keep their files there stop working when it's full": "Verwijder of verplaats bestanden, of voeg een schijf toe. Programma's die daar hun bestanden bewaren, werken niet meer als hij vol is",

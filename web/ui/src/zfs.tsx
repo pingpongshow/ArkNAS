@@ -15,7 +15,7 @@ const kinds: Record<string, string> = { off: "none", lz4: "LZ4 — fast, the usu
 const gb = 1e9, many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
 const says = (r: T.ZfsRule) => [r.hours && many(r.hours, "hour", "hours"), r.days && many(r.days, "day", "days"), r.weeks && many(r.weeks, "week", "weeks"), r.months && many(r.months, "month", "months"), r.years && many(r.years, "year", "years")].filter(Boolean).join(", ");
 
-const steps: Record<string, string> = { "Counting its files": word("Counting its files"), "Copying and comparing": word("Copying and comparing"), "Waiting until nothing is written": word("Waiting until nothing is written"), "Putting the dataset in the folder's place": word("Putting the dataset in the folder's place"), "Removing the old files": word("Removing the old files") };
+const steps: Record<string, string> = { "Calculating its size": word("Calculating its size"), "Copying and comparing": word("Copying and comparing"), "Waiting until nothing is written": word("Waiting until nothing is written"), "Putting the dataset in the folder's place": word("Putting the dataset in the folder's place"), "Removing the old files": word("Removing the old files") };
 type Kind = "new" | "edit" | "rule" | "remove" | "take" | "name" | "folder" | "remind" | "unlock" | "lock" | "free";
 type Box = { kind: Kind; of: T.ZfsDataset; folder?: string };
 

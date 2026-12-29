@@ -1,4 +1,5 @@
 {
+ "Calculating its size": "サイズを計算中",
  "1 new bad sector was replaced by the drive": "ドライブが新たに1個の不良セクターを代替しました",
  "1 new error couldn't be corrected by the drive": "ドライブが訂正できない新しいエラーが1件あります",
  "1 new transfer error between the drive and the computer": "ドライブとコンピューター間で新しい転送エラーが1件あります",
@@ -148,7 +149,6 @@
  "Copying and comparing": "コピーと比較",
  "Copying parity to {0} has failed: {1}. Nothing was lost, and the old parity disk is as it was. Run \"parity swap --stop\" to go back": "{0} へのパリティのコピーに失敗しました: {1}。失われたものはなく、古いパリティディスクは元のままです。戻すには \"parity swap --stop\" を実行してください",
  "Copying the files of the volume {0}": "ボリューム {0} のファイルをコピー中",
- "Counting its files": "ファイル数をカウント中",
  "CyberPower with PowerPanel": "PowerPanel を使う CyberPower",
  "CyberPower, older ones": "CyberPower（旧モデル）",
  "Delete or move files, or add a drive. Programs that keep their files there stop working when it's full": "ファイルを削除または移動するか、ドライブを追加してください。そこにファイルを置くプログラムは、満杯になると動作しなくなります",
