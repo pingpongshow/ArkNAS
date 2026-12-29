@@ -1,6 +1,6 @@
 # Changes
 
-## Next version
+## 1.4.1
 
 - **Home page: widgets go where you like.** Drag them anywhere on the page, also below or beside the apps, and drag a corner to change their size. The arrow keys do it too, and on a phone up and down buttons. Pages arranged before look as they did.
 - **Home page settings show the page as it will be,** with its widgets and what they show now, for the administrator's page and the page for everybody. Widgets are added, moved and removed right in the preview; nothing changes before you apply it.
