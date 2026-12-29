@@ -3433,9 +3433,20 @@ def renew():
     import functools, http.client, http.server, ssl
     p, v, b, pw = start_("renew", []); O = "/out/renew"; good = glob.glob(O + "/*.update")[0]; nv = json.load(open(O + "/manifest.json"))["version"]
     class H(http.server.SimpleHTTPRequestHandler):
-        seen = []
+        seen = []; cut = 0
         def log_message(s, *a): pass
-        def do_GET(s): H.seen.append((s.path, dict(s.headers))); super().do_GET()
+        def do_GET(s):
+            H.seen.append((s.path, dict(s.headers)))
+            if not s.path.endswith(".update"): return super().do_GET()
+            # As GitHub does when a slow stick keeps it waiting: the first answer breaks off. It can go on from anywhere.
+            f = O + s.path; n = os.path.getsize(f); at = int((s.headers.get("Range") or "bytes=0-")[6:-1]); end = n if H.cut else n * 2 // 3
+            s.send_response(206 if at else 200); s.send_header("Content-Length", str(n - at)); s.close_connection = True
+            if at: s.send_header("Content-Range", f"bytes {at}-{n - 1}/{n}")
+            s.end_headers()
+            with open(f, "rb") as x:
+                x.seek(at)
+                while at < end: d = x.read(min(end - at, 1 << 20)); s.wfile.write(d); at += len(d)
+            H.cut = H.cut or at
     port = 5100 + p.v.port % 10; web = http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(H, directory=O)); threading.Thread(target=web.serve_forever, daemon=True).start()
     view = lambda: b("GET", "/system/update", wait=90)[1]
     def send(f, n=None, spoil=False):
@@ -3454,9 +3465,10 @@ def renew():
     s, r = b("POST", "/system/update/stay", wait=120); check(s == 200 and not r.get("next"), f"and can be put off {s} {r}")
     s, r = b("PUT", "/system/settings", {"updates": f"http://10.0.2.2:{port}"}); s2, r = b("POST", "/system/update/look", wait=60); check(s == s2 == 200 and r["found"]["version"] == nv and "better" in r["found"]["notes"], f"a newer version is found at the address {s} {s2} {r}")
     told = json.dumps(H.seen); check(p.v.ssh("hostname") not in told and v("cat /etc/machine-id") not in told and str(first) not in told, f"and nothing was told about this server {H.seen[-1][1]}"); check(poll(lambda: nv in json.dumps(b("GET", "/notices")[1]), 300, 5), "people are told")
-    s, r = b("POST", "/system/update/install"); check(s == 200 and r["busy"], f"it's loaded from there {s} {r}"); check(b("POST", "/system/update/install")[0] == 409, "once at a time"); far = set()
-    def ready(): x = view(); far.add(x.get("percent", 0)); return not x.get("busy") and x
+    s, r = b("POST", "/system/update/install"); check(s == 200 and r["busy"], f"it's loaded from there {s} {r}"); check(b("POST", "/system/update/install")[0] == 409, "once at a time"); far, does = set(), set()
+    def ready(): x = view(); far.add(x.get("percent", 0)); does.add(x.get("busy")); return not x.get("busy") and x
     x = poll(ready, 900, 2); check(x and x.get("next") and not x.get("why") and max(far) > 0, f"it's ready {x} {sorted(far)[:12]}")
+    asked = [h.get("Range") for q, h in H.seen if q.endswith(".update")]; check(asked == [None, f"bytes={H.cut}-"] and "checking what was written" in does, f"the connection broke, and it went on from there {asked} {does}")
     def again():
         nonlocal b
         s, r = b("POST", "/system/restart"); time.sleep(25); p.v.up(900); p.ready()
