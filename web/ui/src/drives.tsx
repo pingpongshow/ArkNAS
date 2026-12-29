@@ -101,7 +101,7 @@ export function ArrayTable({ array, pools, d, can, plan, look, show, change, tur
         !s.parity && ask("disk check", "Check its filesystem"), !s.parity && ask("disk repair", "Repair its filesystem …"),
         !s.parity && !s.mounted && can("disk repair") && ["Repair it, and give up its last changes …", () => plan({ title: `Repair ${s.name}, and give up its last changes`, ask: { command: "disk repair", slot: s.name, discard: true } })],
         !s.parity && !s.filesystem && can("disk format") && ["Prepare it for files …", () => show({ kind: "format", slot: s })],
-        !s.parity && !s.encrypted && !!s.mounted && can("disk encrypt") && ["Encrypt it with everything on it …", () => show({ kind: "disk encrypt", slot: s })], !s.parity && !!s.encrypted && !!s.mounted && ask("disk decrypt", "Take its encryption away …"),
+        !s.parity && !s.encrypted && !!s.mounted && can("disk encrypt") && ["Encrypt it with everything on it …", () => show({ kind: "disk encrypt", slot: s })], !s.parity && !!s.encrypted && !!s.mounted && ask("disk decrypt", "Remove drive encryption …"),
         !s.parity && can("disk remove") && ["Empty it and take it out …", () => plan({ title: `Empty ${s.name} and take it out`, ask: { command: "disk remove", slot: s.name, erase: s.disk } })],
         !!s.encrypted && ["Save a backup of its header", () => { location.href = "/api/v1/array/header/" + encodeURIComponent(s.name); }],
         can("disk test") && ["Test the drive …", () => plan({ title: `Test the drive of ${s.name}`, yes: "Start the test", ask: { command: "disk test", slot: s.name } })],
@@ -131,12 +131,12 @@ export function PoolTable({ pools, d, plan, look, show, change, turn, flow, tota
       notes={(bad.length > 0 || p.missing.length > 0) && <>{p.missing.length > 0 && <Note kind="bad">Missing: <span class="mono">{p.missing.join(", ")}</span></Note>}{bad.map(x => <Note key={x} kind="warn">{sentence(x)}</Note>)}{p.do && <p class="small">{sentence(p.do)}</p>}</>}
       menu={!change ? [] : [
         open && many && (p.scrub_percent === undefined ? ask("pool scrub", "Check every file") : ask("pool scrub --stop", "End the check")),
-        open && ask("pool trim", "Tell its SSDs which space is free"),
+        open && ask("pool trim", "Run Trim (SSD)"),
         open && many && ["Add drives …", () => show({ kind: "pool add", pool: p })], open && many && ["Replace a drive …", () => show({ kind: "pool replace", pool: p })],
         open && p.filesystem === "btrfs" && p.drives.length > 1 && ["Remove a drive …", () => show({ kind: "pool remove", pool: p })],
         open && p.filesystem === "btrfs" && ["Change its protection …", () => show({ kind: "pool convert", pool: p })],
-        open && (p.encrypted ? ask("pool decrypt", "Take its encryption away …") : ["Encrypt it with everything on it …", () => show({ kind: "pool encrypt", pool: p })]),
-        open && !!p.encrypted && ["Change its passphrase …", () => show({ kind: "pool key", pool: p })],
+        open && (p.encrypted ? ask("pool decrypt", "Remove drive encryption …") : ["Encrypt it with everything on it …", () => show({ kind: "pool encrypt", pool: p })]),
+        open && !!p.encrypted && ["Change encryption passphrase …", () => show({ kind: "pool key", pool: p })],
         open && ask("pool close", "Close it …", "Close"), !open && p.known && ask("pool forget", "Forget it …", "Forget"),
       ]}
       lines={p.drives.map((x, i): Line => { const s = d(x.id), gone = p.missing.includes(x.id); return {

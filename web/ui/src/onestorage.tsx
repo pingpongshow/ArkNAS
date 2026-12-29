@@ -63,14 +63,14 @@ export const poolActs = (p: T.Pool, plan: Do, show: Open): Acts => {
   return [
     ["Care", [
       open && many && (p.scrub_percent === undefined ? ["Check every file", "Reads everything and compares it with its checksums. Damaged files are repaired if there is another copy.", ask("pool scrub", "Check every file")] : ["End the check", "The check that is running stops. Nothing is lost.", ask("pool scrub --stop", "End the check")]),
-      open && ["Trim SSDs", "Tells its SSDs which space is free, so that they stay fast.", ask("pool trim", "Tell its SSDs which space is free")]]],
+      open && ["Trim SSDs", "Tells its SSDs which space is free, so that they stay fast.", ask("pool trim", "Run Trim (SSD)")]]],
     ["Drives", [
       open && many && ["Add drives …", "For more space or more copies.", form("add")],
       open && many && ["Replace a drive …", "For one that is failing, or for a larger one.", form("replace")],
       open && btrfs && p.drives.length > 1 && ["Remove a drive …", "Its files move to the other drives first.", form("remove")],
       open && btrfs && ["Change its protection …", "How many copies of each file there are.", form("convert")]]],
     ["Encryption", [
-      open && (p.encrypted ? ["Remove encryption …", "The files stay. Afterwards, whoever has the drives can read them.", ask("pool decrypt", "Take its encryption away …")] : ["Encrypt …", "With everything on it. Without the passphrase, nobody can read the files any more, not even you.", form("encrypt")]),
+      open && (p.encrypted ? ["Remove encryption …", "The files stay. Afterwards, whoever has the drives can read them.", ask("pool decrypt", "Remove drive encryption …")] : ["Encrypt …", "With everything on it. Without the passphrase, nobody can read the files any more, not even you.", form("encrypt")]),
       open && !!p.encrypted && ["Change passphrase …", "The files stay as they are.", form("key")]]],
     ["Open and close", [
       !open && p.known && ["Open", "Makes its files available again.", () => plan({ title: `Open the pool ${p.name}`, yes: "Open", ask: { command: "pool open", pool: p.name, degraded: p.missing.length > 0 || undefined } }), "main"],
