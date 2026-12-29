@@ -5,6 +5,7 @@
 - **Update OS: a failed check is repeated soon,** after 5 minutes and then less and less often, no longer only the next day. This matters after a restart if the server's DNS, such as Pi-hole, is a container on the server itself. The page says plainly that the name can't be looked up, and when the next try is.
 - **ZFS: each dataset has a button "Settings"** before its limit, in place of the dots at the end of the row. The schedule of its snapshots is in it.
 - **ZFS: the switch "Show Docker's own" is gone.** Docker looks after its datasets itself.
+- **ZFS: "Names of snapshots begin with" is now "Snapshot file prefix".**
 
 ## 1.4.2
 
