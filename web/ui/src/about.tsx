@@ -1,14 +1,10 @@
-// "System information", a window over the page, and the page "About and credits".
+// The page "About and credits".
 import type { Page } from "./main";
 import { useState } from "preact/hooks";
-import { number, span, useGet } from "./api";
+import { useGet } from "./api";
 import type * as T from "./types";
-import { Card, Dialog, go, Link, Note, Text, Wrong } from "./ui";
+import { Card, Link, Text, Wrong } from "./ui";
 import { word } from "./words";
-
-const ghz = (mhz?: number) => mhz ? number(mhz / 1000, 2) + " GHz" : "", gib = (n: number) => number(n / 2 ** 30, n % 2 ** 30 ? 1 : 0) + " GiB";
-const list = (...x: (string | false | undefined | 0)[]) => x.filter(Boolean).join(", ");
-const ways: Record<string, string> = { "balance-rr": word("by turns"), "active-backup": word("one works, the others wait"), "balance-xor": word("by address"), broadcast: word("all send the same"), "802.3ad": word("with the switch (LACP)"), "balance-tlb": word("by load when sending"), "balance-alb": word("by load") };
 
 /** Puts text on the clipboard, also where the page came without HTTPS. */
 export async function copy(text: string, near: Element) {
@@ -16,36 +12,6 @@ export async function copy(text: string, near: Element) {
   const t = document.createElement("textarea");
   t.value = text; t.className = "unseen"; near.append(t); t.select();
   const ok = document.execCommand("copy"); t.remove(); return ok;
-}
-
-export function About({ me, close }: { me: T.Me; close: () => void }) {
-  const g = useGet<T.AboutInfo>("/system/about"), sys = useGet<T.System>("/system"), [open, show] = useState(false), [told, tell] = useState("");
-  const x = g.data, s = sys.data, m = x?.memory;
-  // A line is only there if the computer tells it. The last part of one that isn't for everybody stays out of what is copied.
-  const lines: [string, string, string?][] = x && s ? ([
-    [word("Server"), list(me.server, me.description)],
-    [word("Model"), list(x.maker, x.model)],
-    [word("Motherboard"), list(x.board.maker, x.board.model, x.board.version && word(`version ${x.board.version}`)), x.board.serial && word(`serial number ${x.board.serial}`)],
-    [word("BIOS"), list(x.bios.maker, x.bios.version && word(`version ${x.bios.version}`), x.bios.date)],
-    [word("Processor"), list(x.cpu.model, x.cpu.threads > x.cpu.cores ? word(`${x.cpu.cores} cores, ${x.cpu.threads} threads`) : x.cpu.cores === 1 ? word("1 core") : word(`${x.cpu.cores} cores`), x.cpu.base_mhz && !x.cpu.model?.includes("GHz") && ghz(x.cpu.base_mhz), x.cpu.most_mhz && word(`up to ${ghz(x.cpu.most_mhz)}`))],
-    [word("Virtual machines (HVM)"), x.virtual ? word("On") : word("Off in the BIOS, or the processor can't")],
-    [word("IOMMU"), x.iommu ? word("On") : word("Off")],
-    [word("Caches"), x.cpu.caches.map(c => `L${c.level}${c.kind === "data" ? " " + word("data") : c.kind ? " " + word("instructions") : ""}: ${c.bytes >= 1 << 20 ? Math.round(c.bytes / (1 << 20) * 10) / 10 + " MiB" : c.bytes / 1024 + " KiB"}`).join(", ")],
-    [word("Memory"), list(gib(m!.bytes), m!.kind, m!.ecc && "ECC", m!.most_bytes && word(`up to ${gib(m!.most_bytes)} fit`))],
-    [word("Network"), x.networks.map(c => list(`${c.name}: ${c.bond ? word(`bond of ${(c.of ?? []).join(" + ")}`) + ", " + (ways[c.bond] ?? c.bond) : c.up ? c.mbit ? c.mbit >= 1000 ? c.mbit / 1000 + " Gbit/s" : c.mbit + " Mbit/s" : word("connected") : word("no cable")}`, `MTU ${c.mtu}`)).join("\n")],
-    [word("Kernel"), `Linux ${x.kernel}`],
-    [word("OpenSSL"), x.openssl ?? ""],
-    [word("ArkNAS"), s.version],
-    [word("Uptime"), span((+new Date(s.now) - +new Date(s.booted)) / 1000)],
-  ] as [string, string, string?][]).filter(l => l[1] || l[2]) : [];
-  return <Dialog title="System information" close={close} wide cross>
-    <Wrong error={g.error ?? sys.error} />
-    <dl class="facts about-it">{lines.map(([a, b, c]) => <><dt>{a}</dt><dd>{a === word("Memory") && m!.modules.length > 0 ? <button type="button" class="link" aria-expanded={open} onClick={() => show(!open)}>{b}</button>
-      : a === word("Network") ? <button type="button" class="link" onClick={() => { close(); go("/settings/net"); }}>{b}</button> : b}{c && (b ? ", " : "") + c}
-      {a === word("Memory") && open && <div class="over"><table><thead><tr><th>Slot</th><th>Size</th><th>Kind</th><th>Part</th></tr></thead><tbody>{m!.modules.map((y, i) => <tr key={i}><td>{y.slot || i + 1}</td><td class="num nowrap">{gib(y.bytes)}</td><td class="nowrap">{list(y.kind, y.speed && `${y.speed} MT/s`)}</td><td>{[y.maker, y.part].filter(Boolean).join(" ")}</td></tr>)}</tbody></table>{!!m!.slots && m!.slots > m!.modules.length && <p class="small soft">{m!.slots - m!.modules.length} of {m!.slots} slots are free.</p>}</div>}</dd></>)}</dl>
-    {told && <Note kind={told === "ok" ? "good" : "warn"}>{told === "ok" ? "It's copied, without the serial number." : "The browser doesn't allow copying here."}</Note>}
-    <p class="small soft">Every part, with its slots and what slows it down, is on the page <button type="button" class="link" onClick={() => { close(); go("/tools/hardware"); }}>Hardware</button>.</p>
-    <footer><button type="button" disabled={!lines.length} onClick={async e => tell(await copy(lines.map(l => `${l[0]}: ${l[1].replaceAll("\n", "; ")}`).join("\n"), e.currentTarget.parentElement!) ? "ok" : "no")}>Copy as text</button><button type="button" class="main" onClick={close}>Close</button></footer></Dialog>;
 }
 
 const used: [string, string, string, string, string][] = [ // group, name, what it does here, licence, where it's from

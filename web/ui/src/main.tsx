@@ -10,7 +10,6 @@ import "./care.css";
 import icon from "./icon.svg";
 import { Component, options, render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { About } from "./about";
 import { call, heard, hour, onLeft, span, useGet } from "./api";
 import type * as T from "./types";
 import { everywhere, word } from "./words";
@@ -79,7 +78,7 @@ function Frame({ me, reload }: { me: T.Me; reload: () => void }) {
   useEffect(() => { const f = () => move(location.pathname); addEventListener("popstate", f); return () => removeEventListener("popstate", f); }, []);
   const parts = path.split("/").filter(Boolean).map(p => { try { return decodeURIComponent(p); } catch { return p; } });
   const array = useGet<T.Array>("/array", 3), pools = useGet<T.Pool[]>("/pools", 5);
-  const [power, ask] = useState<"" | "restart" | "shutdown" | "safe">(""), [seek, look] = useState(false), [info, tell] = useState(false), [bell, ring] = useState(false), glass = useRef<HTMLButtonElement>(null), sys = useGet<T.System>("/system", 60), far = useFar(), small = useSmall();
+  const [power, ask] = useState<"" | "restart" | "shutdown" | "safe">(""), [seek, look] = useState(false), [bell, ring] = useState(false), glass = useRef<HTMLButtonElement>(null), sys = useGet<T.System>("/system", 60), far = useFar(), small = useSmall();
   useEffect(() => { const f = (e: Event) => ask((e as CustomEvent).detail); addEventListener("power", f); return () => removeEventListener("power", f); }, []);
   const leave = async () => { await call("POST", "/auth/logout").catch(() => {}); reload(); };
   // Old addresses lead to where the page is now.
@@ -94,9 +93,9 @@ function Frame({ me, reload }: { me: T.Me; reload: () => void }) {
   const [kind, text] = stateOf(array.data, pools.data);
   const again = () => { array.again(); pools.again(); };
   const page: Page = { me, path: parts.slice(1), array: array.data, pools: pools.data, again, reload };
-  const Body = tab?.[2], system = me.can.some(c => c.startsWith("system:"));
+  const Body = tab?.[2];
   // On a phone, these are in a row below the menu of pages.
-  const quick = ([me.terminal && ["script", "Terminal", () => terminal()], me.role === "admin" && ["folder", "Files", () => to("/tools/files")], system && ["info", "System information", () => tell(true)], me.role === "admin" && ["lines", "Log", logs], ["help", "Guides", () => to("/tools/guides")]] as (false | Quick)[]).filter(Boolean) as Quick[];
+  const quick = ([me.terminal && ["script", "Terminal", () => terminal()], me.role === "admin" && ["folder", "Files", () => to("/tools/files")], me.role === "admin" && ["lines", "Log", logs], ["help", "Guides", () => to("/tools/guides")]] as (false | Quick)[]).filter(Boolean) as Quick[];
   return <>
     <button type="button" class="past" onClick={() => document.getElementById("content")?.focus()}>Skip to the content</button>
     <div class="bar"><div class="wrap">
@@ -123,7 +122,6 @@ function Frame({ me, reload }: { me: T.Me; reload: () => void }) {
     <div class="jump">{far.up && <button type="button" aria-label="To the top" title="To the top" onClick={() => scrollTo(0, 0)}><Icon name="up" thick={2.6} /></button>}{far.down && <button type="button" aria-label="To the end" title="To the end" onClick={() => scrollTo(0, document.body.scrollHeight)}><Icon name="down" thick={2.6} /></button>}</div>
     {bell && <Notifications me={me} close={() => ring(false)} />}
     <PopUps />
-    {info && <About me={me} close={() => tell(false)} />}
     {power && <Power what={power} close={() => ask("")} />}
   </>;
 }
