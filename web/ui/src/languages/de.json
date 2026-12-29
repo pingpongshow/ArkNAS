@@ -3943,7 +3943,6 @@
  "Short health tests": "Kurze Gesundheitstests",
  "Short test": "Kurztest",
  "Show": "Anzeigen",
- "Show Docker's own ({0})": "Eigene von Docker anzeigen ({0})",
  "Show a line with totals in Main": "Unter Laufwerke eine Zeile mit Summen zeigen",
  "Show a reminder without a snapshot": "Bei fehlendem Snapshot erinnern",
  "Show all containers": "Alle Container zeigen",

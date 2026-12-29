@@ -3943,7 +3943,6 @@
  "Short health tests": "短时间健康测试",
  "Short test": "短测试",
  "Show": "显示",
- "Show Docker's own ({0})": "显示 Docker 自己的（{0}）",
  "Show a line with totals in Main": "在“主界面”中显示合计行",
  "Show a reminder without a snapshot": "没有快照时显示提醒",
  "Show all containers": "显示所有容器",
