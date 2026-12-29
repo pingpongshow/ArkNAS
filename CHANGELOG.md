@@ -1,6 +1,6 @@
 # Changes
 
-## Next version
+## 1.4.2
 
 - **Update OS: a slow USB stick no longer breaks an update off.** The server waited so long for the stick that GitHub closed the connection, and the page said "Unexpected EOF". Now the stick is written in small steps, and a download that breaks off goes on where it was.
 - **Update OS: the percentage shows what is on the stick,** not what has arrived. Before, it stood at 98 % for a while. After that, the page says that it checks what was written.
