@@ -91,7 +91,7 @@ export function useProof(): [preact.JSX.Element | null, <X>(f: (own?: string) =>
 export type Choosable = false | undefined | "" | "-" | [string, () => void, string?];
 
 /** A button with several things to choose from. */
-export function Menu({ label, items, quiet, dots, face }: { label: string; quiet?: boolean; dots?: boolean; face?: ComponentChildren; items: Choosable[] }) {
+export function Menu({ label, items, quiet, dots, face, says }: { label: string; says?: string; quiet?: boolean; dots?: boolean; face?: ComponentChildren; items: Choosable[] }) {
   const [up, open] = useState(false);
   const box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null), host = useRef<HTMLDivElement | null>(null), fresh = useRef(false);
   const shut = (back: boolean) => { open(false); if (back) button.current?.focus(); };
@@ -136,7 +136,7 @@ export function Menu({ label, items, quiet, dots, face }: { label: string; quiet
   });
   if (!list.length) return face ? <>{face}</> : null;
   return <div class="menu" ref={box}>
-    <button type="button" ref={button} class={face ? "face" : quiet || dots ? "quiet" : ""} aria-label={face || dots ? label : undefined} title={face || dots ? label : undefined} aria-haspopup="menu" aria-expanded={up} onClick={() => { fresh.current = !up; open(!up); }}>{face ?? (dots ? <Icon name="dots" size={18} thick={2.8} /> : `${label} ▾`)}</button>
+    <button type="button" ref={button} class={face ? "face" : quiet || dots ? "quiet" : ""} aria-label={says ?? (face || dots ? label : undefined)} title={says ?? (face || dots ? label : undefined)} aria-haspopup="menu" aria-expanded={up} onClick={() => { fresh.current = !up; open(!up); }}>{face ?? (dots ? <Icon name="dots" size={18} thick={2.8} /> : `${label} ▾`)}</button>
   </div>;
 }
 

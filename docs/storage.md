@@ -121,7 +121,7 @@ Under "Disks and pools" on the same page you can also share a single disk or poo
 
 ![ZFS datasets and snapshots](images/zfs.webp)
 
-Every share on a ZFS pool is a dataset. Tools, ZFS:
+Every share on a ZFS pool is a dataset. Tools, ZFS. The button "Settings" in each row has everything for that dataset:
 
 - **Snapshots** on a schedule ("the last 24 hours, 14 days, 8 weeks"), or by hand. Snapshots you make yourself are never removed by a schedule.
 - **Restore** a whole dataset, or copy single files out of a snapshot.
