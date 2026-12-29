@@ -232,6 +232,70 @@ func (m *Manager) get(ctx context.Context, from, name string) (*http.Response, e
 	return r, nil
 }
 
+// lasting is a file that is loaded while a slow stick is written. If the connection breaks
+// meanwhile, it goes on from there. That it's still the same file is checked by its signature.
+type lasting struct {
+	ctx  context.Context
+	m    *Manager
+	r    *http.Response
+	at   int64
+	bad  int           // how often in a row it broke without anything new
+	wait time.Duration // before it's tried again, and longer each time
+}
+
+func (l *lasting) Read(b []byte) (int, error) {
+	for {
+		n, err := l.r.Body.Read(b)
+		if l.at += int64(n); n > 0 {
+			l.bad = 0
+			if err != io.EOF {
+				err = nil // it comes again with the next read
+			}
+		}
+		if n > 0 || err == nil || err == io.EOF {
+			return n, err
+		}
+		for {
+			if l.bad++; l.bad > 6 || l.ctx.Err() != nil {
+				return 0, err
+			}
+			select {
+			case <-l.ctx.Done():
+				return 0, l.ctx.Err()
+			case <-time.After(l.wait << (l.bad - 1)):
+			}
+			if r, again := l.rest(); r != nil {
+				l.r.Body.Close()
+				l.r = r
+				break
+			} else if !again {
+				return 0, err
+			}
+		}
+	}
+}
+
+// rest asks for what is still missing. Without an answer, again says whether another try may help.
+func (l *lasting) rest() (r *http.Response, again bool) {
+	q := l.r.Request
+	for q.Response != nil { // GitHub leads to an address that is only good for a while
+		q = q.Response.Request
+	}
+	q = q.Clone(l.ctx)
+	q.Header.Set("Range", fmt.Sprintf("bytes=%d-", l.at))
+	r, err := l.m.Client.Do(q)
+	if err != nil {
+		return nil, true
+	}
+	if r.StatusCode == http.StatusPartialContent && strings.HasPrefix(r.Header.Get("Content-Range"), fmt.Sprintf("bytes %d-", l.at)) {
+		return r, true
+	}
+	r.Body.Close()
+	return nil, r.StatusCode >= 500 || r.StatusCode == http.StatusTooManyRequests
+}
+
+func (l *lasting) Close() error { return l.r.Body.Close() }
+
 func found(x *bundle.Manifest) *Found {
 	f := &Found{Copy: Of(x)}
 	for _, y := range x.Files {
@@ -323,15 +387,28 @@ func (m *Manager) New(build int64) *Found {
 	return nil
 }
 
+// What an update is at. arknas-system takes it only as fast as the stick does, so what it took
+// is how far it is. Then it reads the stick again, without saying how far.
+const (
+	writing  = "writing the update to the stick"
+	checking = "checking what was written"
+)
+
 type counted struct {
 	io.Reader
-	m *Manager
+	m   *Manager
+	bad error // it broke off
 }
 
-func (c counted) Read(b []byte) (int, error) {
+func (c *counted) Read(b []byte) (int, error) {
 	n, err := c.Reader.Read(b)
 	c.m.mu.Lock()
-	c.m.done += int64(n)
+	if err != nil && err != io.EOF {
+		c.bad = err
+	}
+	if c.m.done += int64(n); err == io.EOF || c.m.all > 0 && c.m.done >= c.m.all {
+		c.m.busy, c.m.all = checking, 0
+	}
 	c.m.mu.Unlock()
 	return n, err
 }
@@ -341,7 +418,13 @@ func (m *Manager) install(ctx context.Context, r io.Reader, all int64) error {
 	m.mu.Lock()
 	m.all = all
 	m.mu.Unlock()
-	_, err := m.Run(ctx, counted{r, m}, "update", "install", "-")
+	c := &counted{Reader: r, m: m}
+	_, err := m.Run(ctx, c, "update", "install", "-")
+	m.mu.Lock()
+	if err != nil && c.bad != nil { // the program only knows that something is missing
+		err = fmt.Errorf("the update didn't arrive completely, so this version stays. Please try again: %w", c.bad)
+	}
+	m.mu.Unlock()
 	if err == nil {
 		m.keep(ctx)
 		if m.Done != nil {
@@ -353,7 +436,7 @@ func (m *Manager) install(ctx context.Context, r io.Reader, all int64) error {
 
 // File installs an update that somebody sends.
 func (m *Manager) File(ctx context.Context, r io.Reader, all int64) error {
-	if err := m.begin("writing the update to the stick"); err != nil {
+	if err := m.begin(writing); err != nil {
 		return err
 	}
 	return m.end(m.install(ctx, r, all))
@@ -361,7 +444,7 @@ func (m *Manager) File(ctx context.Context, r io.Reader, all int64) error {
 
 // Fetch installs the version that was found. It returns at once; the rest goes on.
 func (m *Manager) Fetch(ctx context.Context) error {
-	if err := m.begin("loading the update and writing it to the stick"); err != nil {
+	if err := m.begin(writing); err != nil {
 		return err
 	}
 	m.mu.Lock()
@@ -376,8 +459,9 @@ func (m *Manager) Fetch(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			defer r.Body.Close()
-			return m.install(ctx, r.Body, f.Bytes)
+			l := &lasting{ctx: ctx, m: m, r: r, wait: time.Second}
+			defer l.Close()
+			return m.install(ctx, l, f.Bytes)
 		}())
 	}()
 	return nil

@@ -10,6 +10,9 @@ import type * as T from "./types";
 import { Card, Choice, Dialog, Field, Link, Meter, Note, Sure, Tag, Text, useDo, Wrong } from "./ui";
 import { word } from "./words";
 
+/** What the server says it's doing. */
+const steps: Record<string, string> = { "writing the update to the stick": word("Writing to the stick"), "checking what was written": word("Checking what was written") };
+
 export function Updates({ me }: Page) {
   const g = useGet<T.UpdateView>("/system/update", 3), d = useDo(), [sent, far] = useState<number>(), [box, ask] = useState<"" | "back" | "restart">(""), [later, plan] = useState(false), [more, open] = useState(false), [too, take] = useState(false), pick = useRef<HTMLInputElement>(null);
   const v = g.data, change = me.role === "admin" && me.can.includes("system:change"), nvidia = useGet<T.ExtraView>(me.role === "admin" ? "/packages/nvidia" : null, 10).data;
@@ -17,7 +20,7 @@ export function Updates({ me }: Page) {
   const go = (what: string) => d.go(async () => { g.set(await call<T.UpdateView>("POST", "/system/update/" + what)); });
   const file = (f?: File) => f && d.go(async () => { far(0); try { g.set(await upload("/system/update/file", f, far) as T.UpdateView); } finally { far(undefined); if (pick.current) pick.current.value = ""; } });
   const sending = sent !== undefined && sent < 100, work = !!v.busy || sent !== undefined, busy = work || d.busy, newer = v.found && v.found.build > v.running.build && v.found.build !== v.other?.build ? v.found : undefined, trial = !!v.trial && !v.confirmed, next = !!v.next && !!v.other, failed = !!v.failed && !!v.other && !next, older = v.other && v.other.build < v.running.build;
-  const state: [string, string, preact.ComponentChildren] = work ? ["arrive", "busy", sending ? "Sending the file" : sentence(v.busy ?? word("checking the file")).replace(/\.$/, "")] : next ? ["restart", "good", <>ArkNAS {v.other!.version} starts at the next restart</>] : trial ? ["clock", "", <>ArkNAS {v.running.version} is being tried</>] : newer ? ["arrive", "good", <>ArkNAS {newer.version} is ready</>] : failed ? ["alert", "warn", <>ArkNAS {v.other!.version} didn't work here</>] : v.from && !v.looked && !v.why ? ["note", "", <>ArkNAS {v.running.version}</>] : ["check", "good", v.from && v.looked ? "Up to date" : <>ArkNAS {v.running.version}</>];
+  const state: [string, string, preact.ComponentChildren] = work ? ["arrive", "busy", sending ? "Sending the file" : steps[v.busy ?? ""] ?? sentence(v.busy ?? word("checking the file")).replace(/\.$/, "")] : next ? ["restart", "good", <>ArkNAS {v.other!.version} starts at the next restart</>] : trial ? ["clock", "", <>ArkNAS {v.running.version} is being tried</>] : newer ? ["arrive", "good", <>ArkNAS {newer.version} is ready</>] : failed ? ["alert", "warn", <>ArkNAS {v.other!.version} didn't work here</>] : v.from && !v.looked && !v.why ? ["note", "", <>ArkNAS {v.running.version}</>] : ["check", "good", v.from && v.looked ? "Up to date" : <>ArkNAS {v.running.version}</>];
   const facts = <dl class="facts"><dt>Current version</dt><dd>{v.running.version} <span class="soft">with Linux {v.running.kernel}</span></dd>
     <dt>New version</dt><dd>{newer ? <><strong>{newer.version}</strong> <span class="soft">with Linux {newer.kernel}, {bytes(newer.bytes)}</span></> : v.looked ? "None" : "–"}</dd>
     <dt>Last check</dt><dd>{v.looked ? ago(v.looked) : "Never"}</dd></dl>;
@@ -25,7 +28,7 @@ export function Updates({ me }: Page) {
   return <>
     <Wrong error={d.error ?? g.error} />
     <section class="card big"><div class={"stateIcon " + state[1]}><Icon name={state[0]} size={34} thick={1.8} /></div><div class="stack"><h2>{state[2]}</h2>
-      {work ? <div class="row"><div class="far"><Meter part={sending ? sent! : v.percent ?? 0} label="Update" /></div><span class="num">{Math.round(sending ? sent! : v.percent ?? 0)} %</span></div>
+      {work ? <>{(sending || v.busy === "writing the update to the stick") && <div class="row"><div class="far"><Meter part={sending ? sent! : v.percent ?? 0} label="Update" /></div><span class="num">{Math.round(sending ? sent! : v.percent ?? 0)} %</span></div>}<p class="small soft">The server doesn't restart by itself.</p></>
         : next ? <><p>Until then everything goes on as before with {v.running.version}. {v.restart ? <strong>The server restarts by itself on {when(v.restart)}.</strong> : "The server doesn't restart by itself."} It's away for about {away}. If the new version doesn't run well, this one comes back.</p>
           {nvidia?.ahead && <Note kind={nvidia.ahead.state === "ready" ? "good" : "warn"}>{nvidia.ahead.state === "ready" ? "The driver for your Nvidia card fits the new version, and is here already." : nvidia.ahead.state === "working" ? "The driver for your Nvidia card is being fetched for the new version. Wait with the restart." : <>The driver for your Nvidia card doesn't fit the new version yet. Containers that use the card don't start until it's there. Look at the page <Link to="/plugins">Plugins</Link>.</>}</Note>}
           {change && <div class="row"><button class="main" onClick={() => ask("restart")}>Restart now …</button>{v.restart ? <button type="button" disabled={busy} onClick={() => d.go(async () => g.set(await call<T.UpdateView>("PUT", "/system/update/restart", { at: "0001-01-01T00:00:00Z" })))}>Don't restart by itself</button> : <button type="button" onClick={() => plan(true)}>Tonight at …</button>}<button type="button" class="quiet" disabled={busy} onClick={() => go("stay")}>Stay with {v.running.version}</button></div>}</>

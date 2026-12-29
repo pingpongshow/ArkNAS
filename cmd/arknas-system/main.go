@@ -965,15 +965,25 @@ func checkSlot(disk, slot string) (*bundle.Manifest, error) {
 	return m, err
 }
 
-type syncFile struct{ *os.File }
-
-func (s syncFile) Close() error {
-	if err := s.Sync(); err != nil {
-		s.File.Close()
-		return err
-	}
-	return s.File.Close()
+// syncFile is a file on the stick. Memory would take a whole update at once, and the stick much
+// longer. So it waits for the stick every few megabytes, and whoever sends the update sees how
+// far it really is.
+type syncFile struct {
+	f    *os.File // not embedded, as io.Copy would write past Write
+	wait int
 }
+
+const syncEvery = 16 << 20
+
+func (s *syncFile) Write(b []byte) (int, error) {
+	n, err := s.f.Write(b)
+	if s.wait += n; err == nil && s.wait >= syncEvery {
+		s.wait, err = 0, s.f.Sync()
+	}
+	return n, err
+}
+
+func (s *syncFile) Close() error { return errors.Join(s.f.Sync(), s.f.Close()) }
 
 func install(file string, older bool) error {
 	t, err := trust()
@@ -1024,7 +1034,7 @@ func install(file string, older bool) error {
 	err = withSlot(disk, slot, true, func(dir string) error {
 		if err := r.Each(func(n string, _ int64) (io.WriteCloser, error) {
 			w, err := os.Create(filepath.Join(dir, n))
-			return syncFile{w}, err
+			return &syncFile{f: w}, err
 		}); err != nil {
 			return err
 		}
@@ -1114,7 +1124,7 @@ func keepSettings() error {
 			return err
 		}
 		_, err = f.Write(b)
-		if err = errors.Join(err, syncFile{f}.Close()); err != nil {
+		if err = errors.Join(err, (&syncFile{f: f}).Close()); err != nil {
 			os.Remove(tmp)
 			return err
 		}

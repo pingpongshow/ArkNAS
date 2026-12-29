@@ -292,7 +292,7 @@ func copyFile(from, to string) error {
 		return err
 	}
 	_, err = io.Copy(z, a)
-	return errors.Join(err, syncFile{z}.Close())
+	return errors.Join(err, (&syncFile{f: z}).Close())
 }
 
 func format(dev, slot string) error {
