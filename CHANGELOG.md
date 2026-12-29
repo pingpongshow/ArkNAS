@@ -6,6 +6,7 @@
 - **Home page settings show the page as it will be,** with its widgets and what they show now, for the administrator's page and the page for everybody. Widgets are added, moved and removed right in the preview; nothing changes before you apply it.
 - **The home page can follow the server's theme:** its colours, light or dark, and the holidays and seasons with their backgrounds, for everybody who opens it.
 - **"Calculate" everywhere:** Files and ZFS also say "Calculate" instead of "Count" where the size of files or folders is worked out, as Shares already did.
+- **Processes:** what belongs to ArkNAS is now called "ArkNAS System".
 
 ## 1.4.0
 
