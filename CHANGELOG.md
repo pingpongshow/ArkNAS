@@ -1,5 +1,11 @@
 # Changes
 
+## Next version
+
+- **Home page: widgets go where you like.** Drag them anywhere on the page, also below or beside the apps, and drag a corner to change their size. The arrow keys do it too, and on a phone up and down buttons. Pages arranged before look as they did.
+- **Home page settings show the page as it will be,** with its widgets and what they show now, for the administrator's page and the page for everybody. Widgets are added, moved and removed right in the preview; nothing changes before you apply it.
+- **The home page can follow the server's theme:** its colours, light or dark, and the holidays and seasons with their backgrounds, for everybody who opens it.
+
 ## 1.4.0
 
 - **The array and each pool have a page of their own.** Click the name on Main. "Overview" shows its state, protection, space, encryption and drives, "Options" everything you can do with it, and "Changes" what was done and whether it worked. That is new for pools, and listed from this version on. "Changes to storage" under Tools and the parity checks on Main have moved there. For programs, `GET /pools/journal` and `arknas pool journal` are new.

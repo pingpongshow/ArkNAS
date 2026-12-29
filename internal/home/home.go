@@ -19,6 +19,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"arrayinspect/internal/docker"
+	"arrayinspect/internal/theme"
 )
 
 // Settings are what the administrator chooses.
@@ -32,6 +33,12 @@ type Settings struct {
 	Apps   []Card   `toml:"app,omitempty" json:"apps"` // in their order, also across groups. Containers that aren't in it come after those that are
 	// Widgets are boxes above the programs, such as the storage or the weather, in their order.
 	Widgets []Widget `toml:"widget,omitempty" json:"widgets"`
+	// Where the programs are on each page. Without a place they're below the widgets.
+	AppsAt       *Spot `toml:"apps_at,omitempty" json:"apps_at,omitempty"`
+	AppsAtPublic *Spot `toml:"apps_at_everyone,omitempty" json:"apps_at_everyone,omitempty"`
+	// ThemeOf is the person whose theme the page has, also for visitors, if it has no look of its
+	// own. Otherwise everybody sees it in their own theme.
+	ThemeOf string `toml:"theme_of,omitempty" json:"theme_of,omitempty"`
 }
 
 // Card is what was decided about one container.
@@ -60,7 +67,7 @@ func (s Settings) valid() error {
 	if err := line(s.Title, "the title", 60); err != nil {
 		return err
 	}
-	if err := s.Look.valid(); err != nil {
+	if err := errors.Join(s.Look.valid(), line(s.ThemeOf, "the name of a person", 100), s.AppsAt.valid(), s.AppsAtPublic.valid()); err != nil {
 		return err
 	}
 	if err := validWidgets(s.Widgets); err != nil {
@@ -111,6 +118,8 @@ type View struct {
 	Look  *Look   `json:"look,omitempty"`
 	// Picture changes with the one that is behind everything. Empty if there is none.
 	Picture string `json:"picture,omitempty"`
+	// Theme is the one that the page follows. It has only what is needed for the colours.
+	Theme *theme.Choice `json:"theme,omitempty"`
 }
 
 // List makes the page from the containers that there are now. Only those that run are on it.

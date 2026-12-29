@@ -30,6 +30,13 @@ type WidgetSeen struct {
 // HomeWidgets are those of one page.
 type HomeWidgets struct {
 	Widgets []WidgetSeen `json:"widgets"`
+	AppsAt  *home.Spot   `json:"apps_at,omitempty"` // where the programs are on this page
+}
+
+// WidgetDraft are widgets that aren't kept yet.
+type WidgetDraft struct {
+	Widgets  []home.Widget `json:"widgets"`
+	Everyone bool          `json:"everyone,omitempty"` // as on the page for everybody
 }
 
 // What the widgets show.
@@ -174,11 +181,37 @@ func (c *widgetCache) get(key string, keep time.Duration, now time.Time, work fu
 // homeWidgets works out a page's widgets. admin is the administrator's page.
 func (s *Server) homeWidgets(ctx context.Context, admin bool) HomeWidgets {
 	x := s.Home.Settings()
+	out := s.lookWidgets(ctx, x.Widgets, admin)
+	if out.AppsAt = x.AppsAtPublic; admin {
+		out.AppsAt = x.AppsAt
+	}
+	return out
+}
+
+// draftWidgets works them out before they're kept. A program is only asked as it was set up:
+// its key must not go to an address that somebody only tries.
+func (s *Server) draftWidgets(ctx context.Context, x WidgetDraft) HomeWidgets {
+	kept := s.Home.Settings().Widgets
+	return s.lookWidgets(ctx, x.Widgets, !x.Everyone, func(w home.Widget) string {
+		if err := w.Valid(); err != nil {
+			return err.Error()
+		}
+		same := func(k home.Widget) bool {
+			return k.ID == w.ID && k.Kind == w.Kind && k.Service == w.Service && k.To == w.To && k.User == w.User
+		}
+		if (w.Kind == "media" || w.Kind == "downloads") && (w.Secret != "" || !slices.ContainsFunc(kept, same)) {
+			return "it's shown after it was saved"
+		}
+		return ""
+	})
+}
+
+func (s *Server) lookWidgets(ctx context.Context, widgets []home.Widget, admin bool, not ...func(home.Widget) string) HomeWidgets {
 	out := HomeWidgets{Widgets: []WidgetSeen{}}
 	now := time.Now()
 	c := s.widgetCache()
 	var wg sync.WaitGroup
-	for _, w := range x.Widgets {
+	for _, w := range widgets {
 		if !w.Shows(admin) {
 			continue
 		}
@@ -189,6 +222,12 @@ func (s *Server) homeWidgets(ctx context.Context, admin bool) HomeWidgets {
 		seen.Widget.Secret = ""
 		out.Widgets = append(out.Widgets, seen)
 		i := len(out.Widgets) - 1
+		for _, f := range not {
+			out.Widgets[i].Why = cmp.Or(out.Widgets[i].Why, f(w))
+		}
+		if out.Widgets[i].Why != "" {
+			continue
+		}
 		if w.Kind == "search" || w.Kind == "bookmarks" || w.Kind == "clock" && !w.Weather {
 			continue
 		}
@@ -573,6 +612,16 @@ func widgetRoutes() []Route {
 				return nil, err
 			}
 			return s.homeWidgets(q.Context(), false), nil
+		}),
+		r("POST", "/home/widgets", "What widgets would show, before they're kept. It changes nothing. Programs that play or download are only asked as they were kept.", Right{Group: "settings", Change: true, Admin: true}, WidgetDraft{}, HomeWidgets{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
+			var x WidgetDraft
+			if err := rest.Read(q, &x); err != nil {
+				return nil, err
+			}
+			if len(x.Widgets) > 40 {
+				return nil, rest.Invalid("at most 40 widgets")
+			}
+			return s.draftWidgets(q.Context(), x), nil
 		}),
 	}
 }

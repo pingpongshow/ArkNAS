@@ -14,13 +14,39 @@ var Kinds = []string{"status", "storage", "load", "network", "apps", "notices", 
 // Services are the programs that the media and downloads widgets can ask.
 var Services = map[string][]string{"media": {"jellyfin", "plex"}, "downloads": {"qbittorrent", "transmission", "sabnzbd"}}
 
-// Widget is one box above the programs. The order of the list is the order on the page.
+// Spot is a place on the page: columns from the left, rows from the top, and the size. The page
+// has 12 columns. A box is as high as what is in it, unless its height is fixed; if it grows,
+// what is below it moves down.
+type Spot struct {
+	X int `toml:"x" json:"x"`
+	Y int `toml:"y" json:"y"`
+	W int `toml:"w" json:"w"`
+	H int `toml:"h" json:"h"`
+	// Fixed keeps the height. What is longer can be scrolled.
+	Fixed bool `toml:"fixed,omitempty" json:"fixed,omitempty"`
+}
+
+// Columns is how many the page has.
+const Columns = 12
+
+func (s *Spot) valid() error {
+	if s != nil && (s.X < 0 || s.Y < 0 || s.Y > 20000 || s.W < 1 || s.H < 1 || s.H > 5000 || s.W > Columns || s.X > Columns-s.W) {
+		return errors.New("a place on the home page is outside of it")
+	}
+	return nil
+}
+
+// Widget is one box on the page. Those without a place come in the order of the list, above the
+// programs.
 type Widget struct {
 	ID       string `toml:"id" json:"id"`
 	Kind     string `toml:"kind" json:"kind"`
 	Admin    bool   `toml:"admin,omitempty" json:"admin,omitempty"`       // on the administrator's page
 	Everyone bool   `toml:"everyone,omitempty" json:"everyone,omitempty"` // on the page for everybody
 	Wide     bool   `toml:"wide,omitempty" json:"wide,omitempty"`
+	// Where it is on the administrator's page, and on the one for everybody.
+	At       *Spot `toml:"at,omitempty" json:"at,omitempty"`
+	AtPublic *Spot `toml:"at_everyone,omitempty" json:"at_everyone,omitempty"`
 	// Details lets the page for everybody show the names in it: of apps, notifications, backups,
 	// drives, what plays and what downloads. Otherwise it says only how many. Addresses, people
 	// and keys are never shown there.
@@ -60,7 +86,7 @@ func (w Widget) valid() error {
 	if w.ID == "" || len(w.ID) > 20 || strings.Trim(w.ID, "abcdefghijklmnopqrstuvwxyz0123456789") != "" {
 		return errors.New("a widget needs a number of its own")
 	}
-	if err := errors.Join(line(w.Place, "the place", 80), line(w.User, "the user", 100), line(w.Engine, "the search address", 300), line(w.To, "the address", 300)); err != nil {
+	if err := errors.Join(line(w.Place, "the place", 80), line(w.User, "the user", 100), line(w.Engine, "the search address", 300), line(w.To, "the address", 300), w.At.valid(), w.AtPublic.valid()); err != nil {
 		return err
 	}
 	switch w.Kind {
@@ -95,6 +121,9 @@ func (w Widget) valid() error {
 	return nil
 }
 
+// Valid says what is wrong with it.
+func (w Widget) Valid() error { return w.valid() }
+
 func validWidgets(ws []Widget) error {
 	if len(ws) > 40 {
 		return errors.New("at most 40 widgets")
@@ -123,5 +152,5 @@ func (w Widget) Shows(admin bool) bool {
 // Plain is the widget without anything that only the administrator may see: what the page for
 // everybody learns of its settings.
 func (w Widget) Plain() Widget {
-	return Widget{ID: w.ID, Kind: w.Kind, Wide: w.Wide, Everyone: true, Place: w.Place, Weather: w.Weather, Engine: w.Engine, Links: w.Links, Service: w.Service}
+	return Widget{ID: w.ID, Kind: w.Kind, Wide: w.Wide, Everyone: true, AtPublic: w.AtPublic, Place: w.Place, Weather: w.Weather, Engine: w.Engine, Links: w.Links, Service: w.Service}
 }

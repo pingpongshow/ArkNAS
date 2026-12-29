@@ -1,8 +1,7 @@
 // How the home page looks: ready-made looks, what they become on the page, and choosing one.
-import { useRef, useState } from "preact/hooks";
-import { Apps } from "./homeparts";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./icons";
-import { built, contrast, mix } from "./look";
+import { built, choice, contrast, mix, values } from "./look";
 import type * as T from "./types";
 import { Check, Field, Select, useDo, Wrong } from "./ui";
 import { word } from "./words";
@@ -54,15 +53,17 @@ async function fit(f: File): Promise<{ file: Blob; shown: string }> {
 export type Back = { file: Blob; shown: string };
 
 /** Chooses a look. The picture is kept here until everything is saved. */
-export function Looks({ value, set, stamp, back, take }: { value?: L; set: (l: L | undefined) => void; stamp?: string; back?: Back; take: (b: Back) => void }) {
+export function Looks({ value, set, own, stamp, back, take }: { value?: L; set: (l: L | undefined, server?: boolean) => void; own?: T.ThemeChoice; stamp?: string; back?: Back; take: (b: Back) => void }) {
   const l = value?.on ? value : undefined, file = useRef<HTMLInputElement>(null), d = useDo(), [over, drag] = useState(false), ch = (y: Partial<L>) => l && set({ ...l, ...y });
   // With a new background, the text takes the colour that is easier to read.
   const ground = (y: Partial<L>) => { if (!l) return; const n = { ...l, ...y }, least = (ink: string) => Math.min(contrast(ink, n.one), n.back === "gradient" && n.two ? contrast(ink, n.two) : 21); set({ ...n, dark: n.back === "picture" ? n.dark : least("#f4f5f5") >= least("#17191a") }); };
   const bring = (f?: File | null) => f && d.go(async () => { take(await fit(f)); if (l) set({ ...l, back: "picture", dim: l.back === "picture" ? l.dim : 35 }); });
-  const picture = back?.shown ?? pictureOf(stamp), warn = l && hard(l);
+  const server = values(own ?? choice()), picture = back?.shown ?? pictureOf(stamp), warn = l && hard(l);
   return <div class="stack">
-    <div class="looks" role="radiogroup" aria-label="Ready-made looks"><button type="button" role="radio" aria-checked={!l} class="plainlook" onClick={() => set(undefined)}><span class="swatch"><i /><i /></span><strong>Theme</strong></button>
+    <div class="looks" role="radiogroup" aria-label="Ready-made looks"><button type="button" role="radio" aria-checked={!l && !!own} class="serverlook" onClick={() => set(undefined, true)}><span class="swatch" style={server}><i /><i /><i /></span><strong>Server's theme</strong></button>
+      <button type="button" role="radio" aria-checked={!l && !own} class="plainlook" onClick={() => set(undefined)}><span class="swatch"><i /><i /></span><strong>Each person's own</strong></button>
       {looks.map(x => { const w = dress(x, ""); return <button key={x.name} type="button" role="radio" aria-checked={l?.name === x.name} onClick={() => set(x)}><span class={"swatch " + w.class} style={w.style}><i /><i /><i /></span><strong>{x.name}</strong></button>; })}</div>
+    {!l && <p class="small soft">{own ? "The page looks like these pages do for you: colours, light or dark, holidays and seasons with their backgrounds. Everybody sees it so, also without signing in." : "Whoever is signed in sees their own theme, and everybody else the Global theme."}</p>}
     {!l ? null : <div class="lookform">
       <Field label="Background"><Select value={l.back} set={b => b === "picture" ? picture ? set({ ...l, back: b, dim: l.dim ?? 35 }) : file.current?.click() : ground({ back: b, two: b === "gradient" ? l.two ?? mix(l.one, l.dark ? "#000000" : l.accent, .35) : l.two })} of={[["colour", "One colour"], ["gradient", "Gradient"], ["picture", "Picture"]]} /></Field>
       {l.back !== "picture" ? <Colour label={l.back === "gradient" ? "From" : "Colour"} value={l.one} set={one => ground({ one })} /> : <Field label="Picture" help="PNG, JPEG, WebP, GIF or AVIF, or drop one here. Location and camera data are removed."><span class={"backpick" + (over ? " over" : "")} onDragOver={e => { e.preventDefault(); drag(true); }} onDragLeave={() => drag(false)} onDrop={e => { e.preventDefault(); drag(false); bring(e.dataTransfer?.files[0]); }}>{picture && <img src={picture} alt="" />}<button type="button" disabled={d.busy} onClick={() => file.current?.click()}><Icon name="arrive" size={16} /> {picture ? "Another one …" : "Choose …"}</button></span></Field>}
@@ -79,8 +80,13 @@ export function Looks({ value, set, stamp, back, take }: { value?: L; set: (l: L
     <input ref={file} type="file" aria-label="Picture" accept="image/*" hidden onChange={e => { bring(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} /></div>;
 }
 
-/** The page as it will be. */
-export function Preview({ look, picture, title, apps }: { look?: L; picture: string; title: string; apps: T.HomeShown[] }) {
-  const w = dress(look, picture), now = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  return <div class={"homeview hearth " + w.class} style={w.style} aria-label={word("Preview of the home page")} inert><div class="viewbar"><strong>{title}</strong><span class="clock">{now}</span></div><div class="greatclock">{now}</div><Apps of={apps} /></div>;
+/** The page as it will be, at its true size and drawn smaller. On a phone it's as on a phone. */
+export function Preview({ look, theme, picture, title, children }: { look?: L; theme?: T.ThemeChoice; picture: string; title: string; children: preact.ComponentChildren }) {
+  const w = dress(look, picture), own = look?.on || !theme ? undefined : values(theme), now = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), out = useRef<HTMLDivElement>(null), page = useRef<HTMLDivElement>(null), [size, set] = useState({ wide: 0, high: 0 });
+  useLayoutEffect(() => {
+    const look = () => set(o => { const wide = out.current!.clientWidth, high = page.current!.offsetHeight; return o.wide === wide && o.high === high ? o : { wide, high }; }), r = new ResizeObserver(look);
+    look(); r.observe(out.current!); r.observe(page.current!); return () => r.disconnect();
+  }, []);
+  const true_ = size.wide < 700 ? size.wide : Math.max(1280, size.wide), k = size.wide ? Math.min(1, size.wide / true_) : 1;
+  return <div ref={out} class="homeframe" style={{ height: size.high * k + "px" }} role="group" aria-label={word("Preview of the home page")}><div ref={page} class={"homeview hearth " + w.class + (own ? " ofserver" : "")} style={{ ...own, ...w.style, width: size.wide ? true_ + "px" : "100%", transform: k < 1 ? `scale(${k})` : "none" }}><div class="viewbar"><strong>{title}</strong><span class="clock">{now}</span></div><div class="greatclock">{now}</div>{children}</div></div>;
 }

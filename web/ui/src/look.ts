@@ -39,8 +39,22 @@ export const patternColour = (t: T.ThemeTheme) => mix(t.colours.page!, t.colours
 /** Windows of their own, such as the terminal, have no picture behind them. */
 const bare = () => /^\/(screen\/|log$|terminal)/.test(location.pathname);
 
+/** The colours and shapes of what somebody uses, as values for a part of a page: the preview of the home page. */
+export function values(c: T.ThemeChoice): Record<string, string> {
+  const t = current(c), style: Record<string, string> = { "--round": (+t.round || 0) + "px", "color-scheme": t.dark ? "dark" : "light" }, p = shapesOf(t, c);
+  for (const [k, v] of Object.entries(t.colours)) if (/^[a-z-]+$/.test(k) && /^#[0-9a-f]{6}$/.test(v)) style["--" + k] = v;
+  const glass = calm.matches ? 0 : Math.min(100, Math.max(0, +t.glass || 0));
+  for (const k of ["--card", "--sunk"]) if (style[k]) { style[k.replace("--", "--solid-")] = style[k]; if (glass) style[k] = `color-mix(in srgb, ${style[k]} ${100 - glass / 2}%, transparent)`; }
+  return { ...style, "--glass": String(glass / 100), "--shine": t.dark ? "28%" : "16%", "--pattern": p || "none" };
+}
+/** The faint shapes behind the page of a holiday's theme. */
+function shapesOf(t: T.ThemeTheme, c: T.ThemeChoice) {
+  const id = (t as { holiday?: string }).holiday;
+  return id && !c.holidays?.no_backgrounds && !still.matches && /^#[0-9a-f]{6}$/.test(t.colours.page ?? "") && /^#[0-9a-f]{6}$/.test(t.colours.accent ?? "") ? `url("${tileOf(id, patternColour(t))}")` : "";
+}
+
 /** Only plain values are set, one by one, so a theme can't bring anything else into the page. */
-export function wear(t: T.ThemeTheme) {
+export function wear(t: T.ThemeTheme, c = now) {
   for (const [k, v] of Object.entries(t.colours)) if (/^[a-z-]+$/.test(k) && /^#[0-9a-f]{6}$/.test(v)) root.style.setProperty("--" + k, v);
   root.style.setProperty("--round", (+t.round || 0) + "px");
   root.style.setProperty("--space", String((+t.space || 100) / 100));
@@ -53,17 +67,21 @@ export function wear(t: T.ThemeTheme) {
   root.dataset.bars = t.bars || "full";
   root.dataset.gauge = now.gauge || "before";
   root.style.setProperty("color-scheme", t.dark ? "dark" : "light");
-  const id = (t as { holiday?: string }).holiday, on = !!id && !now.holidays?.no_backgrounds && !still.matches && !bare() && /^#[0-9a-f]{6}$/.test(t.colours.page ?? "") && /^#[0-9a-f]{6}$/.test(t.colours.accent ?? "");
-  root.style.setProperty("--pattern", on ? `url("${tileOf(id!, patternColour(t))}")` : "none");
-  root.toggleAttribute("data-pattern", on);
+  const p = bare() ? "" : shapesOf(t, c);
+  root.style.setProperty("--pattern", p || "none");
+  root.toggleAttribute("data-pattern", !!p);
 }
 
 const write = () => Object.assign(style, { dates: now.dates || now.everybody?.dates, clock: now.clock || now.everybody?.clock, numbers: now.numbers, degrees: now.degrees, units: now.units });
 write();
+/** The home page can follow the server's theme instead of that of who looks at it. It's remembered, so the page doesn't begin in another one. */
+let led: T.ThemeChoice | undefined;
+export const follow = (c?: T.ThemeChoice) => { led = c; keep(() => localStorage, "home look", c && JSON.stringify(c)); show(); };
+export const followed = (): T.ThemeChoice | undefined => { try { return JSON.parse(kept(() => localStorage, "home look") ?? "null") ?? undefined; } catch { return undefined; } };
 let midnight: ReturnType<typeof setTimeout> | undefined;
 /** Wears the theme, and again after midnight, when a holiday may begin. */
 export const show = () => {
-  wear(current(plain() ? usual : now));
+  const c = plain() ? usual : led ?? now; wear(current(c), c);
   const d = new Date(); clearTimeout(midnight); midnight = setTimeout(show, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - d.getTime() + 1000);
 };
 export function take(c: T.ThemeChoice) { now = c; write(); keep(() => localStorage, "look", JSON.stringify(c)); show(); dispatchEvent(new Event("look")); if (spoken(c) !== language && kept(() => localStorage, "look") === JSON.stringify(c) && !location.search.includes("english")) location.reload(); }

@@ -162,3 +162,39 @@ func TestServices(t *testing.T) {
 		t.Error(w, err)
 	}
 }
+
+// Places are kept for each page, the page for everybody learns only its own, and none is outside.
+func TestSpots(t *testing.T) {
+	b := &Book{File: filepath.Join(t.TempDir(), "home.toml"), Persist: func() error { return nil }}
+	if err := b.Load(); err != nil {
+		t.Fatal(err)
+	}
+	s := b.Settings()
+	s.Widgets = []Widget{{ID: "a", Kind: "status", Admin: true, Everyone: true, At: &Spot{X: 9, Y: 3, W: 3, H: 8, Fixed: true}, AtPublic: &Spot{W: 12, H: 4}}, {ID: "b", Kind: "load", Admin: true}}
+	s.AppsAt, s.ThemeOf = &Spot{W: 9, H: 30}, "anna"
+	if err := b.Set(s); err != nil {
+		t.Fatal(err)
+	}
+	c := &Book{File: b.File, Persist: b.Persist}
+	if err := c.Load(); err != nil {
+		t.Fatal(err)
+	}
+	got := c.Settings()
+	if w := got.Widgets[0]; *w.At != *s.Widgets[0].At || *w.AtPublic != *s.Widgets[0].AtPublic || got.Widgets[1].At != nil || *got.AppsAt != *s.AppsAt || got.AppsAtPublic != nil || got.ThemeOf != "anna" {
+		t.Errorf("%+v", got)
+	}
+	if p := got.Widgets[0].Plain(); p.At != nil || p.AtPublic == nil {
+		t.Errorf("%+v", p)
+	}
+	for _, bad := range []Spot{{X: -1, W: 3, H: 3}, {X: 10, W: 3, H: 3}, {W: 0, H: 3}, {W: 3}, {Y: 1 << 40, W: 3, H: 3}, {X: 1 << 62, W: 1 << 62, H: 1}} {
+		if x := got; true {
+			x.AppsAt = &bad
+			if b.Set(x) == nil {
+				t.Errorf("%+v was taken", bad)
+			}
+			if (Widget{ID: "a", Kind: "status", At: &bad}).Valid() == nil {
+				t.Errorf("%+v was taken for a widget", bad)
+			}
+		}
+	}
+}

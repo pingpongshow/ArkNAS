@@ -1,7 +1,7 @@
-// Widgets of the home page: boxes above the programs, such as the storage or the weather. The
-// administrator chooses them, for each page, and their order.
-import { useEffect, useRef, useState } from "preact/hooks";
-import { ago, bytes, degrees, hour, lasting, number, useGet } from "./api";
+// Widgets of the home page: boxes such as the storage or the weather. The administrator chooses
+// them for each page. homeboard.tsx puts them at their places.
+import { useEffect, useState } from "preact/hooks";
+import { ago, bytes, degrees, hour, lasting, number } from "./api";
 import "./home.css";
 import { Icon } from "./icons";
 import type * as T from "./types";
@@ -70,14 +70,14 @@ function Search({ w, apps }: { w: T.WidgetSeen; apps: T.HomeShown[] }) {
 }
 
 /** What one widget shows. */
-function Body({ w, apps }: { w: T.WidgetSeen; apps: T.HomeShown[] }) {
+export function Body({ w, apps }: { w: T.WidgetSeen; apps: T.HomeShown[] }) {
   const d = w.data as unknown;
   switch (w.kind) {
     case "clock": return <Clock w={w} data={d as Weather | undefined} />;
     case "search": return <Search w={w} apps={apps} />;
     case "bookmarks": return w.links?.length ? <ul class="marks">{w.links.map((l, i) => <li key={i}><a href={l.to} target="_blank" rel="noreferrer">{l.title}</a></li>)}</ul> : <p class="soft small">No bookmarks yet.</p>;
   }
-  if (!d) return w.why ? <p class="soft small">{w.why}</p> : <p class="soft small">Looking …</p>;
+  if (!d) return w.why ? <p class="soft small">{w.why.includes("after it was saved") ? word("Shown once it's saved.") : w.why}</p> : <p class="soft small">Looking …</p>;
   switch (w.kind) {
     case "status": {
       const x = d as Status;
@@ -128,60 +128,12 @@ function Body({ w, apps }: { w: T.WidgetSeen; apps: T.HomeShown[] }) {
   return null;
 }
 
-/** The widgets of a page, if it has any. They ask again every 30 seconds while the page is seen. */
-export function Widgets({ admin, apps }: { admin: boolean; apps: T.HomeShown[] }) {
-  const g = useGet<T.HomeWidgets>(admin ? "/home/widgets?admin=1" : "/home/widgets", 30), l = g.data?.widgets ?? [];
-  if (!l.length) return null;
-  return <section class="widgets" aria-label={word("Widgets")}>{l.map(w => <article key={w.id} class={"widget " + w.kind + (w.wide ? " wide" : "")}><h2>{w.kind === "clock" && w.place && !w.data ? w.place : kindName(w.kind)}</h2><Body w={w} apps={apps} /></article>)}</section>;
-}
-
 let made = 0;
-const fresh = (kind: string, everyone: boolean): T.HomeWidget => ({ id: (Date.now().toString(36) + (made++).toString(36)).slice(-12), kind, admin: !everyone, everyone, wide: kind === "storage" || kind === "media" || kind === "downloads" ? true : undefined, ...(services[kind] ? { service: services[kind]![0]![0] } : {}) });
-
-/** The list of widgets, for one page, to change and put in order. Dragging or the arrows change it. */
-export function WidgetList({ value, set, everyone }: { value: T.HomeWidget[]; set: (l: T.HomeWidget[]) => void; everyone: boolean }) {
-  const mine = value.filter(w => everyone ? w.everyone : w.admin), [edit, open] = useState<string>(), [held, hold] = useState<string>(), [add, choose] = useState("");
-  const latest = useRef(value);
-  latest.current = value;
-  const change = (id: string, y: Partial<T.HomeWidget>) => set(value.map(w => w.id === id ? { ...w, ...y } : w));
-  // puts a widget at another place on this page, also when widgets of the other page are between
-  const move = (id: string, to: number) => {
-    const all = latest.current, here = all.filter(w => everyone ? w.everyone : w.admin), from = here.findIndex(w => w.id === id);
-    if (from < 0 || to < 0 || to >= here.length || to === from) return;
-    const order = here.map(w => w.id); order.splice(from, 1); order.splice(to, 0, id);
-    const slots = all.map((w, i) => here.includes(w) ? i : -1).filter(i => i >= 0), next = [...all];
-    slots.forEach((at, i) => { next[at] = all.find(w => w.id === order[i])!; });
-    latest.current = next;
-    set(next);
-  };
-  const grab = (id: string) => (e: PointerEvent) => {
-    if (e.button) return;
-    e.preventDefault(); hold(id);
-    const box = (e.currentTarget as HTMLElement).closest(".widgetList")!;
-    const on = (m: PointerEvent) => {
-      const over = document.elementFromPoint(m.clientX, m.clientY)?.closest<HTMLElement>("[data-widget]"), list = [...box.querySelectorAll<HTMLElement>("[data-widget]")];
-      if (over && !box.contains(over)) return;
-      if (over && over.dataset.widget !== id) move(id, list.indexOf(over));
-    };
-    const off = () => { hold(undefined); removeEventListener("pointermove", on); removeEventListener("pointerup", off); removeEventListener("pointercancel", off); };
-    addEventListener("pointermove", on); addEventListener("pointerup", off); addEventListener("pointercancel", off);
-  };
-  const keys = (id: string, i: number) => (e: KeyboardEvent) => {
-    const to = e.key === "ArrowUp" ? i - 1 : e.key === "ArrowDown" ? i + 1 : -2;
-    if (to === -2 || e.target !== e.currentTarget) return;
-    e.preventDefault(); move(id, to); requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-widget="${CSS.escape(id)}"]`)?.focus());
-  };
-  const one = value.find(w => w.id === edit);
-  return <div class="widgetList">{mine.length ? <ul class="plainList">{mine.map((w, i) => <li key={w.id} data-widget={w.id} tabIndex={0} class={held === w.id ? "wheld" : ""} onKeyDown={keys(w.id, i)} aria-label={kindName(w.kind) + ", " + word(`place ${i + 1}`)}>
-    <span class="wgrip" onPointerDown={grab(w.id)} title={word("Drag to move it")} aria-hidden="true"><Icon name="grip" size={18} /></span><strong class="wgrow">{kindName(w.kind)}{w.kind === "clock" && w.place ? ": " + w.place : ""}{services[w.kind] ? ": " + (services[w.kind]!.find(s => s[0] === w.service)?.[1] ?? "") : ""}</strong>
-    <span class="does"><button type="button" class="quiet" disabled={!i} aria-label={word("Up")} title={word("Up")} onClick={() => move(w.id, i - 1)}><Icon name="up" size={18} thick={2.2} /></button><button type="button" class="quiet" disabled={i === mine.length - 1} aria-label={word("Down")} title={word("Down")} onClick={() => move(w.id, i + 1)}><Icon name="down" size={18} thick={2.2} /></button>
-      <button type="button" class="quiet" aria-pressed={!!w.wide} onClick={() => change(w.id, { wide: !w.wide || undefined })}>{w.wide ? word("Wide") : word("Small")}</button><button type="button" onClick={() => open(w.id)}>Edit</button></span></li>)}</ul> : <p class="soft small">No widgets on this page.</p>}
-    <div class="row"><Select aria-label={word("Widget to add")} value={add} set={choose} of={[["", word("Add a widget …")], ...kinds]} /><button type="button" disabled={!add} onClick={() => { set([...value, fresh(add, everyone)]); choose(""); }}>Add</button></div>
-    {one && <WidgetEdit of={one} close={() => open(undefined)} done={x => { set(value.map(w => w.id === x.id ? x : w)); open(undefined); }} remove={() => { set(value.filter(w => w.id !== one.id)); open(undefined); }} />}</div>;
-}
+/** A new one, for one of the pages. */
+export const fresh = (kind: string, everyone: boolean): T.HomeWidget => ({ id: (Date.now().toString(36) + (made++).toString(36)).slice(-12), kind, admin: !everyone, everyone, wide: kind === "storage" || kind === "media" || kind === "downloads" ? true : undefined, ...(services[kind] ? { service: services[kind]![0]![0] } : {}) });
 
 /** The settings of one widget. */
-function WidgetEdit({ of, done, close, remove }: { of: T.HomeWidget; done: (w: T.HomeWidget) => void; close: () => void; remove: () => void }) {
+export function WidgetEdit({ of, done, close, remove }: { of: T.HomeWidget; done: (w: T.HomeWidget) => void; close: () => void; remove: () => void }) {
   const [w, set] = useState(of), [lat, sLat] = useState(of.lat ? String(of.lat) : ""), [lon, sLon] = useState(of.lon ? String(of.lon) : ""), [bad, fail] = useState<Error>(), put = (y: Partial<T.HomeWidget>) => set({ ...w, ...y });
   const ok = () => {
     const a = +lat.replace(",", "."), b = +lon.replace(",", ".");

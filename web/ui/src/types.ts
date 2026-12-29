@@ -2643,17 +2643,21 @@ export interface HomeSeen {
   look?: HomeLook;
   picture?: string;
   settings: HomeSettings;
+  theme?: ThemeChoice;
   title: string;
   why?: string;
 }
 
 export interface HomeSettings {
   apps: HomeCard[];
+  apps_at?: HomeSpot;
+  apps_at_everyone?: HomeSpot;
   groups: string[];
   look?: HomeLook;
   on: boolean;
   port: number;
   sign_in?: boolean;
+  theme_of?: string;
   title?: string;
   widgets: HomeWidget[];
 }
@@ -2668,15 +2672,26 @@ export interface HomeShown {
   title: string;
 }
 
+export interface HomeSpot {
+  fixed?: boolean;
+  h: number;
+  w: number;
+  x: number;
+  y: number;
+}
+
 export interface HomeView {
   apps: HomeShown[];
   look?: HomeLook;
   picture?: string;
+  theme?: ThemeChoice;
   title: string;
 }
 
 export interface HomeWidget {
   admin?: boolean;
+  at?: HomeSpot;
+  at_everyone?: HomeSpot;
   details?: boolean;
   engine?: string;
   everyone?: boolean;
@@ -2697,6 +2712,7 @@ export interface HomeWidget {
 }
 
 export interface HomeWidgets {
+  apps_at?: HomeSpot;
   widgets: WidgetSeen[];
 }
 
@@ -5482,8 +5498,15 @@ export interface Which {
   stack: boolean;
 }
 
+export interface WidgetDraft {
+  everyone?: boolean;
+  widgets: HomeWidget[];
+}
+
 export interface WidgetSeen {
   admin?: boolean;
+  at?: HomeSpot;
+  at_everyone?: HomeSpot;
   data?: string;
   details?: boolean;
   engine?: string;

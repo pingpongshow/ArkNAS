@@ -15,6 +15,7 @@ import (
 	"arrayinspect/internal/access"
 	"arrayinspect/internal/home"
 	"arrayinspect/internal/rest"
+	"arrayinspect/internal/theme"
 )
 
 // HomeSeen is the home page as the administrator sees it.
@@ -40,6 +41,8 @@ func (s *Server) home(q *http.Request, all bool) (home.View, error) {
 	v := home.View{Title: x.Title, Apps: []home.Shown{}}
 	if x.Look.On {
 		v.Look = &x.Look
+	} else if x.ThemeOf != "" {
+		v.Theme = followed(s.Themes.Of(x.ThemeOf))
 	}
 	v.Picture = s.backdrop().stamp()
 	if v.Title == "" {
@@ -51,6 +54,17 @@ func (s *Server) home(q *http.Request, all bool) (home.View, error) {
 	}
 	v.Apps = x.List(d.Apps, s.reached(q), all)
 	return v, nil
+}
+
+// followed is what others need of somebody's theme to see the same colours, and nothing else.
+func followed(c theme.Choice) *theme.Choice {
+	x := theme.Choice{Mode: c.Mode, Light: c.Light, Dark: c.Dark, Own: []theme.Theme{}, Holidays: c.Holidays}
+	for _, t := range c.Own {
+		if t.Name == c.Light || t.Name == c.Dark {
+			x.Own = append(x.Own, t)
+		}
+	}
+	return &x
 }
 
 // visitor checks who may see the page that isn't the administrator's.

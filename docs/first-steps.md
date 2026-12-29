@@ -58,13 +58,19 @@ Open Apps, and choose one. Most need nothing more than a folder for your files. 
 
 It has the programs of your house on one page, for everybody at home, without the server's own pages. Switch it on under Settings, Home page. There you also choose its theme, picture and what is on it.
 
+**Server's theme** makes the page look as the server's pages do for you: your colours, light or dark, glass, and the holidays and seasons with their backgrounds, if you use them (Settings, Theme). It follows when you change them, and everybody sees it so, also without signing in. With **Each person's own**, whoever is signed in sees their own theme, and everybody else the Global theme. The others are looks of the home page alone.
+
 Signed in, an administrator sees all apps that have a page, also those that others don't see, in the same look. **Arrange** puts them into groups by dragging (or select one and use the arrow keys); there the eye shows whether everybody sees an app, and containers without a page, such as databases, can be given one. **As others see it** shows the page without signing in.
 
 ![The home page](images/home.webp)
 
 ### Widgets
 
-Above the apps there can be widgets. They're off until you add some, under Settings, Home page, Widgets, or with **Arrange** on the administrator's page. Each page has its own list: the administrator's page and the page for everybody. One widget can be on both. Drag a widget by its handle, or select it and use the arrow keys or the up and down buttons; **Small** or **Wide** sets its size. On a phone they're in one column.
+The page can have widgets. They're off until you add some, under Settings, Home page, **Widgets and preview**, or with **Arrange** on the administrator's page. Each page has its own: the administrator's page and the page for everybody. One widget can be on both (**Edit**).
+
+The preview shows the page as it will be, with what the widgets show now, before you save. Drag a widget to where you like it: above, below or beside the apps, or with space around it. What is in the way moves aside. Drag its lower right corner to change its size; **Fit height** makes it as high as what is in it again. The apps are one box that you can move and make narrower too. Without a mouse, select a widget and use the arrow keys, with Shift for its size. **Arrange automatically** puts everything back in rows above the apps.
+
+On a phone everything is in one column, in the same order. There the up and down buttons move a widget.
 
 | Widget | Shows |
 |---|---|

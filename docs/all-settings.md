@@ -51,7 +51,7 @@ You don't have to change any of this to begin. The usual values are good for mos
 | Theme | Themes, light or dark, language, Format (numbers and dates), and what is shown. Each person has their own. Administrators can make it the Global theme |
 | Notifications | What is told, where to, Schedule and quiet hours, pop-ups. See [Notifications](notifications.md) |
 | Console | Keyboard and screen of the server itself, commands, and terminals in the browser. See [The command line](command-line.md) |
-| Home page | The page for everybody at home, and its theme. Widgets for each page: server status, storage, load, network, apps, notifications, backups, drive health, clock and weather, search, bookmarks, Pi-hole, now playing, downloads |
+| Home page | The page for everybody at home, its theme (also the server's), and a preview in which widgets are put in place. Widgets for each page: server status, storage, load, network, apps, notifications, backups, drive health, clock and weather, search, bookmarks, Pi-hole, now playing, downloads |
 
 Theme has Holiday themes: when they're on, the theme follows the date, with New Year, Valentine's Day, St Patrick's Day, Easter, Halloween, Thanksgiving (US) and the winter holidays, and the seasons in between (northern or southern hemisphere). Each can be left out. With Backgrounds, faint shapes of the holiday or season are behind the pages, and behind the Home page when it has no background of its own. Light or dark stays as chosen, and `?theme=default` still shows the standard look.
 
