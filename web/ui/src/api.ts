@@ -61,16 +61,18 @@ export function useGet<X>(path: string | null, every = 0): Got<X> {
   const [n, count] = useState(0);
   useEffect(() => {
     if (!path) return;
-    let over = false, timer = 0;
+    // In a hidden tab nothing is asked. It's made up for as soon as somebody looks at it.
+    let over = false, timer = 0, missed = false;
     const go = async () => {
-      if (!document.hidden) {
-        try { const x = await call<X>("GET", path); if (!over) { set(() => x); fail(undefined); } }
-        catch (e) { if (!over) fail(e as Refused); }
-      }
+      if (missed = document.hidden) return;
+      try { const x = await call<X>("GET", path); if (!over) { set(() => x); fail(undefined); } }
+      catch (e) { if (!over) fail(e as Refused); }
       if (every && !over) timer = window.setTimeout(go, every * 1000);
     };
+    const seen = () => { if (missed && !document.hidden) go(); };
+    document.addEventListener("visibilitychange", seen);
     go();
-    return () => { over = true; clearTimeout(timer); };
+    return () => { over = true; clearTimeout(timer); document.removeEventListener("visibilitychange", seen); };
   }, [path, n, every]);
   return { data, error, again: () => count(n + 1), set: x => set(() => x) };
 }

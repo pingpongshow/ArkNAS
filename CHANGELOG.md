@@ -11,6 +11,7 @@
 - **A pool's page no longer has the tab "Changes".**
 - **Menu of a pool: clearer names:** "Run Trim (SSD)", "Remove drive encryption …" and "Change encryption passphrase …".
 - **The button "System information" at the top right is gone.** Tools, Hardware shows what the computer is made of.
+- **Pages opened in a background tab load as soon as you switch to them.** Some stayed at "Looking …" before.
 
 ## 1.4.2
 
