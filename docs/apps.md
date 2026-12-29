@@ -112,6 +112,13 @@ A Compose group has no settings per container, so its containers' pages are set 
 
 You make networks under Docker, Networks. Images and volumes, beside it, shows what Docker keeps and what can be removed. The sizes at the top are shown at once from the last calculation; the server calculates them again in the background after 2 minutes, or after something was removed.
 
+**Images that are left over:**
+
+- **Without a name:** they are what is left after an update or a new build. ArkNAS removes them by itself once no container, not even a stopped one, has used them for 5 minutes.
+- **With a name:** they stay until you remove them, because somebody may have kept one to go back to it. When you remove a container or group, "Also delete its image" takes its image along, if nothing else uses it.
+- **"base of …":** a container's image was made from it, so Docker needs it.
+- **Made on this server:** such an image can't be downloaded again. The page says so before it's removed.
+
 ## Templates
 
 A template describes a container, so that others can use it too. You get one from any container: open it, then "What will be run", then "A template". Passwords, addresses and what belongs only to your server are left out.

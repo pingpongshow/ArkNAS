@@ -232,12 +232,14 @@ type Manager struct {
 	after    string               // because this container was started, and the next ones need it
 	abort    context.CancelFunc   // ends what a regular look at everything does just now
 	wake     chan bool
-	run      string             // the run of Docker that was looked at last
-	seen     map[string]bool    // containers that late looked at since the driver is there; only follow uses it
-	quit     map[string]bool    // apps that were ended by somebody, or by Docker because it ended itself
-	icons    map[string]bool    // pictures that somebody chose, by the name of the container
-	pictures map[string]Picture // where they were the last time that somebody looked
-	guesses  map[string]guessed // pages of containers that weren't said, by ID, address and port
+	run      string               // the run of Docker that was looked at last
+	swept    time.Time            // when images without a name were looked for
+	loose    map[string]time.Time // those that nobody uses, and since when; only sweep uses both
+	seen     map[string]bool      // containers that late looked at since the driver is there; only follow uses it
+	quit     map[string]bool      // apps that were ended by somebody, or by Docker because it ended itself
+	icons    map[string]bool      // pictures that somebody chose, by the name of the container
+	pictures map[string]Picture   // where they were the last time that somebody looked
+	guesses  map[string]guessed   // pages of containers that weren't said, by ID, address and port
 	guessing map[string]bool
 
 	spaceMu    sync.Mutex // for what Docker added up last
@@ -678,7 +680,10 @@ func (m *Manager) Tick(ctx context.Context) error {
 		m.state, m.why, m.tries = "running", "", map[string]*tried{}
 		m.mu.Unlock()
 	}
-	return m.follow(ctx)
+	if err := m.follow(ctx); err != nil {
+		return err
+	}
+	return m.sweep(ctx, time.Now())
 }
 
 // noticed decides about the apps that were ended without us. Docker tells the same story when
@@ -1460,8 +1465,15 @@ func (m *Manager) SetApp(was string, a App, by string) (task.Task, error) {
 
 func (m *Manager) appFile(name string) string { return filepath.Join(m.Dir, "apps", name+".toml") }
 
+// RemoveAll removes a container or group like "remove", and the images that only it used.
+const RemoveAll = "remove with images"
+
 // Do starts, stops, restarts, pauses, resumes, updates or removes a container.
 func (m *Manager) Do(ctx context.Context, name, what, by string) (t task.Task, err error) {
+	image := what == RemoveAll
+	if image {
+		what = "remove"
+	}
 	if err := m.up(); err != nil && what != "remove" {
 		return t, err
 	}
@@ -1566,6 +1578,9 @@ func (m *Manager) Do(ctx context.Context, name, what, by string) (t task.Task, e
 				return t, err
 			}
 			m.tidy(ctx, b.Image, "")
+			if image {
+				defer func() { m.unload(context.WithoutCancel(ctx), []string{b.Config.Image}) }()
+			}
 		}
 		if app {
 			if err := m.store(m.appFile(name), nil); err != nil {

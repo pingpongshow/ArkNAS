@@ -2736,8 +2736,11 @@ export interface IdleView {
 }
 
 export interface ImageSeen {
+  base?: string[];
   bytes: number;
+  here?: boolean;
   id: string;
+  loose?: boolean;
   made: string;
   names: string[];
   used: string[];

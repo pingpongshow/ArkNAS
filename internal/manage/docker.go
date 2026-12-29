@@ -1,6 +1,7 @@
 package manage
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -71,7 +72,10 @@ type ImageSeen struct {
 	Names []string  `json:"names"`
 	Bytes int64     `json:"bytes"`
 	Made  time.Time `json:"made"`
-	Used  []string  `json:"used"` // by these containers
+	Used  []string  `json:"used"`            // by these containers
+	Base  []string  `json:"base,omitempty"`  // images that containers use and that are made from this one, so it can't go
+	Loose bool      `json:"loose,omitempty"` // it has no name of its own, so it goes by itself when nobody uses it
+	Here  bool      `json:"here,omitempty"`  // made on this server, so it can't be loaded again
 }
 
 // Letgo asks to end everything that uses some folders, until Back is asked for.
@@ -217,13 +221,13 @@ func dockerRoutes() []Route {
 		}),
 		r("POST", "/docker/apps/{name}/{do}", "Starts, stops, restarts, pauses, resumes or updates a container: start, stop, restart, pause, resume or update.", change, nil, Accepted{}, func(s *Server, _ http.ResponseWriter, q *http.Request, who access.Who) (any, error) {
 			do := q.PathValue("do")
-			if do == "remove" {
+			if strings.HasPrefix(do, "remove") {
 				return nil, rest.Invalid("use DELETE for this")
 			}
 			return accept(s.Docker.Do(context.WithoutCancel(q.Context()), q.PathValue("name"), do, who.Name))
 		}),
-		r("DELETE", "/docker/apps/{name}", "Removes a container and its description. Its folders on the server stay.", change, nil, Accepted{}, func(s *Server, _ http.ResponseWriter, q *http.Request, who access.Who) (any, error) {
-			return accept(s.Docker.Do(context.WithoutCancel(q.Context()), q.PathValue("name"), "remove", who.Name))
+		r("DELETE", "/docker/apps/{name}", "Removes a container and its description. Its folders on the server stay. With ?image=1, its image goes too if nothing else uses it.", change, nil, Accepted{}, func(s *Server, _ http.ResponseWriter, q *http.Request, who access.Who) (any, error) {
+			return accept(s.Docker.Do(context.WithoutCancel(q.Context()), q.PathValue("name"), removal(q), who.Name))
 		}),
 		r("GET", "/docker/apps/{name}/setup", "The setup steps of a program from a list and how they went, what is done in its console afterwards, and the values that the person needs. ?stack=1 for a group.", read, nil, SetupSeen{}, func(s *Server, _ http.ResponseWriter, q *http.Request, who access.Who) (any, error) {
 			return s.setupSeenOf(q.PathValue("name"), q.URL.Query().Get("stack") == "1", who.May("docker", true))
@@ -295,13 +299,13 @@ func dockerRoutes() []Route {
 			return x, refuse(err)
 		}),
 		r("POST", "/docker/stacks/{name}/{do}", "Starts, stops, restarts or updates a group, or makes its programs from their Dockerfiles again: start, stop, restart, update or build.", change, nil, Accepted{}, func(s *Server, _ http.ResponseWriter, q *http.Request, who access.Who) (any, error) {
-			if q.PathValue("do") == "remove" {
+			if strings.HasPrefix(q.PathValue("do"), "remove") {
 				return nil, rest.Invalid("use DELETE for this")
 			}
 			return accept(s.Docker.DoStack(q.PathValue("name"), q.PathValue("do"), who.Name))
 		}),
-		r("DELETE", "/docker/stacks/{name}", "Removes a group with its containers. Folders on the server and Docker's own volumes stay.", change, nil, Accepted{}, func(s *Server, _ http.ResponseWriter, q *http.Request, who access.Who) (any, error) {
-			return accept(s.Docker.DoStack(q.PathValue("name"), "remove", who.Name))
+		r("DELETE", "/docker/stacks/{name}", "Removes a group with its containers. Folders on the server and Docker's own volumes stay. With ?image=1, the images that only it used go too.", change, nil, Accepted{}, func(s *Server, _ http.ResponseWriter, q *http.Request, who access.Who) (any, error) {
+			return accept(s.Docker.DoStack(q.PathValue("name"), removal(q), who.Name))
 		}),
 		r("GET", "/docker/images", "The images on the server, and who uses them.", read, nil, []ImageSeen{}, (*Server).imagesSeen),
 		r("DELETE", "/docker/images/{id}", "Removes an image that nobody uses. With \"unused\", all of those.", change, nil, []ImageSeen{}, (*Server).dropImages),
@@ -449,6 +453,14 @@ func ownAddress(a netip.Addr) bool {
 
 var shared = netip.MustParsePrefix("100.64.0.0/10") // also home networks, such as those of VPNs
 
+// removal is what to do with a container or group that has to go.
+func removal(q *http.Request) string {
+	if q.URL.Query().Get("image") == "1" {
+		return docker.RemoveAll
+	}
+	return "remove"
+}
+
 func (s *Server) imagesSeen(_ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
 	is, err := s.Docker.Engine.Images(q.Context())
 	if err != nil {
@@ -460,7 +472,7 @@ func (s *Server) imagesSeen(_ http.ResponseWriter, q *http.Request, _ access.Who
 	}
 	out := []ImageSeen{}
 	for _, i := range is {
-		x := ImageSeen{ID: i.ID, Names: append([]string{}, i.RepoTags...), Bytes: i.Size, Made: time.Unix(i.Created, 0), Used: []string{}}
+		x := ImageSeen{ID: i.ID, Names: append([]string{}, i.RepoTags...), Bytes: i.Size, Made: time.Unix(i.Created, 0), Used: []string{}, Loose: i.Loose(), Here: len(i.RepoDigests) == 0}
 		if len(x.Names) == 0 {
 			for _, d := range i.RepoDigests {
 				n, _, _ := strings.Cut(d, "@")
@@ -474,8 +486,36 @@ func (s *Server) imagesSeen(_ http.ResponseWriter, q *http.Request, _ access.Who
 		}
 		out = append(out, x)
 	}
-	slices.SortFunc(out, func(a, b ImageSeen) int { return int(min(1, max(-1, b.Bytes-a.Bytes))) })
+	above, err := s.Docker.Engine.Above(q.Context(), is)
+	if err != nil {
+		return nil, refuse(err)
+	}
+	by := map[string]ImageSeen{}
+	for _, x := range out {
+		by[x.ID] = x
+	}
+	for n := range out {
+		for _, id := range above[out[n].ID] {
+			if x := by[id]; len(x.Used) > 0 {
+				out[n].Base = append(out[n].Base, x.name())
+			}
+		}
+		slices.Sort(out[n].Base)
+	}
+	// An image comes before the ones that it's made from, which are never larger.
+	slices.SortStableFunc(out, func(a, b ImageSeen) int {
+		return cmp.Or(cmp.Compare(b.Bytes, a.Bytes), cmp.Compare(len(above[a.ID]), len(above[b.ID])))
+	})
 	return out, nil
+}
+
+// name is what to call it, also if it has none.
+func (x ImageSeen) name() string {
+	if len(x.Names) > 0 {
+		return x.Names[0]
+	}
+	id := strings.TrimPrefix(x.ID, "sha256:")
+	return id[:min(12, len(id))]
 }
 
 func (s *Server) dropImages(w http.ResponseWriter, q *http.Request, who access.Who) (any, error) {
@@ -486,12 +526,15 @@ func (s *Server) dropImages(w http.ResponseWriter, q *http.Request, who access.W
 	id, found := q.PathValue("id"), false
 	var bad []error
 	for _, i := range x.([]ImageSeen) {
-		if i.ID != id && !(id == "unused" && len(i.Used) == 0) {
+		if i.ID != id && !(id == "unused" && len(i.Used) == 0 && len(i.Base) == 0) {
 			continue
 		}
 		found = true
 		if len(i.Used) > 0 {
 			return nil, refuse(errors.New("the image is used by " + strings.Join(i.Used, ", ")))
+		}
+		if len(i.Base) > 0 {
+			return nil, refuse(errors.New("the image is needed, because others are made from it: " + strings.Join(i.Base, ", ")))
 		}
 		if len(i.Names) < 2 {
 			bad = append(bad, s.Docker.Engine.DropImage(q.Context(), i.ID))

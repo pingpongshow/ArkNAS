@@ -28,6 +28,7 @@ type toy struct {
 	t        *testing.T
 	boxes    map[string]*toyBox // by ID
 	images   map[string]string  // what is here, by name
+	left     map[string]bool    // images that lost their name, by ID
 	homemade map[string]bool    // images that were made here, so they come from nowhere
 	there    map[string]string  // what is where images come from
 	ids      int
@@ -106,6 +107,9 @@ func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 		for n, i := range d.images {
 			out = append(out, map[string]any{"Id": i, "RepoTags": []string{n}, "RepoDigests": []string{"x@" + i}})
 		}
+		for i := range d.left {
+			out = append(out, map[string]any{"Id": i, "RepoDigests": []string{"x@" + i}, "Size": 2e9})
+		}
 		for _, b := range d.boxes { // an image without a name stays while it's used
 			out = append(out, map[string]any{"Id": b.Image, "RepoDigests": []string{"x@" + b.Image}})
 		}
@@ -163,6 +167,24 @@ func (d *toy) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 		}
 		d.images[n] = d.there[n]
 		send(map[string]string{"status": "Pull complete", "id": "x"})
+	case parts[0] == "images" && q.Method == "DELETE":
+		n := strings.TrimPrefix(p, "/images/")
+		id := d.images[n]
+		if d.left[n] {
+			id = n
+		}
+		if id == "" {
+			no(404, "no such image")
+			return
+		}
+		for _, b := range d.boxes {
+			if b.Image == id {
+				no(409, "%s is used by %s", n, b.Name)
+				return
+			}
+		}
+		delete(d.images, n)
+		delete(d.left, n)
 	case parts[0] == "images":
 		n := strings.TrimSuffix(strings.TrimPrefix(p, "/images/"), "/json")
 		if d.images[n] == "" {

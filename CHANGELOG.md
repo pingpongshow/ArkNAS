@@ -12,6 +12,9 @@
 - **Menu of a pool: clearer names:** "Run Trim (SSD)", "Remove drive encryption …" and "Change encryption passphrase …".
 - **The button "System information" at the top right is gone.** Tools, Hardware shows what the computer is made of.
 - **Pages opened in a background tab load as soon as you switch to them.** Some stayed at "Looking …" before.
+- **Docker images without a name go by themselves:** what is left after an update or a new build is removed once no container has used it for 5 minutes. Images with a name stay.
+- **An image that others are made from isn't called unused any more.** The page says which ones need it, and "Remove … that aren't used" leaves it alone instead of failing.
+- **Removing a container or group offers to delete its image too,** if nothing else uses it. The page says when an image was made on the server and can't be downloaded again.
 
 ## 1.4.2
 

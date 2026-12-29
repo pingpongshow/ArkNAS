@@ -1,7 +1,7 @@
 // What all pages about containers have in common.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { call, Refused, sentence } from "./api";
+import { bytes, call, Refused, sentence, useGet } from "./api";
 import { Icon } from "./icons";
 import type * as T from "./types";
 import { Check, Dialog, Link, Meter, Note, Select, Sure, Text, Wrong } from "./ui";
@@ -104,9 +104,14 @@ export function LiveLog({ path, file, group: many, tall }: { path: string; file:
 
 /** Asks before a container or a group is removed. */
 export function Removing({ app, group: g, close, done }: { app?: T.DockerSeen; group?: T.DockerStackSeen; close: () => void; done: () => void }) {
+  const v = useGet<T.DockerView>(g ? "/docker" : null), all = useGet<T.ImageSeen[]>("/docker/images"), [too, take] = useState(false);
+  // Those that nothing else uses. One with another name as well stays because of that, so it isn't offered.
+  const own = g ? v.data?.apps.filter(a => a.stack === g.name).map(a => a.name) ?? [] : app ? [app.name] : [], images = all.data?.filter(i => !i.loose && i.names.length === 1 && i.used.length > 0 && i.used.every(u => own.includes(u))) ?? [], here = images.filter(i => i.here).map(i => i.names[0]).join(", ");
+  const offer = images.length > 0 && <div><Check on={too} set={take}>{images.length === 1 ? `Also delete its image (${bytes(images[0]!.bytes)})` : `Also delete its ${images.length} images (${bytes(images.reduce((n, i) => n + i.bytes, 0))})`}</Check>
+    <p class="small soft"><span class="mono" translate={false}>{images.map(i => i.names[0]).join(", ")}</span><br />{here ? images.length === 1 ? "Made on this server, so it can't be downloaded again." : `Made on this server, so they can't be downloaded again: ${here}` : "Downloaded again if needed later."}</p></div>, end = too && images.length > 0 ? "?image=1" : "";
   const kept = <p class="small soft">Its description is kept for a year without its passwords, under <Link to="/apps/removed">Apps, Uninstalled</Link>.</p>;
-  if (g) return <Sure title={`Remove the group ${g.name}?`} yes="Remove it" danger close={close} go={async () => { await call("DELETE", group(g.name)); done(); }}><p>Its containers and its Compose file are removed. Folders on the server and Docker's own volumes stay.</p>{kept}</Sure>;
-  return app ? <Sure title={`Remove ${app.name}?`} yes="Remove it" danger close={close} go={async () => { await call("DELETE", at(app.name)); done(); }}><p>The container and its settings here are removed.</p>{app.folders.length > 0 && <p>These folders stay, with everything in them: <span class="mono small">{app.folders.map(f => f.outside).join(", ")}</span></p>}{(app.app || app.foreign) && kept}</Sure> : null;
+  if (g) return <Sure title={`Remove the group ${g.name}?`} yes="Remove it" danger close={close} go={async () => { await call("DELETE", group(g.name) + end); done(); }}><p>Its containers and its Compose file are removed. Folders on the server and Docker's own volumes stay.</p>{offer}{kept}</Sure>;
+  return app ? <Sure title={`Remove ${app.name}?`} yes="Remove it" danger close={close} go={async () => { await call("DELETE", at(app.name) + end); done(); }}><p>The container and its settings here are removed.</p>{app.folders.length > 0 && <p>These folders stay, with everything in them: <span class="mono small">{app.folders.map(f => f.outside).join(", ")}</span></p>}{offer}{(app.app || app.foreign) && kept}</Sure> : null;
 }
 
 /** Who made an image, and which version it is: "lscr.io/linuxserver/jellyfin:latest" is by linuxserver. */

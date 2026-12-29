@@ -73,7 +73,7 @@ type used struct {
 // StackJob is what a task about a group has to do.
 type StackJob struct {
 	Name string `json:"name"`
-	What string `json:"what"` // "start", "stop", "restart", "update", "build" or "remove"
+	What string `json:"what"` // "start", "stop", "restart", "update", "build", "remove" or RemoveAll
 }
 
 // second is the name of the file with changes, as Compose has it.
@@ -628,7 +628,7 @@ func (m *Manager) DoStack(name, what, by string) (t task.Task, err error) {
 	if _, ok := m.Stack(name); !ok {
 		return t, fmt.Errorf("there is no group %s", name)
 	}
-	if !slices.Contains([]string{"start", "stop", "restart", "update", "build", "remove"}, what) {
+	if !slices.Contains([]string{"start", "stop", "restart", "update", "build", "remove", RemoveAll}, what) {
 		return t, fmt.Errorf("%q isn't possible", what)
 	}
 	if err := m.up(); err != nil {
@@ -676,7 +676,19 @@ func (m *Manager) MakeStack(ctx context.Context, j StackJob, step task.Step) (ba
 	case "stop":
 		_, err := m.compose(ctx, j.Name, dir, say, "stop")
 		return err
-	case "remove":
+	case "remove", RemoveAll:
+		var images []string
+		if j.What == RemoveAll {
+			bs, err := m.Engine.Boxes(ctx)
+			if err != nil {
+				return err
+			}
+			for _, b := range bs {
+				if b.Labels[project] == j.Name {
+					images = append(images, b.Image)
+				}
+			}
+		}
 		if _, err := m.compose(ctx, j.Name, dir, say, "down", "--remove-orphans"); err != nil {
 			return err
 		}
@@ -693,6 +705,9 @@ func (m *Manager) MakeStack(ctx context.Context, j StackJob, step task.Step) (ba
 		delete(m.stacks, j.Name)
 		delete(m.said, j.Name)
 		m.mu.Unlock()
+		if len(images) > 0 {
+			m.unload(ctx, images)
+		}
 		return m.bury(Gone{Name: j.Name, Stack: &old})
 	case "update", "build":
 		u, err := m.judge(ctx, j.Name, dir)
