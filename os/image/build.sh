@@ -37,6 +37,6 @@ fi
 # The builder stays as it is as long as its recipe does, so that this also works without the internet.
 R=$(shasum -a 256 os/image/Dockerfile | cut -c1-16)
 [ "$(docker image inspect -f '{{index .Config.Labels "recipe"}}' arknas-image 2>/dev/null)" = "$R" ] || docker build --platform linux/amd64 -q --label "recipe=$R" -t arknas-image os/image >/dev/null
-docker run --rm --privileged --platform linux/amd64 --env-file os/versions.env ${DEBIAN_SNAPSHOT:+-e DEBIAN_SNAPSHOT="$DEBIAN_SNAPSHOT"} -e UNSIGNED="${UNSIGNED:-}" -e HOLD="${HOLD:-}" -e VERSION="${VERSION:-1.4.3}" -e BUILD="${BUILD:-1801460000}" \
+docker run --rm --privileged --platform linux/amd64 --env-file os/versions.env ${DEBIAN_SNAPSHOT:+-e DEBIAN_SNAPSHOT="$DEBIAN_SNAPSHOT"} -e UNSIGNED="${UNSIGNED:-}" -e HOLD="${HOLD:-}" -e VERSION="${VERSION:-1.4.4}" -e BUILD="${BUILD:-1801470000}" \
   -e ZFS="${ZFS:-1}" -e BREAK="${BREAK:-}" -e NAME="$NAME" -e EXTRA_ARGS="${EXTRA_ARGS:-}" -v "${WORK:-arknas-image}":/work -v "$PWD/out/os":/out -v "$PWD/os":/os:ro \
   "$@" -v "$PWD/LICENSE":/LICENSE:ro -v "$PWD/internal/stick/copy_linux.go":/start-drivers:ro arknas-image bash /os/image/inside.sh

@@ -9,6 +9,7 @@ APPS = {
     "apps/one.toml": 'title = "One"\nkind = "Media"\nabout = "One."\n[app]\nimage = "127.0.0.1:5000/web:latest"\noptions = "--init"\n[[app.devices]]\noutside = "/dev/dri"\n[[app.variables]]\nname = "MODE"\nvalue = "slow"\n',
     "apps/two.toml": 'title = "Two"\nkind = "Media"\nabout = "Two."\n[group]\nno_page = true\nenv = "TZ={zone}\\n"\ncompose = """\nservices:\n  web:\n    image: 127.0.0.1:5000/web:latest\n    environment: [\\"TZ=${TZ}\\"]\n  sound:\n    image: 127.0.0.1:5000/web:latest\n"""\n',
     "gpu.toml": '[[one]]\ncard = "nvidia"\n[[one]]\ncard = "amd"\nimage = "127.0.0.1:5000/webrocm:latest"\ncompute = true\nvalues = { MODE = "fast" }\n[[two]]\ncard = "amd"\n[two.containers.web]\n[two.containers.sound]\nimage = "127.0.0.1:5000/webrocm:latest"\ncompute = true\n',
+    "gpu-images.toml": '[[image]]\nnames = ["127.0.0.1:5000/other"]\n[[image.gpu]]\ncard = "amd"\n',
 }
 
 
@@ -16,7 +17,7 @@ def gpus(g):
     for k in ("Images", "check", "must", "poll", "start_", "sh", "FAULTS"): globals()[k] = g[k]
     p, v, b, pw = start_("gpus", [("DRIVEA", 4000)])
     sh(f"tar -C {p.dir} -cf /tmp/gpu-{os.getpid()}.tar config"); p.v.put(f"/tmp/gpu-{os.getpid()}.tar", "/run/config.tar"); v("tar -C /run -xf /run/config.tar"); must(p.do("array import --from /run/config")); must(p.do("array start")); must(p.do("pool create cache --disk DRIVEA --erase DRIVEA --fs btrfs"))
-    reg = Images(p); reg.make("web", "one"); reg.make("webrocm", "rocm")
+    reg = Images(p); reg.make("web", "one"); reg.make("webrocm", "rocm"); reg.make("other", "other")
     v(f"systemd-run -q --unit reg systemd-socket-activate -l 127.0.0.1:5000 /usr/lib/systemd/systemd-socket-proxyd 10.0.2.2:{reg.port}; sleep 1")
     for n in ("appdata", "system"): b("PUT", "/shares/" + n, {"name": n, "placement": {"primary": "pool:cache"}})
     b("PUT", "/docker/settings", {"enabled": True, "pool": "cache"}); check(poll(lambda: b("GET", "/docker")[1].get("state") == "running", 120), "Docker runs")
@@ -56,6 +57,16 @@ def gpus(g):
     y = poll(lambda: (lambda y: y if y["id"] != x["id"] and y["runs"] else None)(of("one")), 60) or of("one")
     check(not r and y["image"] == "web:latest" and not y["devices"] and not y["groups"] and "MODE=slow" in y["env"], f"nothing is left of the card {r} {y}")
 
+    # Containers that weren't made from a list: known by their image, and by gpu-images.toml
+    s, c = b("GET", "/docker/gpus?from=&image=127.0.0.1:5000/web"); check(s == 200 and [o["card"] for o in c["options"]] == ["nvidia", "amd"] and c["image"].endswith("/web:latest"), f"an image of the list has its choice {s} {c}")
+    s, d = b("GET", "/docker/gpus?image=127.0.0.1:5000/other"); check(s == 200 and [(o["card"], o["ready"]) for o in d["options"]] == [("amd", True)], f"another image that the list knows too {s} {d}")
+    s, d = b("GET", "/docker/gpus?image=127.0.0.1:5000/unknown"); check(s == 200 and d["options"] == [], f"and one that it doesn't know has none {s} {d}")
+    mine = {"name": "mine", "image": "127.0.0.1:5000/web:latest", "network": "bridge", "restart": "never", "start": False, "options": "--init --gpus=all"}
+    r = done(b("PUT", "/docker/apps", {"app": mine})); seen = lambda n: next((x for x in b("GET", "/docker")[1]["apps"] if x["name"] == n), {}); q = seen("mine")
+    check("Nvidia" in r and q.get("lacks_card") == "nvidia", f"one for Nvidia's card says that there is none {r} {q}")
+    o = {k: w for k, w in c["options"][1].items() if k not in ("note", "have", "ready")}; r = done(b("PUT", "/docker/apps", {"app": {**mine, "image": o["image"], "gpu": o}, "was": "mine" if q else ""})); done(b("POST", "/docker/apps/mine/start")); x = poll(lambda: (lambda x: x if x["runs"] else None)(of("mine")), 60) or of("mine")
+    check(not r and x["image"] == "webrocm:latest" and x["devices"] == all_ and not ask("mine")["HostConfig"]["DeviceRequests"] and not seen("mine").get("lacks_card"), f"with another card chosen it runs with that one {r} {x}")
+
     # A group
     s, r = b("GET", "/docker/store/g.two"); w = r["stack"]; check(w["gpu"]["card"] == "amd", f"a group too {w.get('gpu')}")
     s, k = b("POST", "/docker/compose/look", {**w}); check(s == 200 and not k["problems"] and any(q["image"].endswith("webrocm:latest") for q in k["containers"]), f"what it makes is shown with the card's image {s} {k}")
@@ -67,5 +78,6 @@ def gpus(g):
     # The card is gone: they go on with the processor
     v("umount /sys/bus/pci/devices; rm -f /dev/dri/renderD200 /dev/dri/card9 /dev/kfd"); r = done(b("POST", "/docker/stacks/two/start")); y = poll(lambda: (lambda y: y if y["runs"] and not y["devices"] else None)(of("two-sound-1")), 60)
     check(not r and y and y["image"] == "webrocm:latest", f"without its card, the group starts all the same {r} {y}")
+    g = next(x for x in b("GET", "/docker")[1]["stacks"] if x["name"] == "two"); check(seen("mine").get("lacks_card") == "amd" and g.get("lacks_card") == "amd" and not seen("one").get("lacks_card"), f"both say that the card isn't there {seen('mine')} {g}")
     r = done(b("PUT", "/docker/stacks/two", {**w, "gpu": {"card": "none"}, "go": True})); y = of("two-sound-1"); check(not r and y["image"] == "web:latest" and y["runs"], f"and none is the usual image again {r} {y}")
     r = v("systemctl --failed --no-legend; " + FAULTS); check(not r.strip(), "nothing failed " + r); p.v.off()
