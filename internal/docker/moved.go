@@ -81,7 +81,7 @@ func at53(bs map[string][]Binding) (out []string) {
 }
 
 // noCard is what is said about a container that needs an Nvidia card on a server without one.
-const noCard = "it needs an Nvidia card, which this server doesn't have. Remove the card from its settings to start it without one"
+const noCard = "it needs an Nvidia card, which this server doesn't have. Choose another one, or none, in its settings"
 
 // needsCard says whether a container asks for an Nvidia card: by Nvidia's runtime, a request for
 // a card, or a device of Nvidia's driver.

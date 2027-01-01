@@ -664,7 +664,7 @@
  "Relay for your devices (Tailscale)": "Relay voor je apparaten (Tailscale)",
  "Remember it, and open it at every start": "Onthouden en bij elke start openen",
  "Remembers things for other programs in memory, so that they are faster.": "Onthoudt dingen voor andere programma's in het geheugen, zodat die sneller zijn.",
- "Remove the card from their settings to start them without one": "Verwijder de kaart uit hun instellingen om ze zonder te starten",
+ "Choose another one, or none, in their settings": "Kies in hun instellingen een andere, of geen",
  "Remove the old key from {0}": "De oude sleutel van {0} verwijderen",
  "Removing a virtual machine": "Een virtuele machine verwijderen",
  "Removing datasets": "Datasets verwijderen",

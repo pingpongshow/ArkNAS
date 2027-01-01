@@ -82,7 +82,11 @@ Many programs of the list can use a graphics card. They ask for it when they're 
 - A program only gets the cards of the chosen maker, and all of them.
 - "None" works with the processor alone.
 - A program that was installed before ArkNAS 1.1.0 says "As it's set up now" until a card is chosen.
-- For a program that isn't from the list, the switches under "Hardware" give it a card. A Compose file of your own says it itself.
+- A container that you set up yourself, or brought from another system, has the choice too if the list knows its image. Its ports, folders and other values stay. What it said about Nvidia before, such as `--runtime=nvidia`, goes when you choose.
+- A version that you chose stays, unless the card needs an image of its own.
+- Some programs also have a setting of their own, such as Immich for videos. The choice says so.
+- For other images, the switches under "Hardware" give a container a card. A Compose file of your own says it itself.
+- **The server has no such card any more?** The page Docker says it below the container, with a link to change it.
 
 **"Privileged: full access to the server's hardware"** lets a program do everything that the server can. Few need that. The page warns you, as it does if a program gets Docker's socket or a folder of the system.
 

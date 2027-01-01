@@ -6964,5 +6964,7 @@
  "{0} for files, {1} for parity": "{0} per i file, {1} per la parità",
  "{0} If you lose them, your files are gone for good. Nobody can recover them, not even the creators of ArkNAS.": "{0} Se le perdi, i tuoi file sono persi per sempre. Nessuno può recuperarli, nemmeno i creatori di ArkNAS.",
  "{0} Whoever opens ports in the router, or doesn't install updates, makes it easier to break in.": "{0} Chi apre porte nel router o non installa gli aggiornamenti facilita le intrusioni.",
- "{0}. The list that it's from isn't here now, so this can't be changed.": "{0}. L'elenco da cui proviene ora non è disponibile, quindi non si può cambiare."
+ "Change the graphics card": "Cambia la scheda grafica",
+ "It's set up for a graphics card from {0}, and this server has none.": "È configurato per una scheda grafica di {0}, e questo server non ne ha.",
+ "The lists say nothing about its image now, so only this can be chosen.": "Gli elenchi ora non dicono nulla sulla sua immagine, quindi si può scegliere solo questo."
 }

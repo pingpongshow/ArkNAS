@@ -163,3 +163,40 @@ func TestGPUOfGroup(t *testing.T) {
 		t.Errorf("none: %v", s)
 	}
 }
+
+// What is set up for a card that this server doesn't have is said, whether it runs or not.
+func TestLacks(t *testing.T) {
+	server(t)
+	none := true
+	m := &Manager{NoCard: func() bool { return none }}
+	app := func(options, device string) *App {
+		a := New("x")
+		a.Image, a.Options = "x/y:1", options
+		if device != "" {
+			a.Devices = []Device{{Outside: device}}
+		}
+		return &a
+	}
+	only := []Graphics{{Card: "intel", Ready: true}}
+	for _, x := range []struct {
+		g    *GPU
+		a    *App
+		want string
+	}{
+		{&GPU{Card: "nvidia"}, nil, "nvidia"}, {&GPU{Card: "amd"}, app("", ""), "amd"}, {&GPU{Card: "intel"}, nil, ""}, {&GPU{Card: NoCard}, app("--gpus=all", ""), ""},
+		{nil, app("--gpus=all", ""), "nvidia"}, {nil, app("--runtime=nvidia", ""), "nvidia"}, {nil, app("--runtime=runc", ""), ""}, {nil, app("", "/dev/nvidia0"), "nvidia"}, {nil, app("", "/dev/dri"), ""}, {nil, nil, ""},
+	} {
+		if got := m.lacks(x.g, x.a, only); got != x.want {
+			t.Errorf("%+v %+v: %q, not %q", x.g, x.a, got, x.want)
+		}
+	}
+	if none = false; m.lacks(nil, app("--gpus=all", ""), only) != "" {
+		t.Error("the card is there")
+	}
+	// A choice takes the place of Nvidia's own devices too.
+	a := app("--runtime=nvidia --init", "/dev/nvidia0")
+	a.GPU = &GPU{Card: "amd"}
+	if p := a.plain(); strings.Contains(p.Options, "nvidia") || !strings.Contains(p.Options, "--init") || slices.ContainsFunc(p.Devices, func(d Device) bool { return strings.Contains(d.Outside, "nvidia") }) {
+		t.Errorf("%+v", p)
+	}
+}

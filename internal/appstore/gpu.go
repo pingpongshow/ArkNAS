@@ -2,6 +2,7 @@ package appstore
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -117,11 +118,14 @@ func (e *entry) take(f gpuFile) error {
 }
 
 // choice are those of a program for a server with these cards, or nil if it has none.
-func (e entry) choice(cards []docker.Graphics) *GPUChoice {
+func (e entry) choice(cards []docker.Graphics) *GPUChoice { return e.with(e.App.Image, cards) }
+
+// with is the same with another image for none.
+func (e entry) with(image string, cards []docker.Graphics) *GPUChoice {
 	if len(e.gpus) == 0 {
 		return nil
 	}
-	c := &GPUChoice{Image: e.App.Image, Needs: e.needsCard, Options: slices.Clone(e.gpus)}
+	c := &GPUChoice{Image: image, Needs: e.needsCard, Options: slices.Clone(e.gpus)}
 	for i := range c.Options {
 		for _, g := range cards {
 			if o := &c.Options[i]; g.Card == o.Card {
@@ -175,6 +179,145 @@ func GPUs(from string, cards []docker.Graphics) *GPUChoice {
 		return nil
 	}
 	return es[i].choice(cards)
+}
+
+// otherImages are images that aren't of a program of the list, but hold one that can use a card,
+// such as those that others make of it. A list's gpu-images.toml, beside gpu.toml, has them:
+//
+//	[[image]]
+//	names = ["ghcr.io/someone/films"]
+//	like = "films"            # it has the same choices as this program of the list
+//
+//	[[image]]
+//	names = ["ghcr.io/someone/photos"]
+//	image = "ghcr.io/someone/photos:latest"   # the one without a card
+//	[[image.gpu]]             # as in gpu.toml
+//	card = "nvidia"
+//	image = "ghcr.io/someone/photos:cuda"
+type otherImages struct {
+	Names []string    `toml:"names"`
+	Like  string      `toml:"like"`
+	Image string      `toml:"image"`
+	GPUs  []GPUOption `toml:"gpu"`
+}
+
+// readImages reads such a file. What is wrong is named and left out.
+func readImages(b []byte, f gpuFile) (out []otherImages, wrong []string) {
+	var x struct {
+		Image []otherImages `toml:"image"`
+	}
+	m, err := toml.Decode(string(b), &x)
+	if err != nil {
+		return nil, []string{err.Error()}
+	}
+	if u := m.Undecoded(); len(u) > 0 { // it may matter
+		return nil, []string{u[0].String() + " isn't known"}
+	}
+	for _, i := range x.Image {
+		name := strings.Join(i.Names, ", ")
+		no := func(why string) { wrong = append(wrong, name+": "+why) }
+		if len(i.Names) == 0 || slices.ContainsFunc(i.Names, func(n string) bool { return n == "" || bare(n) != n }) {
+			no("names are images without a version")
+			continue
+		}
+		if i.Like != "" {
+			if len(i.GPUs) > 0 || i.Image != "" {
+				no("it's like another one, or has choices of its own, not both")
+				continue
+			}
+			i.GPUs = f.options[i.Like]
+			if slices.ContainsFunc(i.GPUs, func(o GPUOption) bool { return o.Image != "" || len(o.Parts) > 0 }) {
+				no(i.Like + " needs images of its own, so this one can't be like it")
+				continue
+			}
+		} else if err := validGPUs(i.GPUs); err != nil {
+			no(err.Error())
+			continue
+		} else if slices.ContainsFunc(i.GPUs, func(o GPUOption) bool { return len(o.Parts) > 0 }) {
+			no("it's a single container, so it has no containers to name")
+			continue
+		}
+		if len(i.GPUs) == 0 {
+			no("it has no choices")
+			continue
+		}
+		out = append(out, i)
+	}
+	return out, wrong
+}
+
+// repository is an image without its version, the same for all places where it's published.
+func repository(s string) string {
+	s = bare(strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(s), "https://"), "index."))
+	for _, p := range []string{"lscr.io/", "ghcr.io/"} {
+		if r, ok := strings.CutPrefix(s, p); ok && strings.HasPrefix(r, "linuxserver/") {
+			return r
+		}
+	}
+	return s
+}
+
+var serviceImage = regexp.MustCompile(`^\s+image:\s*["']?([^"'\s#]+)`)
+var composeUsual = regexp.MustCompile(`\$\{[A-Za-z_][A-Za-z0-9_]*:?-([^}]*)\}`)
+
+// imagesOf are the images of a Compose file by the names of their containers.
+func imagesOf(compose string) map[string]string {
+	out, now := map[string]string{}, ""
+	for l := range strings.Lines(compose) {
+		l = strings.TrimRight(l, "\r\n")
+		if m := serviceLine.FindStringSubmatch(l); m != nil {
+			now = m[1]
+		} else if m := serviceImage.FindStringSubmatch(l); m != nil && now != "" && out[now] == "" {
+			out[now] = composeUsual.ReplaceAllString(m[1], "$1")
+		}
+	}
+	return out
+}
+
+// GPUsOfImage are the choices for a container that wasn't made from a list, known by its image:
+// that of a program of the lists, of one container of a group, or one of the others that a list
+// knows. Nil if there is none.
+func GPUsOfImage(image string, cards []docker.Graphics) *GPUChoice {
+	want := repository(image)
+	c := current.Load()
+	if want == "" || c == nil {
+		return nil
+	}
+	for _, x := range c.images {
+		if slices.ContainsFunc(x.Names, func(n string) bool { return repository(n) == want }) {
+			return entry{Item: Item{Name: want}, gpus: x.GPUs}.with(x.Image, cards)
+		}
+	}
+	// Several programs can be made of one image. The one with the most choices says the most.
+	var best *GPUChoice
+	take := func(e entry, usual string) {
+		same := repository(usual) == want
+		for _, o := range e.gpus {
+			same = same || o.Image != "" && repository(o.Image) == want
+		}
+		if same && len(e.gpus) > 0 && (best == nil || len(e.gpus) > len(best.Options)) {
+			best = e.with(usual, cards)
+		}
+	}
+	for _, e := range c.apps {
+		if len(e.gpus) == 0 {
+			continue
+		}
+		if !e.Many {
+			take(e, e.App.Image)
+			continue
+		}
+		for n, image := range imagesOf(e.Group.Compose) {
+			one := entry{Item: e.Item}
+			for _, o := range e.gpus {
+				if p, ok := o.Parts[n]; ok {
+					one.gpus = append(one.gpus, GPUOption{GPU: docker.GPU{Card: o.Card, GPUPart: p}, Note: o.Note})
+				}
+			}
+			take(one, image)
+		}
+	}
+	return best
 }
 
 // GPUChanged says whether the list has something else now for the card that a program was set up

@@ -6964,5 +6964,7 @@
  "{0} for files, {1} for parity": "{0} 个用于文件，{1} 个用于校验",
  "{0} If you lose them, your files are gone for good. Nobody can recover them, not even the creators of ArkNAS.": "{0} 如果丢失，您的文件将永久消失。任何人都无法恢复，包括 ArkNAS 的创建者。",
  "{0} Whoever opens ports in the router, or doesn't install updates, makes it easier to break in.": "{0} 在路由器中开放端口或不安装更新，会使入侵更容易。",
- "{0}. The list that it's from isn't here now, so this can't be changed.": "{0}。它所属的列表目前不可用，因此无法更改。"
+ "Change the graphics card": "更改显卡",
+ "It's set up for a graphics card from {0}, and this server has none.": "它设置为使用 {0} 的显卡，而此服务器没有。",
+ "The lists say nothing about its image now, so only this can be chosen.": "列表目前没有关于其映像的信息，因此只能选择这些。"
 }

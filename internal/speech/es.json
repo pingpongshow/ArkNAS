@@ -664,7 +664,7 @@
  "Relay for your devices (Tailscale)": "Repetidor para sus dispositivos (Tailscale)",
  "Remember it, and open it at every start": "Recordarlo, y abrirlo en cada arranque",
  "Remembers things for other programs in memory, so that they are faster.": "Recuerda cosas en memoria para otros programas, para que vayan más rápido.",
- "Remove the card from their settings to start them without one": "Quite la tarjeta de su configuración para iniciarlos sin ella",
+ "Choose another one, or none, in their settings": "Elija otra, o ninguna, en su configuración",
  "Remove the old key from {0}": "Quitar la clave antigua de {0}",
  "Removing a virtual machine": "Quitar una máquina virtual",
  "Removing datasets": "Quitar datasets",

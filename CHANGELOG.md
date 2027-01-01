@@ -1,5 +1,12 @@
 # Changes
 
+## 1.4.4
+
+- **Graphics card: the choice between Nvidia, AMD, Intel and none is there for more containers.** Until now only programs installed from Apps had it. Containers that you set up yourself or brought from another system have it too, if the list knows their image: under "Hardware" on the container's page. It sets the image that fits and gives the container the card. Ports, folders and values stay.
+- **A container that is set up for a card that the server doesn't have says so** on the page Docker, with a link to change it.
+- **A version of an image that you chose yourself stays** when you choose another card, unless that card needs an image of its own.
+- **Plugins can be downloaded again.** ArkNAS looked for Nvidia's driver, Tailscale and the packages for Intel's and AMD's graphics in the wrong place, and said "there is no package for this version of ArkNAS yet". What was installed already went on working, but got no updates. To have them in an earlier version, load the file on another computer and choose "From a file …".
+
 ## 1.4.3
 
 - **Update OS: a failed check is repeated soon,** after 5 minutes and then less and less often, no longer only the next day. This matters after a restart if the server's DNS, such as Pi-hole, is a container on the server itself. The page says plainly that the name can't be looked up, and when the next try is.

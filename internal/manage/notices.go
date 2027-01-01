@@ -307,7 +307,7 @@ func (s *Server) Facts(ctx context.Context, booted time.Time) (out []notify.Fact
 			}
 		}
 		if len(card) > 0 { // one notice for all of them
-			add("docker:card", notify.Warning, "Containers need an Nvidia card", "This server has none. Not started: "+strings.Join(card, ", "), "Remove the card from their settings to start them without one", "/docker")
+			add("docker:card", notify.Warning, "Containers need an Nvidia card", "This server has none. Not started: "+strings.Join(card, ", "), "Choose another one, or none, in their settings", "/docker")
 		}
 		if len(fresh) > 0 {
 			add("docker:updates", notify.Note, "There are updates for containers", "For "+strings.Join(fresh, ", "), "", "/docker")

@@ -172,7 +172,7 @@ func (a App) plain() App {
 	a.Options = strings.TrimSpace(gpuOption.ReplaceAllString(a.Options, ""))
 	a.Devices = slices.DeleteFunc(slices.Clone(a.Devices), func(d Device) bool {
 		p := filepath.Clean(d.Outside)
-		return within(p, "/dev/dri") || p == "/dev/kfd"
+		return within(p, "/dev/dri") || p == "/dev/kfd" || strings.HasPrefix(p, "/dev/nvidia")
 	})
 	if g.Card == NoCard {
 		return a
@@ -194,6 +194,25 @@ func (a App) plain() App {
 		a.Vars = append(a.Vars, Variable{Name: k, Value: v[k]})
 	}
 	return a
+}
+
+// lacks is the maker of the card that something is set up for, if this server has none of it: by
+// its choice, or for a container without one by what it asks of Nvidia's driver.
+func (m *Manager) lacks(g *GPU, a *App, cards []Graphics) string {
+	if g != nil {
+		if g.Card == NoCard || slices.ContainsFunc(cards, func(c Graphics) bool { return c.Card == g.Card }) {
+			return ""
+		}
+		return g.Card
+	}
+	if a == nil || m.NoCard == nil || !m.NoCard() {
+		return ""
+	}
+	s, err := a.spec()
+	if err != nil || !needsCard(s.Env, s.HostConfig.Runtime, s.HostConfig.DeviceRequests, s.HostConfig.Devices) {
+		return ""
+	}
+	return "nvidia"
 }
 
 // third is the file with what a group gets for its graphics card. It's made anew each time that

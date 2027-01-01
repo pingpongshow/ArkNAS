@@ -664,7 +664,7 @@
  "Relay for your devices (Tailscale)": "您设备的中继（Tailscale）",
  "Remember it, and open it at every start": "记住它，并在每次启动时打开",
  "Remembers things for other programs in memory, so that they are faster.": "在内存中为其他程序缓存数据，使其更快。",
- "Remove the card from their settings to start them without one": "从其设置中移除显卡，即可在没有显卡的情况下启动它们",
+ "Choose another one, or none, in their settings": "在其设置中选择其他显卡，或选择“无”",
  "Remove the old key from {0}": "从 {0} 移除旧密钥",
  "Removing a virtual machine": "正在移除虚拟机",
  "Removing datasets": "正在移除数据集",

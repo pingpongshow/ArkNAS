@@ -19,6 +19,7 @@ import (
 	"github.com/BurntSushi/toml"
 
 	"arrayinspect/internal/bundle"
+	"arrayinspect/internal/update"
 )
 
 // Offer is a package that can be had for a kernel. The list of them isn't signed, but each
@@ -112,9 +113,15 @@ func pick(l []Offer, choice string, cards []string) (Offer, error) {
 // Usual is where ArkNAS's own packages are: the files of one release of a public project.
 const Usual = "https://github.com/pingpongshow/arknas-plugins/releases/download"
 
-// From is the owner's address for updates, or the usual one if none is set.
-func From(own func() string) func() string {
-	return func() string { return cmp.Or(own(), Usual) }
+// From is the owner's own address for updates, or the usual one if none is set. The usual address
+// for updates of the system itself leads to another project, which has no packages.
+func From(system func() string) func() string {
+	return func() string {
+		if own := system(); own != update.Usual {
+			return cmp.Or(own, Usual)
+		}
+		return Usual
+	}
 }
 
 type settings struct {

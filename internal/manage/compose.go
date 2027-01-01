@@ -232,8 +232,12 @@ func composeRoutes() []Route {
 		r("GET", "/docker/attention", "Containers and groups that somebody should look at: with a fault, with an update, no longer looked after by their makers, or with a newer description in the list.", read, nil, []Wrong{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
 			return s.wrong(q.Context())
 		}),
-		r("GET", "/docker/gpus", "The graphics cards that a program of the lists can use, what it needs for each, and which of them this server has. ?from= is the entry that it was made from, such as “arknas/immich”. Without options, the list says nothing about it.", read, nil, appstore.GPUChoice{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
-			if c := appstore.GPUs(q.URL.Query().Get("from"), docker.Cards()); c != nil {
+		r("GET", "/docker/gpus", "The graphics cards that a program of the lists can use, what it needs for each, and which of them this server has. ?from= is the entry that it was made from, such as “arknas/immich”. ?image= is its image, by which one that wasn't made from a list is known. Without options, the lists say nothing about it.", read, nil, appstore.GPUChoice{}, func(s *Server, _ http.ResponseWriter, q *http.Request, _ access.Who) (any, error) {
+			cards := docker.Cards()
+			if c := appstore.GPUs(q.URL.Query().Get("from"), cards); c != nil {
+				return c, nil
+			}
+			if c := appstore.GPUsOfImage(q.URL.Query().Get("image"), cards); c != nil {
 				return c, nil
 			}
 			return appstore.GPUChoice{Options: []appstore.GPUOption{}}, nil

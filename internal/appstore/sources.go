@@ -98,6 +98,7 @@ var (
 type catalog struct {
 	apps    []entry
 	plugins []Listed
+	images  []otherImages
 	icons   map[string][]byte // "source/name"
 	titles  map[string]string
 }
@@ -178,6 +179,7 @@ type content struct {
 	apps     []entry
 	plugins  []Listed
 	icons    map[string][]byte // name
+	images   []otherImages
 	skipped  []string
 	newer    []string // what needs a newer ArkNAS
 }
@@ -225,6 +227,7 @@ func read(source, have string, in io.Reader) (content, error) {
 	r := tar.NewReader(io.LimitReader(z, openedSize))
 	pluginIcons := map[string][]byte{}
 	var gpus gpuFile
+	var others []byte
 	for n := 0; ; n++ {
 		h, err := r.Next()
 		if err == io.EOF {
@@ -250,6 +253,8 @@ func read(source, have string, in io.Reader) (content, error) {
 			kind, id = "featured", "featured"
 		case name == "gpu.toml":
 			kind, id = "gpu", "gpu"
+		case name == "gpu-images.toml":
+			kind, id = "gpu images", "gpu-images"
 		case len(parts) == 2 && parts[0] == "apps" && strings.HasSuffix(parts[1], ".toml"):
 			kind, id = "app", strings.TrimSuffix(parts[1], ".toml")
 		case len(parts) == 2 && parts[0] == "plugins" && strings.HasSuffix(parts[1], ".toml"):
@@ -287,6 +292,8 @@ func read(source, have string, in io.Reader) (content, error) {
 			for _, w := range wrong {
 				c.skipped = append(c.skipped, name+": "+w)
 			}
+		case "gpu images":
+			others = data
 		case "app":
 			e, err := readApp(id, have, data)
 			if n := errNewer(""); errors.As(err, &n) {
@@ -338,6 +345,13 @@ func read(source, have string, in io.Reader) (content, error) {
 		c.apps[i].kindAt = slices.Index(c.featured.Kinds[e.Kind], e.Name) + 1
 		if err := c.apps[i].take(gpus); err != nil {
 			c.skipped = append(c.skipped, "gpu.toml: "+e.Name+": "+err.Error())
+		}
+	}
+	if others != nil {
+		var wrong []string
+		c.images, wrong = readImages(others, gpus)
+		for _, w := range wrong {
+			c.skipped = append(c.skipped, "gpu-images.toml: "+w)
 		}
 	}
 	slices.SortStableFunc(c.apps, byTitle)
@@ -578,6 +592,7 @@ func (s *Store) build() {
 			c.apps = append(c.apps, st.got.apps...)
 		}
 		c.plugins = append(c.plugins, st.got.plugins...)
+		c.images = append(c.images, st.got.images...)
 		for n, b := range st.got.icons {
 			c.icons[x.ID+"/"+n] = b
 		}

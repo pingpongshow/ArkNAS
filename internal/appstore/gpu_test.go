@@ -93,3 +93,117 @@ func TestGPUs(t *testing.T) {
 		t.Errorf("%+v %q", n, says)
 	}
 }
+
+// A container that wasn't made from a list gets its choices by its image.
+func TestGPUsOfImage(t *testing.T) {
+	old := current.Load()
+	t.Cleanup(func() { current.Store(old) })
+	f, wrong := readGPUs([]byte(`
+[[films]]
+card = "nvidia"
+[[films]]
+card = "intel"
+[[speech]]
+card = "nvidia"
+image = "x/speech-gpu:latest"
+[[model]]
+card = "nvidia"
+image = "x/model:cuda"
+[[model]]
+card = "amd"
+image = "x/model:rocm"
+compute = true
+[[model-cuda]]
+card = "nvidia"
+[[pair]]
+card = "nvidia"
+[pair.containers.web]
+[pair.containers.sound]
+[[pair]]
+card = "intel"
+note = "New."
+[pair.containers.sound]
+image = "x/sound:intel"
+`))
+	if len(wrong) > 0 {
+		t.Fatal(wrong)
+	}
+	images, wrong := readImages([]byte(`
+[[image]]
+names = ["linuxserver/films", "y/films"]
+like = "films"
+[[image]]
+names = ["ghcr.io/y/photos"]
+image = "ghcr.io/y/photos:latest"
+[[image.gpu]]
+card = "intel"
+image = "ghcr.io/y/photos:openvino"
+[[image]]
+names = ["y/model"]
+like = "model"
+[[image]]
+names = ["y/other"]
+like = "gone"
+[[image]]
+names = ["y/other:1"]
+like = "films"
+[[image]]
+names = ["y/other"]
+[[image.gpu]]
+card = "voodoo"
+`), f)
+	if len(images) != 2 || len(wrong) != 4 {
+		t.Fatalf("%+v %q", images, wrong)
+	}
+	if _, wrong := readImages([]byte("[[image]]\nnames = [\"a/b\"]\nlike = \"films\"\nmagic = 1\n"), f); len(wrong) != 1 {
+		t.Error("a key that isn't known is taken")
+	}
+	c := &catalog{images: images}
+	for n, image := range map[string]string{"films": "x/films:latest", "speech": "x/speech-cpu:latest", "model": "x/model:server", "model-cuda": "x/model:cuda"} {
+		e := entry{Item: Item{Name: n, List: "l"}}
+		e.App.App = docker.New("")
+		e.App.Image = image
+		if err := e.take(f); err != nil {
+			t.Fatal(err)
+		}
+		c.apps = append(c.apps, e)
+	}
+	p := entry{Item: Item{Name: "pair", List: "l", Many: true}, Group: group{Compose: "services:\n  web:\n    image: x/web:1\n  sound:\n    user: a\n    image: \"x/sound:${V:-latest}\"\n  base:\n    image: postgres:17\n"}}
+	if err := p.take(f); err != nil {
+		t.Fatal(err)
+	}
+	c.apps = append(c.apps, p)
+	current.Store(c)
+	cards := []docker.Graphics{{Card: "intel", Ready: true}}
+	for image, want := range map[string]string{
+		"x/films": "x/films:latest nvidia intel*", "docker.io/x/films:9.1": "x/films:latest nvidia intel*", "index.docker.io/x/films@sha256:00": "x/films:latest nvidia intel*",
+		"lscr.io/linuxserver/films:latest": " nvidia intel*", "ghcr.io/linuxserver/films": " nvidia intel*", "y/films": " nvidia intel*",
+		"ghcr.io/y/photos:cuda": "ghcr.io/y/photos:latest intel*=ghcr.io/y/photos:openvino", "y/photos": "",
+		"x/model:cuda": "x/model:server nvidia=x/model:cuda amd=x/model:rocm", // the one that says more
+		"x/speech-gpu": "x/speech-cpu:latest nvidia=x/speech-gpu:latest", "x/speech-cpu:2": "x/speech-cpu:latest nvidia=x/speech-gpu:latest",
+		"x/web:3": "x/web:1 nvidia", "x/sound:old": "x/sound:latest nvidia intel*=x/sound:intel", "postgres:17": "", "": "", "z/films": "",
+	} {
+		got := ""
+		if g := GPUsOfImage(image, cards); g != nil {
+			got = g.Image
+			for _, o := range g.Options {
+				got += " " + o.Card
+				if o.Ready {
+					got += "*"
+				}
+				if o.Image != "" {
+					got += "=" + o.Image
+				}
+				if len(o.Parts) > 0 {
+					got += " with parts"
+				}
+			}
+		}
+		if got != want {
+			t.Errorf("%s: %q, not %q", image, got, want)
+		}
+	}
+	if g := GPUsOfImage("x/sound", nil); g.Options[1].Note != "New." {
+		t.Error("the note is missing")
+	}
+}

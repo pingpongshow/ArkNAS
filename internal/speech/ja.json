@@ -664,7 +664,7 @@
  "Relay for your devices (Tailscale)": "デバイス用のリレー（Tailscale）",
  "Remember it, and open it at every start": "記憶して、起動のたびに開く",
  "Remembers things for other programs in memory, so that they are faster.": "他のプログラムのためにデータをメモリに保持し、高速化します。",
- "Remove the card from their settings to start them without one": "カードなしで起動するには、設定からカードを削除してください",
+ "Choose another one, or none, in their settings": "設定で別のカードを選ぶか、「なし」を選んでください",
  "Remove the old key from {0}": "{0}から古いキーを削除してください",
  "Removing a virtual machine": "仮想マシンを削除中",
  "Removing datasets": "データセットを削除中",

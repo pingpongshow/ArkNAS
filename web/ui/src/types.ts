@@ -1805,6 +1805,7 @@ export interface DockerSeen {
   icon: boolean;
   id?: string;
   image: string;
+  lacks_card?: string;
   mac?: string;
   made?: string;
   name: string;
@@ -1867,6 +1868,7 @@ export interface DockerStackSeen {
   comment?: string;
   fault?: string;
   from?: string;
+  lacks_card?: string;
   name: string;
   order: number;
   recipe?: string;

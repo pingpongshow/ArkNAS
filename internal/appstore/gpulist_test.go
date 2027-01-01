@@ -52,4 +52,21 @@ func TestGPUsOfTheList(t *testing.T) {
 			t.Errorf("%s needs a card, but has no choice", n)
 		}
 	}
+	b, err = os.ReadFile(filepath.Join(listFolder(), "gpu-images.toml"))
+	if err != nil {
+		return // an older list
+	}
+	l, wrong := readImages(b, f)
+	if len(wrong) > 0 || len(l) == 0 {
+		t.Error(wrong)
+	}
+	seen := map[string]bool{}
+	for _, i := range l {
+		for _, n := range i.Names {
+			if seen[repository(n)] {
+				t.Errorf("%s is in it twice", n)
+			}
+			seen[repository(n)] = true
+		}
+	}
 }

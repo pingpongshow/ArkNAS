@@ -50,6 +50,8 @@ type Seen struct {
 	From    string       `json:"from,omitempty"`   // the list and entry that it was made from
 	Recipe  string       `json:"recipe,omitempty"` // and the version of that
 	Fault   string       `json:"fault,omitempty"`  // why it doesn't run, although it should
+	// Lacks is the maker of the graphics card that it's set up for, if this server has none.
+	Lacks string `json:"lacks_card,omitempty"`
 }
 
 type PortSeen struct {
@@ -76,6 +78,7 @@ type StackSeen struct {
 	From    string     `json:"from,omitempty"`
 	Recipe  string     `json:"recipe,omitempty"`
 	Fault   string     `json:"fault,omitempty"`
+	Lacks   string     `json:"lacks_card,omitempty"` // as for a container
 }
 
 // View is everything about Docker.
@@ -137,6 +140,7 @@ func (m *Manager) Look(ctx context.Context, host string) (View, error) {
 		i := digests[b.ImageID]
 		return ok && u.Digest != "" && len(i.RepoDigests) > 0 && !same(i, u.Digest)
 	}
+	cards := Cards()
 	seen, pictures := map[string]bool{}, map[string]Picture{}
 	for _, b := range bs {
 		n := b.Name()
@@ -164,6 +168,7 @@ func (m *Manager) Look(ctx context.Context, host string) (View, error) {
 		}
 		if app {
 			m.about(&s, a, host)
+			s.Lacks = m.lacks(a.GPU, &a, cards)
 			s.Pages = pages(a.Pages, b.Labels, b.Image)
 			s.Changed = b.Labels[content] != a.Version()
 		} else { // others say these in labels, also in Compose files: ours, or those of Unraid
@@ -225,12 +230,13 @@ func (m *Manager) Look(ctx context.Context, host string) (View, error) {
 			s.Folders = append(s.Folders, FolderSeen{f.Outside, f.Inside})
 		}
 		m.about(&s, a, host)
+		s.Lacks = m.lacks(a.GPU, &a, cards)
 		s.Pages, s.Icon, s.OwnIcon = pages(a.Pages, nil, a.Image), m.pictured(n, a, nil).there(), m.icons[n]
 		v.Apps = append(v.Apps, s)
 	}
 	for n, x := range m.stacks {
 		s := StackSeen{Name: n, Comment: x.Comment, Start: x.Start, Order: x.Order, State: "stopped", Task: tasks[group+n]}
-		s.From, s.Recipe = x.From, x.Recipe
+		s.From, s.Recipe, s.Lacks = x.From, x.Recipe, m.lacks(x.GPU, nil, cards)
 		runs, all := 0, 0
 		for _, a := range v.Apps {
 			if a.Stack == n {

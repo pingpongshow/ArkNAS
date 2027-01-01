@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"arrayinspect/internal/bundle"
+	"arrayinspect/internal/update"
 )
 
 type pc struct {
@@ -285,6 +286,9 @@ func TestFrom(t *testing.T) {
 	from := From(func() string { return own })
 	if from() != Usual {
 		t.Error(from())
+	}
+	if own = update.Usual; from() != Usual { // what the manager says without an address of the owner's
+		t.Error("packages are looked for where the system's releases are: ", from())
 	}
 	if own = "http://attic/arknas"; from() != own {
 		t.Error("the owner's address doesn't count: ", from())
