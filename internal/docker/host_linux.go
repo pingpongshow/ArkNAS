@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -128,8 +129,9 @@ func (l *Linux) Up(s Daemon) error {
 	}
 	// After a power cut Docker brings back the ports of the containers that ran, and keeps them
 	// even though it removes what they were for: no container could use those ports until
-	// Docker starts again. No container runs yet, so a restart costs nothing.
-	if was != nil && proxies() > 0 {
+	// Docker starts again. Containers that Docker starts by itself run already, so that is only
+	// done if there are such ports.
+	if was != nil && stuck() {
 		if _, err := run("systemctl", "restart", unit); err != nil {
 			return err
 		}
@@ -137,16 +139,53 @@ func (l *Linux) Up(s Daemon) error {
 	return nil
 }
 
-// proxies counts Docker's programs that pass ports to containers.
-func proxies() int {
-	n := 0
+// stuck says whether ports are taken for no container. One that just starts has its ports a
+// moment before it runs, so only those count that stay for a while.
+func stuck() bool {
+	e := Dial(Socket)
+	var old map[int]bool
+	for i := 0; ; i++ {
+		ps := proxies()
+		if len(ps) == 0 {
+			return false
+		}
+		ctx, done := context.WithTimeout(context.Background(), 5*time.Second)
+		boxes, _ := e.Boxes(ctx)
+		done()
+		now := leftover(ps, boxes) // all of them, if Docker doesn't answer
+		if i > 0 {
+			for id := range now {
+				if !old[id] {
+					delete(now, id)
+				}
+			}
+		}
+		if len(now) == 0 {
+			return false
+		}
+		if i == 20 {
+			return true
+		}
+		old = now
+		time.Sleep(500 * time.Millisecond)
+	}
+}
+
+// proxies are the command lines of Docker's programs that pass ports to containers.
+func proxies() map[int]string {
+	out := map[int]string{}
 	ds, _ := os.ReadDir("/proc")
 	for _, d := range ds {
+		id, err := strconv.Atoi(d.Name())
+		if err != nil {
+			continue
+		}
 		if b, err := os.ReadFile("/proc/" + d.Name() + "/comm"); err == nil && strings.TrimSpace(string(b)) == "docker-proxy" {
-			n++
+			line, _ := os.ReadFile("/proc/" + d.Name() + "/cmdline")
+			out[id] = string(line)
 		}
 	}
-	return n
+	return out
 }
 
 // Down ends Docker with all containers.

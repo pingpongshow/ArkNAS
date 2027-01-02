@@ -1560,8 +1560,11 @@ def docker(cuts=8, new=False):
         xml = open("/src/test/os/template.xml").read() if os.path.exists("/src/test/os/template.xml") else "<Container version='2'><Name>Tool</Name><Repository>127.0.0.1:5000/web</Repository><Network>bridge</Network><Config Name='P' Target='80' Mode='tcp' Type='Port'>8095</Config><Config Name='C' Target='/config' Mode='rw' Type='Path'>/mnt/user/appdata/t</Config><PostArgs>httpd -f -p 80 -h /</PostArgs></Container>"
         s, r = b("POST", "/docker/template", {"xml": xml}); q = done(b("PUT", "/docker/apps", {"app": r["app"]})); check(s == 200 and not q and get(8095) == "two", f"a template from Unraid becomes an app {s} {r['notes']} {q}"); r = b("DELETE", "/docker/apps/Tool"); check(r[0] == 200 and of(look(), "Tool")["state"] == "gone" and v("ls -d /mnt/user/appdata/t"), "it's removed, and its folder stays")
 
+        # One that Docker starts by itself runs already when ArkNAS looks for ports left from a power cut.
+        v("docker run -d --name own --restart unless-stopped -p 8097:80 127.0.0.1:5000/web httpd -f -p 80 -h /"); once = lambda: (v("journalctl -b -u arknas-docker -o cat | grep -c '^Started '"), v("docker inspect -f '{{.State.Running}} {{.RestartCount}}' own"), get(8097))
         # Restarts and power cuts. Everything comes back, and nothing begins without its files.
         b("POST", "/system/restart"); time.sleep(15); p.v.up(); tunnel(); d = look(lambda d: runs("site", "two")(d) and d["stacks"][0]["state"] == "running"); r = v("docker inspect -f '{{.State.StartedAt}}' two site"); check(runs("site", "two")(d) and r == "\n".join(sorted(r.split("\n"))) and d["stacks"][0]["state"] == "running", f"after a restart all run again, in their order {r} {d['stacks']}")
+        r = once(); check(r == ("1", "true 0", "two"), f"Docker started once, with a container that it starts by itself {r}"); v("docker rm -f own")
     reg.make("web", "calm", 8000000); t = time.time(); r = done(b("POST", "/docker/apps/site/update")); check(not r and get(8082) == "calm", f"an update without a power cut, in {time.time() - t:.1f} s {r} {get(8082)}")
     bad, seen = "", []
     for i in range(cuts):

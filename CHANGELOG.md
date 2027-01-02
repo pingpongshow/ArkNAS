@@ -1,5 +1,10 @@
 # Changes
 
+## 1.4.5
+
+- **Docker no longer starts twice when the server starts.** That happened if containers have a restart rule of Docker's own, such as `restart: unless-stopped` in a Compose group made elsewhere: they ran for a moment, were stopped and started again, which took about 20 seconds. Docker still starts again after a power cut if that left ports taken that no container has.
+- **Plugins: no error in the log at each start of the server.** The look for a newer package, such as Tailscale's, came before the network was ready. It's repeated after a minute now, then less and less often, and the log says so only if it goes on.
+
 ## 1.4.4
 
 - **Graphics card: the choice between Nvidia, AMD, Intel and none is there for more containers.** Until now only programs installed from Apps had it. Containers that you set up yourself or brought from another system have it too, if the list knows their image: under "Hardware" on the container's page. It sets the image that fits and gives the container the card. Ports, folders and values stay.

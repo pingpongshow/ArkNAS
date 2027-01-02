@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sync"
@@ -145,6 +146,7 @@ type Manager struct {
 	why    string
 	next   time.Time
 	asked  time.Time
+	missed int // how often the address couldn't be reached, one after the other
 	asleep time.Duration
 	swap   bool // what is loaded isn't what is installed
 	choice string
@@ -431,6 +433,9 @@ func (m *Manager) install(r io.Reader, kernel string) error {
 	return nil
 }
 
+// quiet is the try without an answer that is written down, about 15 minutes after the first.
+const quiet = 5
+
 // Refresh looks once a day whether there is a newer one, and gets a fitting one by itself if
 // the system was updated. It returns at once.
 func (m *Manager) Refresh(ctx context.Context) {
@@ -456,12 +461,24 @@ func (m *Manager) Refresh(ctx context.Context) {
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		m.busy = false
-		if err != nil && !errors.Is(err, errNothing) { // such as no internet yet, right after the start
+		var net *url.Error
+		if errors.As(err, &net) { // there was no answer at all, such as right after the start
+			m.missed++
+		} else {
+			m.missed = 0
+		}
+		if err != nil && !errors.Is(err, errNothing) {
 			again := time.Hour
+			if m.missed > 0 {
+				again = min(again, time.Minute<<min(m.missed-1, 6))
+			}
 			if m.state == "other" {
-				again = 2 * time.Minute
+				again = min(again, 2*time.Minute)
 			}
 			m.asked = time.Now().Add(again - 24*time.Hour)
+		}
+		if m.missed > 0 && m.missed < quiet { // nothing is wrong yet
+			return
 		}
 		if err != nil && m.Log != nil {
 			m.Log(m.What + ": " + err.Error())

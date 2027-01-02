@@ -318,3 +318,44 @@ func TestAgain(t *testing.T) {
 		}
 	}
 }
+
+// Without an answer it tries again soon, and writes that down only if it goes on.
+func TestQuiet(t *testing.T) {
+	up := false
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) }))
+	defer web.Close()
+	gone := httptest.NewServer(http.NotFoundHandler())
+	gone.Close()
+	var said []string
+	m := &Manager{Name: "tailscale", What: "the package", Host: &pc{dir: t.TempDir()}, Client: web.Client(), state: "loaded", seen: &bundle.Package{}, Log: func(s string) { said = append(said, s) },
+		From: func() string {
+			if up {
+				return web.URL
+			}
+			return gone.URL
+		}}
+	try := func() time.Duration {
+		m.mu.Lock()
+		m.asked = time.Time{}
+		m.mu.Unlock()
+		m.Refresh(context.Background())
+		for busy := true; busy; time.Sleep(time.Millisecond) {
+			m.mu.Lock()
+			busy = m.busy
+			m.mu.Unlock()
+		}
+		return (24*time.Hour - time.Since(m.asked)).Round(time.Minute)
+	}
+	for i, want := range []time.Duration{1, 2, 4, 8, 16, 32, 60, 60} {
+		if got := try(); got != want*time.Minute {
+			t.Errorf("after %d without an answer it tries again in %s", i+1, got)
+		}
+		if n := max(0, i+1-4); len(said) != n {
+			t.Errorf("after %d: %q", i+1, said)
+		}
+	}
+	up, said = true, nil
+	if got := try(); got != 24*time.Hour || m.missed != 0 || len(said) != 1 {
+		t.Error(got, m.missed, said)
+	}
+}
